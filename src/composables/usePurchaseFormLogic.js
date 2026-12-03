@@ -64,11 +64,9 @@ export function usePurchaseFormLogic() {
   const globalProfitMargin = ref(null)
   let isRecalculating = false
 
-  // --- صلاحيات دورة عمل المشتريات (المسودة، الاعتماد، والتعديل) ---
+  // --- صلاحيات دورة عمل المشتريات (فصل صارم بين المسودة والاعتماد والترحيل المباشر) ---
   const canDraft = computed(() => authStore.can('purchase.draft'))
-  const canConfirmDirect = computed(
-    () => authStore.can('purchase.confirm') || authStore.can('purchase.create'),
-  )
+  const canConfirmDirect = computed(() => authStore.can('purchase.confirm'))
   const canConfirmDraft = computed(() => authStore.can('purchase.confirm'))
   const canUpdateConfirmed = computed(() => authStore.can('purchase.update'))
   const canViewPrint = computed(() => authStore.can('purchase.view'))

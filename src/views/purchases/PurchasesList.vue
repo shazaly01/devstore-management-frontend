@@ -87,11 +87,7 @@ const { purchases, loading, pagination } = storeToRefs(purchaseStore)
 
 const canCreatePurchase = computed(() => {
   if (authStore.isReadOnly) return false
-  return (
-    authStore.can('purchase.draft') ||
-    authStore.can('purchase.confirm') ||
-    authStore.can('purchase.create')
-  )
+  return authStore.can('purchase.draft') || authStore.can('purchase.confirm')
 })
 
 // متغيرات الفلترة والبحث المحلية داخل الموديول

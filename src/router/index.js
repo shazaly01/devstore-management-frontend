@@ -242,7 +242,7 @@ const routes = [
         path: 'purchases/create',
         name: 'PurchaseCreate',
         component: PurchaseForm,
-        meta: { permission: ['purchase.draft', 'purchase.confirm', 'purchase.create'] },
+        meta: { permission: ['purchase.draft', 'purchase.confirm'] },
       },
       {
         path: 'purchases/:id/edit',
