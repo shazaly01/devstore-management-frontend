@@ -10,6 +10,9 @@ const props = defineProps({
   globalProfitMargin: { type: [Number, String], default: null },
   applyGlobalProfitMargin: { type: Function, required: true },
   getValidationError: { type: Function, required: true },
+  isRowQuantityInvalid: { type: Function, default: () => false },
+  isRowMarginInvalid: { type: Function, default: () => false },
+  isReadOnly: { type: Boolean, default: false },
   formatNumber: { type: Function, required: true },
   unformatNumber: { type: Function, required: true },
   handleForeignUnitCostInput: { type: Function, required: true },
@@ -25,6 +28,38 @@ const emit = defineEmits(['update:globalProfitMargin'])
 
 const itemStore = useItemStore()
 const tableWrapperRef = ref(null)
+
+const applyRoundingRule = (price, rule = 'none') => {
+  const numericPrice = parseFloat(price) || 0
+  if (numericPrice <= 0) return 0
+
+  switch (rule) {
+    case 'nearest_50':
+      return Math.round(numericPrice / 50) * 50
+    case 'nearest_100':
+      return Math.round(numericPrice / 100) * 100
+    case 'nearest_500':
+      return Math.round(numericPrice / 500) * 500
+    case 'psychological_90': {
+      const base = 100
+      const ending = 90
+      if (numericPrice <= ending) return ending
+      const remainder = numericPrice % base
+      const baseFloor = Math.floor(numericPrice / base) * base
+      return remainder <= ending ? baseFloor + ending : baseFloor + base + ending
+    }
+    case 'psychological_900': {
+      const base = 1000
+      const ending = 900
+      if (numericPrice <= ending) return ending
+      const remainder = numericPrice % base
+      const baseFloor = Math.floor(numericPrice / base) * base
+      return remainder <= ending ? baseFloor + ending : baseFloor + base + ending
+    }
+    default:
+      return parseFloat(numericPrice.toFixed(4))
+  }
+}
 
 // ----------------------------------------------------
 // 1. تجهيز بيانات الأصناف للبحث والمسح الفوري
@@ -96,15 +131,26 @@ const activeQtyIndex = ref(null)
 const activeForeignCostIndex = ref(null)
 const activeCostIndex = ref(null)
 const activeMarginIndex = ref(null)
+const activeMinMarginIndex = ref(null)
 const activePriceIndex = ref(null)
 const activeMultiplier = ref(1)
 const isDropdownManuallyNavigated = ref(false)
 
 const modernColumnsOrder = computed(() => {
   if (props.form.currency_id) {
-    return ['name', 'unit', 'qty', 'foreign_cost', 'cost', 'margin', 'price', 'expiry']
+    return [
+      'name',
+      'unit',
+      'qty',
+      'foreign_cost',
+      'cost',
+      'margin',
+      'min_margin',
+      'price',
+      'expiry',
+    ]
   }
-  return ['name', 'unit', 'qty', 'cost', 'margin', 'price', 'expiry']
+  return ['name', 'unit', 'qty', 'cost', 'margin', 'min_margin', 'price', 'expiry']
 })
 
 const parseMultiplierQuery = (input) => {
@@ -135,6 +181,7 @@ const setDropdownItemRef = (el, index) => {
 }
 
 const focusModernCell = (rowIndex, colKey, shouldScroll = true) => {
+  if (props.isReadOnly) return
   nextTick(() => {
     const target = cellRefs.value[rowIndex]?.[colKey]
     if (target) {
@@ -164,19 +211,29 @@ const handleFieldFocus = (event) => {
 }
 
 const onNameInputFocus = (index, event) => {
+  if (props.isReadOnly) return
   handleFieldFocus(event)
   openSearchDropdown(index, event)
 }
 
 // دوال إدارة التركيز الآمنة
 const onModernQtyFocus = (index, event) => {
+  if (props.isReadOnly) return
   activeQtyIndex.value = index
   nextTick(() => {
     handleFieldFocus(event)
   })
 }
 
+const onModernQtyBlur = (row) => {
+  activeQtyIndex.value = null
+  const parsed = parseFloat(row.quantity)
+  row.quantity = isNaN(parsed) || parsed < 0 ? 0 : parsed
+  updateRowTotal(row)
+}
+
 const onModernForeignCostFocus = (index, event) => {
+  if (props.isReadOnly) return
   activeForeignCostIndex.value = index
   nextTick(() => {
     handleFieldFocus(event)
@@ -184,6 +241,7 @@ const onModernForeignCostFocus = (index, event) => {
 }
 
 const onModernCostFocus = (index, event) => {
+  if (props.isReadOnly) return
   activeCostIndex.value = index
   nextTick(() => {
     handleFieldFocus(event)
@@ -191,13 +249,37 @@ const onModernCostFocus = (index, event) => {
 }
 
 const onModernMarginFocus = (index, event) => {
+  if (props.isReadOnly) return
   activeMarginIndex.value = index
   nextTick(() => {
     handleFieldFocus(event)
   })
 }
 
+const onModernMinMarginFocus = (index, event) => {
+  if (props.isReadOnly) return
+  activeMinMarginIndex.value = index
+  nextTick(() => {
+    handleFieldFocus(event)
+  })
+}
+
+const onModernMinMarginBlur = (row) => {
+  activeMinMarginIndex.value = null
+  if (
+    row.min_margin_percentage === '' ||
+    row.min_margin_percentage === null ||
+    row.min_margin_percentage === undefined
+  ) {
+    row.min_margin_percentage = null
+    return
+  }
+  const parsed = parseFloat(row.min_margin_percentage)
+  row.min_margin_percentage = isNaN(parsed) || parsed < 0 ? 0 : parsed
+}
+
 const onModernPriceFocus = (index, event) => {
+  if (props.isReadOnly) return
   activePriceIndex.value = index
   nextTick(() => {
     handleFieldFocus(event)
@@ -207,7 +289,7 @@ const onModernPriceFocus = (index, event) => {
 // دوال عرض القيم في الحقول
 const getQtyDisplayValue = (row, index) => {
   if (activeQtyIndex.value === index) {
-    return row.quantity === 0 || row.quantity === null ? '' : row.quantity
+    return row.quantity === null || row.quantity === undefined ? '' : row.quantity
   }
   return formatSmartNumber(row.quantity)
 }
@@ -235,6 +317,19 @@ const getMarginDisplayValue = (row, index) => {
   return formatSmartNumber(row.profit_margin)
 }
 
+const getMinMarginDisplayValue = (row, index) => {
+  if (activeMinMarginIndex.value === index) {
+    return row.min_margin_percentage === null || row.min_margin_percentage === undefined
+      ? ''
+      : row.min_margin_percentage
+  }
+  return row.min_margin_percentage !== null &&
+    row.min_margin_percentage !== '' &&
+    row.min_margin_percentage !== undefined
+    ? formatSmartNumber(row.min_margin_percentage)
+    : ''
+}
+
 const getPriceDisplayValue = (row, index) => {
   if (activePriceIndex.value === index) {
     return row.selling_price === 0 || row.selling_price === null ? '' : row.selling_price
@@ -242,10 +337,21 @@ const getPriceDisplayValue = (row, index) => {
   return formatSmartNumber(row.selling_price)
 }
 
-// معالجات تغيير القيم
+// معالجات تغيير القيم (مع منع القيم السالبة ودعم الكسور العشرية في الكمية)
 const onModernQuantityChange = (row, event) => {
-  const val = event.target.value.replace(/[^0-9.-]/g, '')
-  row.quantity = val === '' ? 0 : Number(val)
+  const cleaned = event.target.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1')
+  if (event.target.value !== cleaned) {
+    event.target.value = cleaned
+  }
+
+  if (cleaned === '') {
+    row.quantity = ''
+  } else if (cleaned.endsWith('.') || cleaned === '0') {
+    row.quantity = cleaned
+  } else {
+    row.quantity = Number(cleaned)
+  }
+
   updateRowTotal(row)
 }
 
@@ -264,7 +370,25 @@ const onModernMarginChange = (row, event) => {
   row.profit_margin = val === '' ? 0 : Number(val)
   const cost = parseFloat(row.unit_cost) || 0
   if (cost > 0) {
-    row.selling_price = parseFloat((cost * (1 + row.profit_margin / 100)).toFixed(4))
+    row.selling_price = applyRoundingRule(
+      cost * (1 + row.profit_margin / 100),
+      row.rounding_rule || 'none',
+    )
+  }
+}
+
+const onModernMinMarginChange = (row, event) => {
+  const cleaned = event.target.value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1')
+  if (event.target.value !== cleaned) {
+    event.target.value = cleaned
+  }
+
+  if (cleaned === '') {
+    row.min_margin_percentage = null
+  } else if (cleaned.endsWith('.')) {
+    row.min_margin_percentage = cleaned
+  } else {
+    row.min_margin_percentage = Number(cleaned)
   }
 }
 
@@ -316,6 +440,7 @@ const navigateModernHorizontal = (rowIndex, currentColKey, direction) => {
 }
 
 const handleAddNewLineWithFocus = async () => {
+  if (props.isReadOnly) return
   props.triggerAddNewEmptyLine()
   await nextTick()
   const newIndex = props.items.length - 1
@@ -323,6 +448,7 @@ const handleAddNewLineWithFocus = async () => {
 }
 
 const handleRemoveRowWithFocus = async (index) => {
+  if (props.isReadOnly) return
   props.removeRow(index)
   await nextTick()
   const targetIndex = Math.max(0, Math.min(index, props.items.length - 1))
@@ -330,6 +456,8 @@ const handleRemoveRowWithFocus = async (index) => {
 }
 
 const checkModernShortcuts = (event, index) => {
+  if (props.isReadOnly) return false
+
   if (event.ctrlKey && event.key === 'Enter') {
     event.preventDefault()
     handleAddNewLineWithFocus()
@@ -454,6 +582,7 @@ const executeFastSearch = (queryText, rowIndex, immediate = false) => {
 }
 
 const openSearchDropdown = (index, event) => {
+  if (props.isReadOnly) return
   isDropdownManuallyNavigated.value = false
   activeDropdownIndex.value = index
   updateDropdownPosition(event.target)
@@ -461,13 +590,16 @@ const openSearchDropdown = (index, event) => {
 }
 
 const onItemNameInput = (row, index, event) => {
+  if (props.isReadOnly) return
   isDropdownManuallyNavigated.value = false
   if (row.item_id) {
     row.item_id = null
     row.item_unit_id = null
+    row.rounding_rule = 'none'
     row.available_units = []
     row.unit_cost = 0
     row.foreign_unit_cost = null
+    row.min_margin_percentage = null
     row.selling_price = 0
     row.grand_total = 0
   }
@@ -506,7 +638,7 @@ const triggerRowFeedback = (targetRow, withFlash = true) => {
 }
 
 const onSelectModernProduct = (row, product, index, initialQty = 1) => {
-  if (!row || props.items[index] !== row) return
+  if (props.isReadOnly || !row || props.items[index] !== row) return
 
   const defaultUnit = product.units?.[0] || null
   const defaultUnitId = defaultUnit?.id || ''
@@ -530,11 +662,13 @@ const onSelectModernProduct = (row, product, index, initialQty = 1) => {
     row.item_id = null
     row.item_id_display = ''
     row.item_name = ''
+    row.rounding_rule = 'none'
     row.available_units = []
     row.item_unit_id = null
     row.unit_cost = 0
     row.foreign_unit_cost = null
     row.profit_margin = 0
+    row.min_margin_percentage = null
     row.selling_price = 0
     row.quantity = 1
     row.grand_total = 0
@@ -550,35 +684,55 @@ const onSelectModernProduct = (row, product, index, initialQty = 1) => {
     return
   }
 
-  // تسكين بيانات الصنف الجديد
+  // تسكين بيانات الصنف الجديد مع الحفاظ التام على سعر البيع المحفوظ في الدليل
   const cost =
     defaultUnit?.cost !== undefined && defaultUnit?.cost !== null ? parseFloat(defaultUnit.cost) : 0
   const foreignCost =
     defaultUnit?.foreign_cost !== undefined && defaultUnit?.foreign_cost !== null
       ? parseFloat(defaultUnit.foreign_cost)
       : null
+  const savedUnitPrice =
+    defaultUnit?.price !== undefined && defaultUnit?.price !== null
+      ? parseFloat(defaultUnit.price)
+      : 0
+  const roundingRule = product.rounding_rule || 'none'
 
-  let margin = 0
-  if (
+  const hasGlobalMargin =
     props.globalProfitMargin !== null &&
     props.globalProfitMargin !== '' &&
     parseFloat(props.globalProfitMargin) >= 0
-  ) {
+
+  let margin = 0
+  let sellingPrice = 0
+
+  if (hasGlobalMargin) {
+    // الأولوية 1: تطبيق نسبة الربح العامة إذا أدخلها المستخدم صراحةً
     margin = parseFloat(props.globalProfitMargin)
-  } else if (product.profit_margin) {
-    margin = parseFloat(product.profit_margin)
+    sellingPrice =
+      cost > 0 ? applyRoundingRule(cost * (1 + margin / 100), roundingRule) : savedUnitPrice
+  } else if (savedUnitPrice > 0) {
+    // الأولوية 2: الحفاظ على سعر البيع المحفوظ في الدليل كما هو بدون إعادة ضربه في الكسور المقربة
+    sellingPrice = savedUnitPrice
+    margin =
+      cost > 0
+        ? parseFloat((((savedUnitPrice - cost) / cost) * 100).toFixed(2))
+        : parseFloat(product.profit_margin) || 0
+  } else {
+    // الأولوية 3: الحساب من نسبة الربح فقط في حال عدم وجود سعر بيع محفوظ
+    margin = parseFloat(product.profit_margin) || 0
+    sellingPrice =
+      cost > 0 && margin > 0 ? applyRoundingRule(cost * (1 + margin / 100), roundingRule) : 0
   }
 
-  let sellingPrice = 0
-  if (cost > 0 && margin > 0) {
-    sellingPrice = parseFloat((cost * (1 + margin / 100)).toFixed(4))
-  } else if (defaultUnit?.price) {
-    sellingPrice = parseFloat(defaultUnit.price) || 0
-  }
+  const minMargin =
+    product.min_margin_percentage !== null && product.min_margin_percentage !== undefined
+      ? parseFloat(product.min_margin_percentage)
+      : null
 
   row.item_id = product.id
   row.item_id_display = `PRD-${product.id}`
   row.item_name = product.name || ''
+  row.rounding_rule = roundingRule
   row.available_units = product.units || []
   row.item_unit_id = defaultUnitId
   row.base_stock = parseFloat(
@@ -591,6 +745,7 @@ const onSelectModernProduct = (row, product, index, initialQty = 1) => {
   row.foreign_unit_cost = foreignCost
   row.unit_cost = cost
   row.profit_margin = margin
+  row.min_margin_percentage = minMargin
   row.selling_price = sellingPrice
   row.quantity = addQty
   row.expiry_date = product.expiry_date ? String(product.expiry_date).substring(0, 10) : ''
@@ -783,12 +938,14 @@ onMounted(() => {
   window.addEventListener('scroll', handleScrollOrResize, true)
   window.addEventListener('resize', handleScrollOrResize)
 
-  if (props.items.length === 0) {
+  if (!props.isReadOnly && props.items.length === 0) {
     props.triggerAddNewEmptyLine()
   }
-  nextTick(() => {
-    focusModernCell(0, 'name', true)
-  })
+  if (!props.isReadOnly) {
+    nextTick(() => {
+      focusModernCell(0, 'name', true)
+    })
+  }
 })
 
 onBeforeUnmount(() => {
@@ -808,7 +965,7 @@ onBeforeUnmount(() => {
         <span>إدخال الأصناف المباشر بالباركود أو الاسم</span>
       </span>
 
-      <div class="flex items-center gap-2">
+      <div v-if="!isReadOnly" class="flex items-center gap-2">
         <div class="flex items-center gap-1 text-primary">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
@@ -874,7 +1031,7 @@ onBeforeUnmount(() => {
                 #
               </th>
               <th
-                class="px-3 py-2.5 min-w-[250px] text-right font-black text-white dark:text-slate-900 text-[13px]"
+                class="px-3 py-2.5 min-w-[230px] text-right font-black text-white dark:text-slate-900 text-[13px]"
               >
                 <span class="inline-flex items-center gap-2">
                   <span
@@ -884,23 +1041,23 @@ onBeforeUnmount(() => {
                 </span>
               </th>
               <th
-                class="px-3 py-2.5 min-w-[120px] w-32 text-center font-bold text-slate-200 dark:text-slate-800"
+                class="px-3 py-2.5 min-w-[115px] w-28 text-center font-bold text-slate-200 dark:text-slate-800"
               >
                 وحدة التعبئة
               </th>
               <th
-                class="px-3 py-2.5 min-w-[95px] w-24 text-center font-bold text-slate-200 dark:text-slate-800"
+                class="px-3 py-2.5 min-w-[90px] w-24 text-center font-bold text-slate-200 dark:text-slate-800"
               >
                 الكمية
               </th>
               <th
                 v-if="form.currency_id"
-                class="px-3 py-2.5 min-w-[115px] w-32 text-center font-bold text-slate-200 dark:text-slate-800"
+                class="px-3 py-2.5 min-w-[110px] w-28 text-center font-bold text-slate-200 dark:text-slate-800"
               >
                 التكلفة بالأجنبي
               </th>
               <th
-                class="px-3 py-2.5 min-w-[115px] w-32 text-center font-bold text-slate-200 dark:text-slate-800"
+                class="px-3 py-2.5 min-w-[110px] w-28 text-center font-bold text-slate-200 dark:text-slate-800"
               >
                 التكلفة (محلي)
               </th>
@@ -910,26 +1067,35 @@ onBeforeUnmount(() => {
                 الربح %
               </th>
               <th
-                class="px-3 py-2.5 min-w-[115px] w-32 text-center font-bold text-slate-200 dark:text-slate-800"
+                class="px-3 py-2.5 min-w-[85px] w-24 text-center font-bold text-amber-300 dark:text-amber-700"
+                title="الحد الأدنى لنسبة هامش الربح المسموح بها للصنف"
+              >
+                أقل ربح %
+              </th>
+              <th
+                class="px-3 py-2.5 min-w-[110px] w-28 text-center font-bold text-slate-200 dark:text-slate-800"
               >
                 سعر البيع
               </th>
               <th
-                class="px-3 py-2.5 min-w-[120px] w-32 text-center font-bold text-slate-200 dark:text-slate-800"
+                class="px-3 py-2.5 min-w-[115px] w-28 text-center font-bold text-slate-200 dark:text-slate-800"
               >
                 الصلاحية
               </th>
               <th
-                class="px-3 py-2.5 min-w-[120px] w-32 text-center font-black text-primary-light dark:text-primary-dark text-[13px]"
+                class="px-3 py-2.5 min-w-[115px] w-28 text-center font-black text-primary-light dark:text-primary-dark text-[13px]"
               >
                 الإجمالي
               </th>
               <th
-                class="px-3 py-2.5 min-w-[95px] w-24 text-center font-bold text-slate-300 dark:text-slate-700"
+                class="px-3 py-2.5 min-w-[90px] w-24 text-center font-bold text-slate-300 dark:text-slate-700"
               >
                 المخزون
               </th>
-              <th class="px-3 py-2.5 w-14 text-center font-bold text-slate-400 dark:text-slate-600">
+              <th
+                v-if="!isReadOnly"
+                class="px-3 py-2.5 w-14 text-center font-bold text-slate-400 dark:text-slate-600"
+              >
                 إجراء
               </th>
             </tr>
@@ -980,13 +1146,14 @@ onBeforeUnmount(() => {
                     :ref="(el) => setCellRef(el, index, 'name')"
                     type="text"
                     v-model="row.item_name"
+                    :disabled="isReadOnly"
                     @focus="onNameInputFocus(index, $event)"
                     @input="onItemNameInput(row, index, $event)"
                     @blur="closeSearchDropdownDelayed"
                     @keydown="handleModernNameKeydown($event, row, index)"
                     placeholder="امسح الباركود أو اكتب اسم الصنف..."
                     :class="[
-                      'w-full h-10 pl-3 rounded-xl text-text-primary outline-none transition-all placeholder:text-text-muted placeholder:font-normal',
+                      'w-full h-10 pl-3 rounded-xl text-text-primary outline-none transition-all placeholder:text-text-muted placeholder:font-normal disabled:opacity-75 disabled:cursor-not-allowed',
                       row.item_id
                         ? 'invoice-input-seamless pr-3.5 border text-sm font-black'
                         : 'invoice-cell-input-3d pr-9 bg-surface-card border border-primary/45 hover:border-primary focus:border-primary text-[13px] font-bold',
@@ -1026,8 +1193,10 @@ onBeforeUnmount(() => {
                       @focus="handleFieldFocus($event)"
                       @change="onModernUnitSelectChange(row)"
                       @keydown="handleModernGenericKeydown($event, row, index, 'unit')"
-                      :disabled="!row.available_units || row.available_units.length === 0"
-                      class="invoice-pill-editable h-9 min-w-[92px] max-w-[136px] pr-3 pl-6 border rounded-xl text-text-secondary text-xs font-bold outline-none appearance-none cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition-all"
+                      :disabled="
+                        isReadOnly || !row.available_units || row.available_units.length === 0
+                      "
+                      class="invoice-pill-editable h-9 min-w-[92px] max-w-[136px] pr-3 pl-6 border rounded-xl text-text-secondary text-xs font-bold outline-none appearance-none cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed transition-all"
                     >
                       <option value="" class="bg-surface-section text-text-muted">
                         اختر الوحدة...
@@ -1058,7 +1227,7 @@ onBeforeUnmount(() => {
                 <span v-else class="text-text-muted/35 font-mono select-none">—</span>
               </td>
 
-              <!-- 4. الكمية -->
+              <!-- 4. الكمية (مع منع الكمية صفر) -->
               <td class="px-3 py-2 align-middle">
                 <template v-if="row.item_id">
                   <div class="h-9 flex items-center justify-center">
@@ -1066,24 +1235,34 @@ onBeforeUnmount(() => {
                       :ref="(el) => setCellRef(el, index, 'qty')"
                       type="text"
                       inputmode="decimal"
+                      :disabled="isReadOnly"
                       :value="getQtyDisplayValue(row, index)"
                       @focus="onModernQtyFocus(index, $event)"
-                      @blur="activeQtyIndex = null"
+                      @blur="onModernQtyBlur(row)"
                       @input="onModernQuantityChange(row, $event)"
                       @keydown="handleModernGenericKeydown($event, row, index, 'qty')"
-                      placeholder="0"
+                      placeholder="1"
                       :class="[
-                        'invoice-pill-editable w-full h-9 px-2 text-center font-mono font-black text-sm border rounded-xl text-text-primary outline-none transition-all',
+                        'invoice-pill-editable w-full h-9 px-2 text-center font-mono font-black text-sm border rounded-xl text-text-primary outline-none transition-all disabled:opacity-65 disabled:cursor-not-allowed',
                         { 'animate-qty-pop !border-primary !text-primary': row._popping },
+                        isRowQuantityInvalid(row) && activeQtyIndex !== index
+                          ? '!border-danger !bg-danger/10 !text-danger'
+                          : '',
                       ]"
                     />
                   </div>
 
                   <p
-                    v-if="getValidationError(`items.${index}.quantity`)"
-                    class="text-danger text-[10px] font-bold mt-1 text-center"
+                    v-if="
+                      getValidationError(`items.${index}.quantity`) ||
+                      (isRowQuantityInvalid(row) && activeQtyIndex !== index)
+                    "
+                    class="text-danger text-[10px] font-bold mt-1 text-center leading-tight"
                   >
-                    {{ getValidationError(`items.${index}.quantity`) }}
+                    {{
+                      getValidationError(`items.${index}.quantity`) ||
+                      'الكمية يجب أن تكون أكبر من 0'
+                    }}
                   </p>
                 </template>
                 <div
@@ -1102,13 +1281,14 @@ onBeforeUnmount(() => {
                       :ref="(el) => setCellRef(el, index, 'foreign_cost')"
                       type="text"
                       inputmode="decimal"
+                      :disabled="isReadOnly"
                       :value="getForeignCostDisplayValue(row, index)"
                       @focus="onModernForeignCostFocus(index, $event)"
                       @blur="activeForeignCostIndex = null"
                       @input="onModernForeignCostChange(row, $event)"
                       @keydown="handleModernGenericKeydown($event, row, index, 'foreign_cost')"
                       placeholder="-"
-                      class="invoice-pill-editable w-full h-9 px-2 text-center font-mono font-bold text-xs border rounded-xl text-text-primary outline-none transition-all"
+                      class="invoice-pill-editable w-full h-9 px-2 text-center font-mono font-bold text-xs border rounded-xl text-text-primary outline-none transition-all disabled:opacity-65 disabled:cursor-not-allowed"
                     />
                   </div>
                 </template>
@@ -1128,13 +1308,14 @@ onBeforeUnmount(() => {
                       :ref="(el) => setCellRef(el, index, 'cost')"
                       type="text"
                       inputmode="decimal"
+                      :disabled="isReadOnly"
                       :value="getCostDisplayValue(row, index)"
                       @focus="onModernCostFocus(index, $event)"
                       @blur="activeCostIndex = null"
                       @input="onModernUnitCostChange(row, $event)"
                       @keydown="handleModernGenericKeydown($event, row, index, 'cost')"
                       placeholder="0"
-                      class="invoice-pill-editable w-full h-9 px-2 text-center font-mono font-bold text-xs border rounded-xl text-text-primary outline-none transition-all"
+                      class="invoice-pill-editable w-full h-9 px-2 text-center font-mono font-bold text-xs border rounded-xl text-text-primary outline-none transition-all disabled:opacity-65 disabled:cursor-not-allowed"
                     />
                   </div>
                 </template>
@@ -1146,7 +1327,7 @@ onBeforeUnmount(() => {
                 </div>
               </td>
 
-              <!-- 7. نسبة الربح % -->
+              <!-- 7. نسبة الربح % (مع التنبيه عند الانخفاض عن أقل هامش ربح) -->
               <td class="px-3 py-2 align-middle">
                 <template v-if="row.item_id">
                   <div class="h-9 flex items-center justify-center">
@@ -1154,15 +1335,30 @@ onBeforeUnmount(() => {
                       :ref="(el) => setCellRef(el, index, 'margin')"
                       type="text"
                       inputmode="decimal"
+                      :disabled="isReadOnly"
                       :value="getMarginDisplayValue(row, index)"
                       @focus="onModernMarginFocus(index, $event)"
                       @blur="activeMarginIndex = null"
                       @input="onModernMarginChange(row, $event)"
                       @keydown="handleModernGenericKeydown($event, row, index, 'margin')"
                       placeholder="0"
-                      class="invoice-pill-editable w-full h-9 px-1.5 text-center font-mono font-bold text-xs border rounded-xl text-text-primary outline-none transition-all"
+                      :class="[
+                        'invoice-pill-editable w-full h-9 px-1.5 text-center font-mono font-bold text-xs border rounded-xl text-text-primary outline-none transition-all disabled:opacity-65 disabled:cursor-not-allowed',
+                        isRowMarginInvalid(row) ? '!border-danger !bg-danger/10 !text-danger' : '',
+                      ]"
                     />
                   </div>
+                  <p
+                    v-if="
+                      getValidationError(`items.${index}.profit_margin`) || isRowMarginInvalid(row)
+                    "
+                    class="text-danger text-[10px] font-bold mt-1 text-center leading-tight"
+                  >
+                    {{
+                      getValidationError(`items.${index}.profit_margin`) ||
+                      `أقل من الحد (${row.min_margin_percentage}%)`
+                    }}
+                  </p>
                 </template>
                 <div
                   v-else
@@ -1172,7 +1368,41 @@ onBeforeUnmount(() => {
                 </div>
               </td>
 
-              <!-- 8. سعر البيع -->
+              <!-- 8. أقل هامش ربح % -->
+              <td class="px-3 py-2 align-middle">
+                <template v-if="row.item_id">
+                  <div class="h-9 flex items-center justify-center">
+                    <input
+                      :ref="(el) => setCellRef(el, index, 'min_margin')"
+                      type="text"
+                      inputmode="decimal"
+                      :disabled="isReadOnly"
+                      :value="getMinMarginDisplayValue(row, index)"
+                      @focus="onModernMinMarginFocus(index, $event)"
+                      @blur="onModernMinMarginBlur(row)"
+                      @input="onModernMinMarginChange(row, $event)"
+                      @keydown="handleModernGenericKeydown($event, row, index, 'min_margin')"
+                      placeholder="-"
+                      title="الحد الأدنى لنسبة هامش الربح %"
+                      class="invoice-pill-editable w-full h-9 px-1.5 text-center font-mono font-bold text-xs border rounded-xl text-warning outline-none transition-all disabled:opacity-65 disabled:cursor-not-allowed"
+                    />
+                  </div>
+                  <p
+                    v-if="getValidationError(`items.${index}.min_margin_percentage`)"
+                    class="text-danger text-[10px] font-bold mt-1 text-center leading-tight"
+                  >
+                    {{ getValidationError(`items.${index}.min_margin_percentage`) }}
+                  </p>
+                </template>
+                <div
+                  v-else
+                  class="h-9 flex items-center justify-center text-text-muted/35 font-mono select-none"
+                >
+                  —
+                </div>
+              </td>
+
+              <!-- 9. سعر البيع -->
               <td class="px-3 py-2 align-middle">
                 <template v-if="row.item_id">
                   <div class="h-9 flex items-center justify-center">
@@ -1180,13 +1410,14 @@ onBeforeUnmount(() => {
                       :ref="(el) => setCellRef(el, index, 'price')"
                       type="text"
                       inputmode="decimal"
+                      :disabled="isReadOnly"
                       :value="getPriceDisplayValue(row, index)"
                       @focus="onModernPriceFocus(index, $event)"
                       @blur="activePriceIndex = null"
                       @input="onModernSellingPriceChange(row, $event)"
                       @keydown="handleModernGenericKeydown($event, row, index, 'price')"
                       placeholder="0"
-                      class="invoice-pill-editable w-full h-9 px-2 text-center font-mono font-bold text-xs border rounded-xl text-text-primary outline-none transition-all"
+                      class="invoice-pill-editable w-full h-9 px-2 text-center font-mono font-bold text-xs border rounded-xl text-text-primary outline-none transition-all disabled:opacity-65 disabled:cursor-not-allowed"
                     />
                   </div>
                 </template>
@@ -1198,17 +1429,18 @@ onBeforeUnmount(() => {
                 </div>
               </td>
 
-              <!-- 9. تاريخ الصلاحية -->
+              <!-- 10. تاريخ الصلاحية -->
               <td class="px-3 py-2 align-middle">
                 <template v-if="row.item_id">
                   <div class="h-9 flex items-center justify-center">
                     <input
                       :ref="(el) => setCellRef(el, index, 'expiry')"
                       type="date"
+                      :disabled="isReadOnly"
                       v-model="row.expiry_date"
                       @focus="handleFieldFocus($event)"
                       @keydown="handleModernGenericKeydown($event, row, index, 'expiry')"
-                      class="invoice-pill-editable w-full h-9 px-1.5 text-center font-mono text-xs border rounded-xl text-text-primary outline-none transition-all"
+                      class="invoice-pill-editable w-full h-9 px-1.5 text-center font-mono text-xs border rounded-xl text-text-primary outline-none transition-all disabled:opacity-65 disabled:cursor-not-allowed"
                     />
                   </div>
                 </template>
@@ -1220,7 +1452,7 @@ onBeforeUnmount(() => {
                 </div>
               </td>
 
-              <!-- 10. الإجمالي -->
+              <!-- 11. الإجمالي -->
               <td class="px-3 py-2 text-center align-middle select-none">
                 <div class="h-9 flex items-center justify-center">
                   <div
@@ -1241,7 +1473,7 @@ onBeforeUnmount(() => {
                 </div>
               </td>
 
-              <!-- 11. المخزون الحالي -->
+              <!-- 12. المخزون الحالي -->
               <td class="px-3 py-2 text-center align-middle select-none">
                 <div class="h-9 flex items-center justify-center">
                   <span
@@ -1254,8 +1486,8 @@ onBeforeUnmount(() => {
                 </div>
               </td>
 
-              <!-- 12. زر الحذف -->
-              <td class="px-3 py-2 text-center align-middle">
+              <!-- 13. زر الحذف -->
+              <td v-if="!isReadOnly" class="px-3 py-2 text-center align-middle">
                 <div class="h-9 flex items-center justify-center">
                   <button
                     type="button"
@@ -1280,10 +1512,10 @@ onBeforeUnmount(() => {
             <!-- الحالة الافتراضية إذا فرغ الجدول -->
             <tr v-if="items.length === 0">
               <td
-                :colspan="form.currency_id ? 12 : 11"
+                :colspan="(form.currency_id ? 13 : 12) - (isReadOnly ? 1 : 0)"
                 class="py-10 text-center text-text-muted font-medium text-xs"
               >
-                لا توجد أصناف مضافة حالياً. انقر على الزر أدناه لإضافة سطر مشتريات جديد.
+                لا توجد أصناف مضافة حالياً.
               </td>
             </tr>
           </tbody>
@@ -1295,6 +1527,7 @@ onBeforeUnmount(() => {
         class="px-4 py-2 bg-surface-ground/60 border-t border-surface-border/80 flex flex-wrap items-center justify-between gap-2"
       >
         <button
+          v-if="!isReadOnly"
           type="button"
           tabindex="-1"
           @click="handleAddNewLineWithFocus"
@@ -1310,9 +1543,12 @@ onBeforeUnmount(() => {
           </svg>
           <span>إضافة سطر صنف جديد (Ctrl + Enter)</span>
         </button>
+        <div v-else class="text-[11px] text-text-muted font-bold">
+          وضع الاستعراض فقط - لا يمكن تعديل الأصناف
+        </div>
 
         <div class="flex items-center gap-3 text-xs text-text-secondary">
-          <span class="hidden sm:inline text-[11px] text-text-muted">
+          <span v-if="!isReadOnly" class="hidden sm:inline text-[11px] text-text-muted">
             تلميح: استخدم
             <kbd
               class="px-1.5 py-0.5 bg-surface-card border border-surface-border rounded text-[10px] font-mono"
@@ -1336,7 +1572,10 @@ onBeforeUnmount(() => {
     <Teleport to="body">
       <div
         v-if="
-          activeDropdownIndex !== null && items[activeDropdownIndex] && searchResults.length > 0
+          !isReadOnly &&
+          activeDropdownIndex !== null &&
+          items[activeDropdownIndex] &&
+          searchResults.length > 0
         "
         :style="dropdownStyle"
         class="fixed bg-surface-section border border-surface-border rounded-xl shadow-2xl z-[9999] max-h-64 overflow-y-auto divide-y divide-surface-border/60 text-right font-sans transition-all"

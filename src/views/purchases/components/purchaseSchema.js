@@ -1,4 +1,4 @@
-//src\views\purchases\components\purchaseSchema.js
+// src/views/purchases/components/purchaseSchema.js
 export const detailSchema = [
   {
     key: 'item_id_display',
@@ -60,6 +60,17 @@ export const detailSchema = [
     widthClass: 'w-1/12',
   },
   {
+    key: 'foreign_unit_cost',
+    label: 'التكلفة بالأجنبي',
+    type: 'number',
+    defaultValue: null,
+    widthClass: 'w-1/12',
+    extractFromItem: (item) => {
+      const foreignCost = item.units?.[0]?.foreign_cost
+      return foreignCost !== null && foreignCost !== undefined ? parseFloat(foreignCost) : null
+    },
+  },
+  {
     key: 'unit_cost',
     label: 'تكلفة الوحدة',
     type: 'number',
@@ -74,6 +85,17 @@ export const detailSchema = [
     defaultValue: 0,
     widthClass: 'w-1/12',
     extractFromItem: (item) => parseFloat(item.profit_margin) || 0,
+  },
+  {
+    key: 'min_margin_percentage',
+    label: 'أقل ربح %',
+    type: 'number',
+    defaultValue: null,
+    widthClass: 'w-1/12',
+    extractFromItem: (item) =>
+      item.min_margin_percentage !== null && item.min_margin_percentage !== undefined
+        ? parseFloat(item.min_margin_percentage)
+        : null,
   },
   {
     key: 'selling_price',

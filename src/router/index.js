@@ -242,13 +242,15 @@ const routes = [
         path: 'purchases/create',
         name: 'PurchaseCreate',
         component: PurchaseForm,
-        meta: { permission: 'purchase.create' },
+        meta: { permission: ['purchase.draft', 'purchase.confirm', 'purchase.create'] },
       },
       {
         path: 'purchases/:id/edit',
         name: 'PurchaseEdit',
         component: PurchaseForm,
-        meta: { permission: 'purchase.update' },
+        meta: {
+          permission: ['purchase.view', 'purchase.draft', 'purchase.confirm', 'purchase.update'],
+        },
       },
       {
         path: 'sales',
@@ -429,7 +431,12 @@ const routes = [
     component: () => import('@/views/sales/SalePrint.vue'),
     meta: { requiresAuth: true },
   },
-
+  {
+    path: '/print/purchases/:id',
+    name: 'PrintPurchase',
+    component: () => import('@/views/purchases/PurchasePrint.vue'),
+    meta: { requiresAuth: true, permission: 'purchase.view' },
+  },
   {
     path: '/print/vouchers/:id',
     name: 'PrintVoucher',
@@ -467,25 +474,28 @@ router.beforeEach((to, from, next) => {
       next({ name: 'Login' })
     } else {
       const requiredPermission = to.meta.permission
-      // فحص الصلاحيات من خلال الدالة المعرفة بـ Spatie في الـ store
-      if (
-        requiredPermission &&
-        typeof authStore.can === 'function' &&
-        !authStore.can(requiredPermission)
-      ) {
-        console.warn(
-          `Access denied: route "${String(to.name)}" requires permission "${requiredPermission}"`,
-        )
-        // منع حلقة إعادة التوجيه اللانهائية في حال كان المسار المستهدف هو لوحة التحكم بالفعل
-        if (to.name === 'Dashboard') {
-          next(false)
-        } else {
-          // إعادة التوجيه التلقائي الآمن إلى لوحة التحكم عند محاولة تخطي جدار الحماية
-          next({ name: 'Dashboard' })
+
+      if (requiredPermission && typeof authStore.can === 'function') {
+        const hasAccess = Array.isArray(requiredPermission)
+          ? requiredPermission.some((perm) => authStore.can(perm))
+          : authStore.can(requiredPermission)
+
+        if (!hasAccess) {
+          console.warn(
+            `Access denied: route "${String(to.name)}" requires permission "${JSON.stringify(requiredPermission)}"`,
+          )
+          // منع حلقة إعادة التوجيه اللانهائية في حال كان المسار المستهدف هو لوحة التحكم بالفعل
+          if (to.name === 'Dashboard') {
+            next(false)
+          } else {
+            // إعادة التوجيه التلقائي الآمن إلى لوحة التحكم عند محاولة تخطي جدار الحماية
+            next({ name: 'Dashboard' })
+          }
+          return
         }
-      } else {
-        next()
       }
+
+      next()
     }
   } else {
     next()

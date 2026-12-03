@@ -79,12 +79,46 @@ export const usePurchaseStore = defineStore('purchase', () => {
     validationErrors.value = null
     try {
       const response = await purchaseService.update(id, payload)
+      if (response.data?.data) {
+        currentPurchase.value = response.data.data
+      }
       return response.data
     } catch (err) {
       if (err.response?.status === 422) {
         validationErrors.value = err.response.data.errors
       }
       error.value = err.response?.data?.message || 'فشل في تحديث فاتورة المشتريات.'
+      console.error(err)
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function confirmPurchase(id, payload = {}) {
+    loading.value = true
+    error.value = null
+    validationErrors.value = null
+    try {
+      const response = await purchaseService.confirm(id, payload)
+      const confirmedData = response.data?.data
+
+      if (confirmedData) {
+        if (currentPurchase.value && Number(currentPurchase.value.id) === Number(id)) {
+          currentPurchase.value = confirmedData
+        }
+        const idx = purchases.value.findIndex((p) => Number(p.id) === Number(id))
+        if (idx !== -1) {
+          purchases.value[idx] = confirmedData
+        }
+      }
+
+      return response.data
+    } catch (err) {
+      if (err.response?.status === 422) {
+        validationErrors.value = err.response.data.errors || null
+      }
+      error.value = err.response?.data?.message || 'فشل في اعتماد وترحيل فاتورة المشتريات.'
       console.error(err)
       throw err
     } finally {
@@ -118,6 +152,7 @@ export const usePurchaseStore = defineStore('purchase', () => {
     fetchPurchase,
     createPurchase,
     updatePurchase,
+    confirmPurchase,
     deletePurchase,
   }
 })

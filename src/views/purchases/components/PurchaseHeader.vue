@@ -10,6 +10,7 @@
       <div class="relative w-full" key="purchase-invoice-type-container">
         <div
           class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+          :class="{ 'opacity-65 pointer-events-none': isReadOnly }"
         >
           <span
             class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
@@ -26,7 +27,8 @@
 
           <select
             v-model="formData.invoice_type"
-            class="block w-full h-full pr-8 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer"
+            :disabled="isReadOnly"
+            class="block w-full h-full pr-8 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer disabled:cursor-not-allowed"
           >
             <option value="purchase" class="bg-surface-section text-text-primary">
               فاتورة مشتريات نشطة
@@ -54,6 +56,7 @@
       <div class="relative w-full" key="purchase-store-container">
         <div
           class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
+          :class="{ 'opacity-65 pointer-events-none': isReadOnly }"
         >
           <span
             class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
@@ -88,6 +91,7 @@
           v-if="formData.payment_type === 'cash'"
           key="cash-treasury-active"
           class="relative w-full h-9 bg-surface-card border border-primary/50 focus-within:border-primary rounded-lg flex items-center animate-fade-in shadow-2xs transition-all focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
+          :class="{ 'opacity-65 pointer-events-none': isReadOnly }"
         >
           <span
             class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
@@ -116,6 +120,7 @@
           v-else-if="formData.payment_type === 'card'"
           key="card-bank-active"
           class="relative w-full h-9 bg-surface-card border border-primary/50 focus-within:border-primary rounded-lg flex items-center animate-fade-in shadow-2xs transition-all focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
+          :class="{ 'opacity-65 pointer-events-none': isReadOnly }"
         >
           <span
             class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
@@ -157,12 +162,13 @@
       </div>
     </div>
 
-    <!-- الصف الثاني: طريقة الدفع، المورد، وتاريخ الفاتورة -->
+    <!-- الصف الثاني: طريقة الدفع، المورد، وتاريخ الفاتورة المثبت -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
       <!-- 1. طريقة الدفع -->
       <div class="relative w-full" key="purchase-payment-type-container">
         <div
           class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+          :class="{ 'opacity-65 pointer-events-none': isReadOnly }"
         >
           <span
             class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
@@ -179,7 +185,8 @@
 
           <select
             v-model="formData.payment_type"
-            class="block w-full h-full pr-8 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer"
+            :disabled="isReadOnly"
+            class="block w-full h-full pr-8 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer disabled:cursor-not-allowed"
           >
             <option value="cash" class="bg-surface-section text-text-primary">نقدي (Cash)</option>
             <option value="card" class="bg-surface-section text-text-primary">
@@ -208,6 +215,7 @@
       <div class="relative w-full" key="purchase-supplier-container">
         <div
           class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
+          :class="{ 'opacity-65 pointer-events-none': isReadOnly }"
         >
           <span
             class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
@@ -240,27 +248,39 @@
         </p>
       </div>
 
-      <!-- 3. تاريخ الفاتورة -->
-      <div class="relative w-full" key="purchase-invoice-date-container">
+      <!-- 3. تاريخ الفاتورة (مثبت ومقفل في الواجهة الأمامية لمنع التغيير) -->
+      <div
+        class="relative w-full"
+        key="purchase-invoice-date-container"
+        title="تاريخ الفاتورة مثبت تلقائياً ولا يمكن تعديله"
+      >
         <div
-          class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+          class="relative w-full h-9 bg-surface-ground/80 border border-surface-border rounded-lg flex items-center shadow-2xs select-none"
         >
           <input
             type="date"
-            v-model="formData.invoice_date"
-            class="block w-full h-full pr-3 pl-16 bg-transparent text-text-primary focus:outline-none text-xs font-mono font-bold text-right cursor-pointer"
+            :value="formData.invoice_date"
+            disabled
+            readonly
+            tabindex="-1"
+            class="block w-full h-full pr-3 pl-24 bg-transparent text-text-secondary focus:outline-none text-xs font-mono font-bold text-right cursor-not-allowed opacity-85"
           />
 
           <span
             class="absolute left-2.5 inset-y-0 flex items-center text-text-muted pointer-events-none gap-1 text-xs z-10"
           >
-            <span class="font-medium text-[10px]">تاريخ</span>
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <span class="font-bold text-[10px]">تاريخ ثابت</span>
+            <svg
+              class="w-3.5 h-3.5 text-warning"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
               <path
                 stroke-linecap="round"
                 stroke-linejoin="round"
                 stroke-width="2"
-                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
               />
             </svg>
           </span>
@@ -274,12 +294,15 @@
       </div>
     </div>
 
-    <!-- الصف الثالث: العملة وسعر الصرف المعتمد للفاتورة -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1.5 border-t border-primary/15">
+    <!-- الصف الثالث: العملة وسعر الصرف وخيار التحكم في تحديث الأسعار والهوامش -->
+    <div
+      class="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1.5 border-t border-primary/15 items-center"
+    >
       <!-- 1. العملة -->
       <div class="relative w-full" key="purchase-currency-container">
         <div
           class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+          :class="{ 'opacity-65 pointer-events-none': isReadOnly }"
         >
           <span
             class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
@@ -296,8 +319,9 @@
 
           <select
             v-model="formData.currency_id"
+            :disabled="isReadOnly"
             @change="handleCurrencyChange"
-            class="block w-full h-full pr-8 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer"
+            class="block w-full h-full pr-8 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer disabled:cursor-not-allowed"
           >
             <option :value="null" class="bg-surface-section text-text-muted">
               العملة المحلية الافتراضية
@@ -348,7 +372,7 @@
             type="number"
             step="0.0001"
             min="0.0001"
-            :disabled="!formData.currency_id"
+            :disabled="!formData.currency_id || isReadOnly"
             v-model.number="formData.exchange_rate"
             placeholder="سعر الصرف..."
             class="block w-full h-full pr-8 pl-20 bg-transparent text-text-primary focus:outline-none text-xs font-mono font-bold text-right disabled:opacity-40 disabled:cursor-not-allowed"
@@ -367,6 +391,44 @@
           {{ getFieldError('exchange_rate') }}
         </p>
       </div>
+
+      <!-- 3. مفتاح التحكم في تحديث أسعار وهوامش الأصناف في الدليل -->
+      <div
+        v-if="formData.invoice_type === 'purchase'"
+        class="relative w-full"
+        key="purchase-update-pricing-container"
+      >
+        <label
+          class="w-full h-9 px-3 rounded-lg border flex items-center justify-between gap-2 transition-all select-none"
+          :class="[
+            formData.update_pricing
+              ? 'bg-primary/10 border-primary/40 text-primary'
+              : 'bg-surface-card border-surface-border text-text-secondary',
+            isReadOnly ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer hover:border-primary/60',
+          ]"
+          title="عند التفعيل يتم تحديث تكلفة وسعر البيع وهامش الربح وأقل هامش ربح للأصناف في الدليل. عند الإلغاء تبقى أسعار الدليل الحالية كما هي دون تغيير."
+        >
+          <span class="flex items-center gap-2 text-[11px] font-bold truncate">
+            <input
+              type="checkbox"
+              v-model="formData.update_pricing"
+              :disabled="isReadOnly"
+              class="w-3.5 h-3.5 rounded accent-primary cursor-pointer disabled:cursor-not-allowed"
+            />
+            <span class="truncate">تحديث أسعار وهوامش الأصناف</span>
+          </span>
+          <span
+            class="text-[9px] font-black px-1.5 py-0.5 rounded whitespace-nowrap"
+            :class="
+              formData.update_pricing
+                ? 'bg-primary text-white'
+                : 'bg-surface-ground text-text-muted border border-surface-border'
+            "
+          >
+            {{ formData.update_pricing ? 'مفعّل' : 'متوقف' }}
+          </span>
+        </label>
+      </div>
     </div>
 
     <!-- الصف الرابع الشرطي: اختيار الفاتورة الأصلية في حال المرتجع -->
@@ -377,6 +439,7 @@
     >
       <div
         class="relative w-full h-9 bg-primary/10 border border-dashed border-primary/40 rounded-lg flex items-center"
+        :class="{ 'opacity-65 pointer-events-none': isReadOnly }"
       >
         <span
           class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
@@ -393,11 +456,11 @@
 
         <select
           v-model="formData.parent_id"
-          :disabled="!formData.supplier_id"
+          :disabled="!formData.supplier_id || isReadOnly"
           class="block w-full h-full pr-8 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <option :value="null" class="bg-surface-section text-text-muted">
-            {{ formData.supplier_id ? 'اختر مستند الشراء الأم...' : 'حدد المورد أولاً...' }}
+            {{ formData.supplier_id ? 'اختر مستند الشراء المؤكد الأم...' : 'حدد المورد أولاً...' }}
           </option>
           <option
             v-for="invoice in originalInvoices"
@@ -405,7 +468,8 @@
             :value="invoice.id"
             class="bg-surface-section text-text-primary"
           >
-            #{{ invoice.id }} - {{ invoice.invoice_date }}
+            {{ invoice.invoice_number || `#${invoice.id}` }} -
+            {{ String(invoice.invoice_date || '').split(' ')[0] }}
           </option>
         </select>
 
@@ -437,6 +501,7 @@ const formData = defineModel({ type: Object, required: true })
 
 const props = defineProps({
   validationErrors: { type: Object, default: () => null },
+  isReadOnly: { type: Boolean, default: false },
 })
 
 const storeStore = useStoreStore()
@@ -467,6 +532,7 @@ const loadOriginalInvoices = async () => {
       await purchaseStore.fetchPurchases(1, {
         supplier_id: formData.value.supplier_id,
         invoice_type: 'purchase',
+        status: 'confirmed',
       })
       originalInvoices.value = purchaseStore.purchases
     } catch (error) {
@@ -512,6 +578,10 @@ onMounted(async () => {
 input[type='date']::-webkit-calendar-picker-indicator {
   cursor: pointer;
   opacity: 0.6;
+}
+
+input[type='date']:disabled::-webkit-calendar-picker-indicator {
+  display: none;
 }
 
 :deep(.header-embedded-dropdown .p-dropdown),

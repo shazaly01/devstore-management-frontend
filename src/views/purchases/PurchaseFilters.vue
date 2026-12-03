@@ -4,7 +4,7 @@
     class="p-5 bg-surface-header rounded-xl border border-surface-border border-t-4 border-t-primary shadow-sm space-y-4 text-right font-sans transition-colors duration-200 mb-6"
     dir="rtl"
   >
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
       <!-- 1. البحث السريع -->
       <div class="flex flex-col space-y-1">
         <label class="text-[11px] font-bold text-text-secondary pr-1">بحث سريع</label>
@@ -25,13 +25,46 @@
             :value="searchQuery"
             @input="$emit('update:searchQuery', $event.target.value)"
             type="text"
-            placeholder="رقم الفاتورة، الملاحظات..."
+            placeholder="رقم الفاتورة، المورد، الملاحظات..."
             class="block w-full h-full pr-10 pl-3 bg-transparent text-text-primary placeholder:text-text-muted focus:outline-none text-xs font-semibold"
           />
         </div>
       </div>
 
-      <!-- 2. نوع المستند -->
+      <!-- 2. حالة المستند (مسودة / مؤكدة) -->
+      <div class="flex flex-col space-y-1">
+        <label class="text-[11px] font-bold text-text-secondary pr-1">حالة المستند</label>
+        <div
+          class="relative w-full h-11 bg-surface-card border border-surface-border rounded-lg flex items-center transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 shadow-xs"
+        >
+          <span class="absolute right-3 text-warning pointer-events-none z-10">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+          </span>
+          <select
+            :value="statusFilter"
+            @change="$emit('update:statusFilter', $event.target.value)"
+            class="block w-full h-full pr-10 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer"
+          >
+            <option value="" class="bg-surface-section text-text-primary">الكل</option>
+            <option value="draft" class="bg-surface-section text-text-primary">
+              مسودة (غير مرحلة)
+            </option>
+            <option value="confirmed" class="bg-surface-section text-text-primary">
+              مؤكدة ومرحّلة
+            </option>
+          </select>
+          <span class="absolute left-3 text-text-muted pointer-events-none text-[10px]">▼</span>
+        </div>
+      </div>
+
+      <!-- 3. نوع المستند -->
       <div class="flex flex-col space-y-1">
         <label class="text-[11px] font-bold text-text-secondary pr-1">نوع المستند</label>
         <div
@@ -64,7 +97,7 @@
         </div>
       </div>
 
-      <!-- 3. المستودع -->
+      <!-- 4. المستودع -->
       <div class="flex flex-col space-y-1">
         <label class="text-[11px] font-bold text-text-secondary pr-1">المستودع</label>
         <div
@@ -99,7 +132,7 @@
         </div>
       </div>
 
-      <!-- 4. المورد المعتمد -->
+      <!-- 5. المورد المعتمد -->
       <div class="flex flex-col space-y-1">
         <label class="text-[11px] font-bold text-text-secondary pr-1">المورد المعتمد</label>
         <div
@@ -140,6 +173,7 @@
 <script setup>
 defineProps({
   searchQuery: { type: String, default: '' },
+  statusFilter: { type: String, default: '' },
   invoiceTypeFilter: { type: String, default: '' },
   storeFilter: { type: [String, Number], default: '' },
   supplierFilter: { type: [String, Number], default: '' },
@@ -149,6 +183,7 @@ defineProps({
 
 defineEmits([
   'update:searchQuery',
+  'update:statusFilter',
   'update:invoiceTypeFilter',
   'update:storeFilter',
   'update:supplierFilter',
