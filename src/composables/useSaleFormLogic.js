@@ -95,6 +95,39 @@ export function useSaleFormLogic() {
     return saleStore.fetchDailySummary()
   }
 
+  // دالة تحديد العميل الافتراضي (عام / مباشر)
+  const resolveDefaultCustomer = () => {
+    const defaultCust = customerStore.customers?.find((c) => {
+      const name = (c.name || c.display_label || '').trim()
+      return name.includes('عميل عام') || name.includes('عميل مباشر')
+    })
+    return defaultCust ? defaultCust.id : ''
+  }
+
+  // التحقق مما إذا كان العميل المختار حالياً هو العميل الافتراضي (عام / مباشر)
+  const isDefaultCustomer = (customerId) => {
+    if (!customerId) return false
+    const defaultId = resolveDefaultCustomer()
+    if (defaultId && Number(customerId) === Number(defaultId)) return true
+
+    const cust = customerStore.customers?.find((c) => Number(c.id) === Number(customerId))
+    if (!cust) return false
+
+    const name = (cust.name || cust.display_label || '').trim()
+    return name.includes('عميل عام') || name.includes('عميل مباشر')
+  }
+
+  // تفريغ العميل الافتراضي عند وجود دفع آجل، وإعادته عند الرجوع للدفع الفوري إذا ظل الحقل فارغاً
+  const syncCustomerWithCreditState = (hasCreditBalance) => {
+    if (hasCreditBalance) {
+      if (isDefaultCustomer(form.value.customer_id)) {
+        form.value.customer_id = ''
+      }
+    } else if (!form.value.customer_id) {
+      form.value.customer_id = resolveDefaultCustomer()
+    }
+  }
+
   // طريقة الدفع القديمة تبقى مؤثرة في المرتجعات فقط.
   watch(
     () => form.value.payment_type,
@@ -116,6 +149,10 @@ export function useSaleFormLogic() {
       } else if (newType === 'credit') {
         form.value.treasury_id = ''
         form.value.bank_id = ''
+      }
+
+      if (isFormLoaded.value && !form.value.parent_id) {
+        syncCustomerWithCreditState(newType === 'credit')
       }
     },
   )
@@ -334,6 +371,27 @@ export function useSaleFormLogic() {
     return Number.isFinite(amount) ? Math.round(amount * 100) / 100 : 0
   }
 
+  // مراقبة وجود رصيد آجل على الفاتورة لتفريغ العميل الافتراضي تلقائياً وإلزام اختيار عميل
+  watch(
+    () => [
+      form.value.invoice_type,
+      form.value.payment_mode,
+      form.value.cash_amount,
+      form.value.bank_amount,
+      headerGrandTotal.value,
+    ],
+    ([invoiceType, paymentMode, cashAmount, bankAmount, grandTotal]) => {
+      if (!isFormLoaded.value || invoiceType !== 'sale') return
+
+      const total = roundCurrency(grandTotal)
+      const paid = roundCurrency(roundCurrency(cashAmount) + roundCurrency(bankAmount))
+      const hasCreditBalance =
+        paymentMode === 'credit' || (paymentMode === 'split' && roundCurrency(total - paid) > 0)
+
+      syncCustomerWithCreditState(hasCreditBalance)
+    },
+  )
+
   const resolveExistingPayment = (sale) => {
     const total = roundCurrency(sale.grand_total)
     const hasStoredAmounts =
@@ -387,15 +445,6 @@ export function useSaleFormLogic() {
 
   const getValidationError = (path) => {
     return saleStore.validationErrors?.[path]?.[0] || null
-  }
-
-  // دالة تحديد العميل الافتراضي (عام / مباشر)
-  const resolveDefaultCustomer = () => {
-    const defaultCust = customerStore.customers?.find((c) => {
-      const name = (c.name || c.display_label || '').trim()
-      return name.includes('عميل عام') || name.includes('عميل مباشر')
-    })
-    return defaultCust ? defaultCust.id : ''
   }
 
   // إعادة تعيين وتصفير الفاتورة تلقائياً للبدء الفوري بالفاتورة التالية في وضع الـ POS
@@ -514,7 +563,7 @@ export function useSaleFormLogic() {
       invoice_number: isEdit.value
         ? saleStore.currentSale?.invoice_number || `#${route.params.id}`
         : 'مسودة جديدة (قيد الإدخال)',
-      customer_name: currentCustomer?.name || 'عميل عام / مباشر',
+      customer_name: currentCustomer?.name || form.value.customer_name_text || 'غير محدد',
       customer_phone: currentCustomer?.phone || '',
       subtotal: headerSubtotal.value,
       grand_total: headerGrandTotal.value,
@@ -706,6 +755,12 @@ export function useSaleFormLogic() {
     // ضمان إرسال تاريخ اليوم الفعلي في الفواتير الجديدة
     if (!isEdit.value) {
       form.value.invoice_date = getTodayDateString()
+    }
+
+    // التحقق من اختيار العميل (خاصة في الفواتير الآجلة التي يتم فيها تفريغ العميل الافتراضي)
+    if (!form.value.customer_id) {
+      toast.warning('يرجى اختيار العميل أولاً قبل ترحيل الفاتورة.')
+      return
     }
 
     // ضمان عدم تمرير خصم غير مصرح به من الواجهة

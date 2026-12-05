@@ -880,9 +880,14 @@ const handleSaveNewCustomer = async (customerData) => {
 watch(
   () => formData.value.customer_id,
   (newId) => {
-    if (newId && customerStore.customers) {
+    if (!newId) {
+      customerPhone.value = ''
+      return
+    }
+
+    if (customerStore.customers) {
       const currentCust = customerStore.customers.find((c) => c.id === newId)
-      if (currentCust && currentCust.phone && !customerPhone.value) {
+      if (currentCust && currentCust.phone) {
         customerPhone.value = currentCust.phone
       }
     }

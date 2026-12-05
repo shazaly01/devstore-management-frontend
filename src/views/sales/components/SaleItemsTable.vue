@@ -491,8 +491,6 @@ const executeFastSearch = (queryText, rowIndex, immediate = false) => {
     } else if (isNameMatch || isIdMatch || isCodeMatch) {
       results.push(it)
     }
-
-    if (results.length >= 10) break
   }
 
   const exactBarcodeMatch = results.find((r) => r.matched_barcode)
