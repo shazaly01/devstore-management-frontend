@@ -108,7 +108,28 @@ export const useReportStore = defineStore('report', () => {
   })
 
   // ==========================================
-  // 4. قوائم المساعدة والتصفية (Lookups)
+  // 4. حالات تقارير المبيعات وتحليل الأصناف والخدمات (Sales)
+  // ==========================================
+  const itemSalesList = ref([])
+  const itemSalesSummary = ref({
+    total_items: 0,
+    total_sold_quantity: 0,
+    total_returned_quantity: 0,
+    total_net_quantity: 0,
+    total_sales_subtotal: 0,
+    total_sales_discount: 0,
+    total_sales_amount: 0,
+    total_returns_amount: 0,
+    total_net_sales: 0,
+  })
+
+  const salesReportItemSearchResults = ref([])
+  const salesReportItemSearchLoading = ref(false)
+  const salesReportItemSearchError = ref(null)
+  let salesReportItemSearchRequestId = 0
+
+  // ==========================================
+  // 5. قوائم المساعدة والتصفية (Lookups)
   // ==========================================
   const itemsList = ref([])
   const storesList = ref([])
@@ -118,7 +139,7 @@ export const useReportStore = defineStore('report', () => {
   const lookupsBanks = ref([])
 
   // ==========================================
-  // 5. التوابع المساعدة (Helpers)
+  // 6. التوابع المساعدة (Helpers)
   // ==========================================
   function cleanFilters(filters) {
     return Object.keys(filters).reduce((acc, key) => {
@@ -130,7 +151,7 @@ export const useReportStore = defineStore('report', () => {
   }
 
   // ==========================================
-  // 6. إجراءات تقارير المخازن (Inventory Actions)
+  // 7. إجراءات تقارير المخازن (Inventory Actions)
   // ==========================================
   async function fetchCurrentStock(filters = {}) {
     loading.value = true
@@ -213,7 +234,7 @@ export const useReportStore = defineStore('report', () => {
   }
 
   // ==========================================
-  // 7. إجراءات التقارير المالية (Financial Actions)
+  // 8. إجراءات التقارير المالية (Financial Actions)
   // ==========================================
   async function fetchAccountLedger(filters = {}) {
     loading.value = true
@@ -347,7 +368,78 @@ export const useReportStore = defineStore('report', () => {
   }
 
   // ==========================================
-  // 8. إجراءات جلب الفلاتر المساعدة عبر الـ Service
+  // 9. إجراءات تقارير المبيعات (Sales Actions)
+  // ==========================================
+  async function fetchItemSalesReport(filters = {}) {
+    loading.value = true
+    error.value = null
+    const cleaned = cleanFilters(filters)
+    try {
+      const response = await reportsService.getItemSalesReport(cleaned)
+      if (response.data && response.data.success) {
+        itemSalesList.value = response.data.data || []
+        itemSalesSummary.value = response.data.summary ||
+          response.data.grandSummary || {
+            total_items: 0,
+            total_sold_quantity: 0,
+            total_returned_quantity: 0,
+            total_net_quantity: 0,
+            total_sales_subtotal: 0,
+            total_sales_discount: 0,
+            total_sales_amount: 0,
+            total_returns_amount: 0,
+            total_net_sales: 0,
+          }
+      }
+    } catch (err) {
+      error.value = 'فشل في جلب تقرير مبيعات الأصناف والخدمات.'
+      console.error(err)
+      itemSalesList.value = []
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function searchSalesReportItems(search) {
+    const requestId = ++salesReportItemSearchRequestId
+    const normalizedSearch = String(search ?? '').trim()
+
+    if (normalizedSearch.length < 1) {
+      salesReportItemSearchResults.value = []
+      salesReportItemSearchError.value = null
+      salesReportItemSearchLoading.value = false
+      return []
+    }
+
+    salesReportItemSearchLoading.value = true
+    salesReportItemSearchError.value = null
+
+    try {
+      const response = await reportsService.searchSalesReportItems(normalizedSearch)
+
+      if (requestId !== salesReportItemSearchRequestId) {
+        return []
+      }
+
+      const results = response.data?.data
+      salesReportItemSearchResults.value = Array.isArray(results) ? results : []
+      return salesReportItemSearchResults.value
+    } catch (err) {
+      if (requestId === salesReportItemSearchRequestId) {
+        salesReportItemSearchError.value = 'فشل في البحث عن الأصناف.'
+        salesReportItemSearchResults.value = []
+      }
+      console.error(err)
+      return []
+    } finally {
+      if (requestId === salesReportItemSearchRequestId) {
+        salesReportItemSearchLoading.value = false
+      }
+    }
+  }
+
+  // ==========================================
+  // 10. إجراءات جلب الفلاتر المساعدة عبر الـ Service
   // ==========================================
   async function searchStockCardItems(search) {
     const requestId = ++stockCardItemSearchRequestId
@@ -452,6 +544,11 @@ export const useReportStore = defineStore('report', () => {
     incomeStatementSummary,
     balanceSheetData,
     balanceSheetSummary,
+    itemSalesList,
+    itemSalesSummary,
+    salesReportItemSearchResults,
+    salesReportItemSearchLoading,
+    salesReportItemSearchError,
     itemsList,
     storesList,
     accountsList,
@@ -469,6 +566,8 @@ export const useReportStore = defineStore('report', () => {
     fetchTrialBalance,
     fetchIncomeStatement,
     fetchBalanceSheet,
+    fetchItemSalesReport,
+    searchSalesReportItems,
     fetchLookups,
     fetchFinancialLookups,
   }

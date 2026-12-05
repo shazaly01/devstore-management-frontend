@@ -54,6 +54,7 @@ const SubLedgerReport = () => import('@/views/reports/financial/SubLedgerReport.
 const TrialBalanceReport = () => import('@/views/reports/financial/TrialBalanceReport.vue')
 const IncomeStatementReport = () => import('@/views/reports/financial/IncomeStatementReport.vue')
 const BalanceSheetReport = () => import('@/views/reports/financial/BalanceSheetReport.vue')
+const ItemSalesReport = () => import('@/views/reports/sales/ItemSalesReport.vue')
 
 // --- 5. مسارات إدارة النظام والنسخ الاحتياطي ---
 const UsersList = () => import('@/views/users/UsersList.vue')
@@ -376,6 +377,12 @@ const routes = [
         path: 'reports/balance-sheet',
         name: 'BalanceSheetReport',
         component: BalanceSheetReport,
+        meta: { permission: 'report.financial' },
+      },
+      {
+        path: 'reports/item-sales',
+        name: 'ItemSalesReport',
+        component: ItemSalesReport,
         meta: { permission: 'report.financial' },
       },
 

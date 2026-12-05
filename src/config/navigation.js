@@ -172,6 +172,15 @@ export const navigationConfig = [
     children: [
       {
         type: 'header',
+        name: 'تقارير المبيعات',
+      },
+      {
+        name: 'مبيعات الأصناف',
+        routeName: 'ItemSalesReport',
+        permission: 'report.financial',
+      },
+      {
+        type: 'header',
         name: 'تقارير المخازن والمستودعات',
       },
       {

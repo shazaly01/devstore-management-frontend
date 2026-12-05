@@ -34,7 +34,7 @@ defineEmits(['update:modelValue'])
 
 <style scoped>
 /* تحسين شكل وألوان أيقونة اختيار التاريخ لتتناسب مع التصميم الداكن */
-:global(.dark) .scheme-dark-date::-webkit-calendar-picker-indicator {
+:global(.dark .scheme-dark-date::-webkit-calendar-picker-indicator) {
   filter: invert(0.8) sepia(1) saturate(5) hue-rotate(175deg);
   cursor: pointer;
 }

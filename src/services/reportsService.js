@@ -47,6 +47,17 @@ export default {
     return apiClient.get(`${prefix}/financial/balance-sheet`, { params: filters })
   },
 
+  // --- تقارير المبيعات وتحليل الأصناف والخدمات ---
+  searchSalesReportItems(search) {
+    return apiClient.get(`${prefix}/sales/items-search`, {
+      params: { search },
+    })
+  },
+
+  getItemSalesReport(filters = {}) {
+    return apiClient.get(`${prefix}/sales/items-summary`, { params: filters })
+  },
+
   // --- قوائم المساعدة والتصفية (Lookups) لخدمة التقارير الشاملة ---
   getItems() {
     return apiClient.get('/items')
