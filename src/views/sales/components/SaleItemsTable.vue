@@ -3,6 +3,7 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useItemStore } from '@/stores/itemStore'
 import { useCustomerStore } from '@/stores/customerStore'
+import { useAuthStore } from '@/stores/authStore'
 
 const props = defineProps({
   items: { type: Array, required: true },
@@ -19,15 +20,30 @@ const props = defineProps({
 
 const itemStore = useItemStore()
 const customerStore = useCustomerStore()
+const authStore = useAuthStore()
 
 const tableWrapperRef = ref(null)
+
+// تفعيل إخفاء الأصناف الصفرية حصراً في فواتير البيع عند تفعيل ضبط المخزون للمستخدم الحالي
+const shouldHideOutOfStock = computed(() => {
+  return props.form?.invoice_type === 'sale' && Boolean(authStore.user?.stock_control)
+})
 
 // ----------------------------------------------------
 // 1. تجهيز بيانات الأصناف للبحث والمسح
 // ----------------------------------------------------
 const searchableItems = computed(() => {
   if (!itemStore.items) return []
-  return itemStore.items.map((item) => {
+
+  const filteredItems = shouldHideOutOfStock.value
+    ? itemStore.items.filter((item) => {
+        if (item.is_composite) return true
+        const availableStock = Number(item.current_stock ?? item.stock ?? 0)
+        return availableStock > 0
+      })
+    : itemStore.items
+
+  return filteredItems.map((item) => {
     const directBarcodes = Array.isArray(item.barcodes)
       ? item.barcodes.map((b) => (typeof b === 'object' ? b.barcode : b))
       : []
@@ -68,35 +84,42 @@ const formatSmartNumber = (value) => {
   }).format(num)
 }
 
-// مزامنة المخزون عند تغير المستودع
+// مزامنة المخزون والأصناف المتاحة عند تغير المستودع أو نوع الفاتورة (بيع / مردود)
 watch(
-  () => props.form.store_id,
-  async (newStoreId) => {
+  () => [props.form.store_id, props.form.invoice_type],
+  async ([newStoreId, newInvoiceType], [oldStoreId] = []) => {
     if (!newStoreId) {
       itemStore.items = []
       return
     }
 
-    await itemStore.fetchItems(1, { is_active: 1, store_id: newStoreId, all: true })
+    await itemStore.fetchItems(1, {
+      is_active: 1,
+      store_id: newStoreId,
+      all: true,
+      for_sale: newInvoiceType === 'sale' ? 1 : 0,
+    })
 
-    const activeItemIds = props.items.map((row) => row.item_id).filter((id) => id)
+    if (newStoreId !== oldStoreId) {
+      const activeItemIds = props.items.map((row) => row.item_id).filter((id) => id)
 
-    if (activeItemIds.length > 0) {
-      try {
-        const stockMap = await itemStore.refreshItemsStock({
-          store_id: newStoreId,
-          item_ids: activeItemIds,
-        })
+      if (activeItemIds.length > 0) {
+        try {
+          const stockMap = await itemStore.refreshItemsStock({
+            store_id: newStoreId,
+            item_ids: activeItemIds,
+          })
 
-        props.items.forEach((row) => {
-          if (row.item_id && stockMap[row.item_id] !== undefined) {
-            row.base_stock = parseFloat(stockMap[row.item_id]) || 0
-          } else if (row.item_id) {
-            row.base_stock = 0
-          }
-        })
-      } catch (err) {
-        console.error('فشل في مزامنة الأسطر الحالية مع جرد المستودع الجديد:', err)
+          props.items.forEach((row) => {
+            if (row.item_id && stockMap[row.item_id] !== undefined) {
+              row.base_stock = parseFloat(stockMap[row.item_id]) || 0
+            } else if (row.item_id) {
+              row.base_stock = 0
+            }
+          })
+        } catch (err) {
+          console.error('فشل في مزامنة الأسطر الحالية مع جرد المستودع الجديد:', err)
+        }
       }
     }
   },

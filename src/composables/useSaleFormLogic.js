@@ -18,6 +18,18 @@ export function useSaleFormLogic() {
   const authStore = useAuthStore()
   const customerStore = useCustomerStore()
 
+  // إرجاع تاريخ اليوم بالتوقيت المحلي بصيغة YYYY-MM-DD لتفادي انزياح المنطقة الزمنية
+  const getTodayDateString = () => {
+    const now = new Date()
+    const year = now.getFullYear()
+    const month = String(now.getMonth() + 1).padStart(2, '0')
+    const day = String(now.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+  }
+
+  // صلاحية منح الخصم في المبيعات
+  const canApplyDiscount = computed(() => authStore.can('sale.discount'))
+
   // مفتاح تخزين تفضيل المعاينة التلقائية في ذاكرة المتصفح
   const STORAGE_KEY_AUTO_PREVIEW = 'panda_pos_auto_preview'
 
@@ -68,7 +80,7 @@ export function useSaleFormLogic() {
     bank_amount: 0,
     payment_mode: 'bank',
     customer_id: '',
-    invoice_date: new Date().toISOString().substr(0, 10),
+    invoice_date: getTodayDateString(),
     payment_type: 'card',
     discount_amount: 0,
     tax_amount: 0,
@@ -77,6 +89,11 @@ export function useSaleFormLogic() {
   })
 
   const items = ref([])
+
+  // تحديث ملخص مبيعات المستخدم الحالي لليوم
+  const refreshDailySummary = () => {
+    return saleStore.fetchDailySummary()
+  }
 
   // طريقة الدفع القديمة تبقى مؤثرة في المرتجعات فقط.
   watch(
@@ -400,14 +417,19 @@ export function useSaleFormLogic() {
     form.value.tax_amount = 0
     form.value.customer_name_text = null
     form.value.notes = ''
-    form.value.invoice_date = new Date().toISOString().substr(0, 10)
+    form.value.invoice_date = getTodayDateString()
 
     // 3. إعادة تعيين العميل الافتراضي
     form.value.customer_id = resolveDefaultCustomer()
 
-    // 4. تحديث قائمة الأصناف للمستودع المعتمد للتأكد من جاهزية المخزون
+    // 4. تحديث قائمة الأصناف للمستودع المعتمد للتأكد من جاهزية المخزون وفلترة ضبط المخزون
     if (form.value.store_id) {
-      await itemStore.fetchItems(1, { is_active: 1, store_id: form.value.store_id, all: true })
+      await itemStore.fetchItems(1, {
+        is_active: 1,
+        store_id: form.value.store_id,
+        all: true,
+        for_sale: 1,
+      })
     }
 
     // 5. إذا كان النمط الحديث، يتم إنشاء سطر فارغ جاهز فوراً للإدخال
@@ -527,6 +549,9 @@ export function useSaleFormLogic() {
     document.addEventListener('fullscreenchange', checkFullscreen)
     document.addEventListener('webkitfullscreenchange', checkFullscreen)
 
+    // جلب ملخص مبيعات اليوم للمستخدم الحالي بالتوازي مع تحميل بيانات الشاشة
+    refreshDailySummary()
+
     // جلب العملاء لضمان مطابقة الفئات السعرية بأمان
     await customerStore.fetchCustomers(1, { is_active: 1 })
 
@@ -571,7 +596,12 @@ export function useSaleFormLogic() {
         })
 
         if (cur.store_id) {
-          await itemStore.fetchItems(1, { is_active: 1, store_id: cur.store_id, all: true })
+          await itemStore.fetchItems(1, {
+            is_active: 1,
+            store_id: cur.store_id,
+            all: true,
+            for_sale: cur.invoice_type === 'sale' ? 1 : 0,
+          })
 
           // حقن مصفوفة الوحدات والأسعار المحدثة لكل صنف تم تحميله تاريخياً
           items.value.forEach((row) => {
@@ -599,7 +629,7 @@ export function useSaleFormLogic() {
           payment_mode:
             cur.payment_type === 'cash' ? 'cash' : cur.payment_type === 'card' ? 'bank' : 'credit',
           customer_id: cur.customer_id,
-          invoice_date: new Date().toISOString().substr(0, 10),
+          invoice_date: getTodayDateString(),
           payment_type: cur.payment_type,
           discount_amount: 0,
           tax_amount: 0,
@@ -624,7 +654,12 @@ export function useSaleFormLogic() {
         })
 
         if (cur.store_id) {
-          await itemStore.fetchItems(1, { is_active: 1, store_id: cur.store_id, all: true })
+          await itemStore.fetchItems(1, {
+            is_active: 1,
+            store_id: cur.store_id,
+            all: true,
+            for_sale: 0,
+          })
 
           items.value.forEach((row) => {
             const matchedStoreItem = itemStore.items?.find((it) => it.id === row.item_id)
@@ -643,6 +678,7 @@ export function useSaleFormLogic() {
       }
 
       // 1. الوضع الافتراضي هو كامل المبلغ على البنك، وفق حساب المستخدم.
+      form.value.invoice_date = getTodayDateString()
       form.value.payment_type = 'card'
       form.value.payment_mode = 'bank'
       form.value.cash_amount = 0
@@ -667,6 +703,18 @@ export function useSaleFormLogic() {
   })
 
   const handleSubmit = async () => {
+    // ضمان إرسال تاريخ اليوم الفعلي في الفواتير الجديدة
+    if (!isEdit.value) {
+      form.value.invoice_date = getTodayDateString()
+    }
+
+    // ضمان عدم تمرير خصم غير مصرح به من الواجهة
+    if (!canApplyDiscount.value) {
+      form.value.discount_amount = isEdit.value
+        ? parseFloat(saleStore.currentSale?.discount_amount) || 0
+        : 0
+    }
+
     // 1. الفحص الصارم لسقف السعر الأدنى ومنع الإرسال فوراً عند وجود مخالفة (لفواتير البيع فقط)
     if (form.value.invoice_type === 'sale') {
       for (let i = 0; i < items.value.length; i++) {
@@ -750,6 +798,7 @@ export function useSaleFormLogic() {
     try {
       if (isEdit.value) {
         await saleStore.updateSale(route.params.id, finalPayload)
+        await refreshDailySummary()
         toast.success('تم تحديث ومزامنة مستند المبيعات بنجاح.')
         router.push('/app/sales')
       } else {
@@ -770,6 +819,9 @@ export function useSaleFormLogic() {
         }
 
         lastSavedSale.value = completedSavedSale
+
+        // تحديث ملخص مبيعات اليوم للمستخدم الحالي فوراً بعد حفظ الفاتورة
+        refreshDailySummary()
 
         toast.success(
           form.value.invoice_type === 'return'
@@ -840,6 +892,8 @@ export function useSaleFormLogic() {
     toggleFullscreen,
     exitPosTerminal,
     resetFormForNextSale,
+    canApplyDiscount,
+    refreshDailySummary,
     autoPreviewAfterSave,
     isPreviewModalOpen,
     previewSaleData,

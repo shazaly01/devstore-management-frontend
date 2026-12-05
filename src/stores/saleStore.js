@@ -12,6 +12,19 @@ export const useSaleStore = defineStore('sale', () => {
   const error = ref(null)
   const validationErrors = ref(null)
 
+  const dailySummary = ref({
+    date: null,
+    sales_count: 0,
+    returns_count: 0,
+    cash_total: 0,
+    bank_total: 0,
+    credit_total: 0,
+    sales_total: 0,
+    returns_total: 0,
+    net_total: 0,
+  })
+  const dailySummaryLoading = ref(false)
+
   // --- Helper to clean filters ---
   function cleanFilters(filters) {
     return Object.keys(filters).reduce((acc, key) => {
@@ -37,6 +50,23 @@ export const useSaleStore = defineStore('sale', () => {
       sales.value = []
     } finally {
       loading.value = false
+    }
+  }
+
+  async function fetchDailySummary(params = {}) {
+    dailySummaryLoading.value = true
+    const cleaned = cleanFilters(params)
+    try {
+      const response = await saleService.getDailySummary(cleaned)
+      if (response.data?.data) {
+        dailySummary.value = response.data.data
+      }
+      return dailySummary.value
+    } catch (err) {
+      console.error('فشل في جلب ملخص مبيعات اليوم للمستخدم:', err)
+      return dailySummary.value
+    } finally {
+      dailySummaryLoading.value = false
     }
   }
 
@@ -131,10 +161,13 @@ export const useSaleStore = defineStore('sale', () => {
     sales,
     pagination,
     currentSale,
+    dailySummary,
+    dailySummaryLoading,
     loading,
     error,
     validationErrors,
     fetchSales,
+    fetchDailySummary,
     fetchSale,
     createSale,
     updateSale,

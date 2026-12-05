@@ -13,6 +13,12 @@ export default {
     })
   },
 
+  getDailySummary(params = {}) {
+    return apiClient.get(`${resource}/daily-summary`, {
+      params,
+    })
+  },
+
   find(id) {
     return apiClient.get(`${resource}/${id}`)
   },

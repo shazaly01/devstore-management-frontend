@@ -17,6 +17,8 @@ const {
   isFullscreen,
   toggleFullscreen,
   exitPosTerminal,
+  canApplyDiscount,
+  refreshDailySummary,
   autoPreviewAfterSave,
   isPreviewModalOpen,
   previewSaleData,
@@ -190,8 +192,13 @@ onBeforeUnmount(() => {
       {{ saleStore.error }}
     </div>
 
-    <!-- ترويسة الفاتورة المدمجة -->
-    <SaleHeader v-model="form" :validation-errors="saleStore.validationErrors" :is-pos="isPos" />
+    <!-- ترويسة الفاتورة المدمجة مع قفل التاريخ من الواجهة -->
+    <SaleHeader
+      v-model="form"
+      :validation-errors="saleStore.validationErrors"
+      :is-pos="isPos"
+      :lock-date="true"
+    />
 
     <!-- منصة جدول الأصناف والباركود المباشر (بدون تغليف مزدوج) -->
     <SaleItemsTable
@@ -208,7 +215,7 @@ onBeforeUnmount(() => {
       :is-form-loaded="isFormLoaded"
     />
 
-    <!-- تذييل الفاتورة وحسابات الإجمالي والدفع -->
+    <!-- تذييل الفاتورة وحسابات الإجمالي والدفع وملخص مبيعات اليوم -->
     <SaleFooter
       v-model:notes="form.notes"
       v-model:discountAmount="form.discount_amount"
@@ -221,6 +228,10 @@ onBeforeUnmount(() => {
       :subtotal="headerSubtotal"
       :grand-total="headerGrandTotal"
       :validation-errors="saleStore.validationErrors"
+      :can-apply-discount="canApplyDiscount"
+      :daily-summary="saleStore.dailySummary"
+      :daily-summary-loading="saleStore.dailySummaryLoading"
+      @refresh-daily-summary="refreshDailySummary"
     />
 
     <!-- شريط الإجراءات السفلي الثابت -->

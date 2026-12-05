@@ -153,8 +153,23 @@
 
         <!-- شارة التاريخ -->
         <span
-          class="hidden md:inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-surface-card/75 border border-surface-border/70 text-text-secondary text-[11px] font-mono font-bold"
+          class="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface-card/75 border border-surface-border/70 text-text-secondary text-[11px] font-mono font-bold"
+          :title="lockDate ? 'التاريخ مقفل تلقائياً على تاريخ اليوم' : 'تاريخ الفاتورة'"
         >
+          <svg
+            v-if="lockDate"
+            class="w-3 h-3 text-text-muted shrink-0"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+            />
+          </svg>
           <span>{{ formData.invoice_date }}</span>
         </span>
       </div>
@@ -286,22 +301,47 @@
           </p>
         </div>
 
-        <!-- 3. تاريخ الفاتورة -->
+        <!-- 3. تاريخ الفاتورة (مقفل على تاريخ اليوم افتراضياً) -->
         <div class="relative w-full">
           <div
-            class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+            class="relative w-full h-9 border rounded-lg flex items-center shadow-2xs transition-all duration-200"
+            :class="
+              lockDate
+                ? 'bg-surface-ground/75 border-surface-border/80 cursor-not-allowed'
+                : 'bg-surface-card border-surface-border hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20'
+            "
+            :title="
+              lockDate ? 'تاريخ الفاتورة مقفل تلقائياً على تاريخ اليوم' : 'تحديد تاريخ الفاتورة'
+            "
           >
             <input
               type="date"
               v-model="formData.invoice_date"
-              class="block w-full h-full pr-3 pl-16 bg-transparent text-text-primary focus:outline-none text-xs font-mono font-bold text-right cursor-pointer"
+              :disabled="lockDate"
+              :readonly="lockDate"
+              class="block w-full h-full pr-3 pl-16 bg-transparent text-text-primary focus:outline-none text-xs font-mono font-bold text-right disabled:opacity-80 disabled:cursor-not-allowed"
+              :class="lockDate ? 'select-none' : 'cursor-pointer'"
             />
 
             <span
               class="absolute left-2.5 inset-y-0 flex items-center text-text-muted pointer-events-none gap-1 text-xs z-10"
             >
               <span class="font-medium text-[10px]">تاريخ</span>
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg
+                v-if="lockDate"
+                class="w-3.5 h-3.5 text-text-muted"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                />
+              </svg>
+              <svg v-else class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   stroke-linecap="round"
                   stroke-linejoin="round"
@@ -664,6 +704,7 @@ const formData = defineModel({ type: Object, required: true })
 const props = defineProps({
   validationErrors: { type: Object, default: () => null },
   isPos: { type: Boolean, default: false },
+  lockDate: { type: Boolean, default: true },
 })
 
 const customerStore = useCustomerStore()
@@ -928,6 +969,10 @@ onMounted(async () => {
 input[type='date']::-webkit-calendar-picker-indicator {
   cursor: pointer;
   opacity: 0.6;
+}
+
+input[type='date']:disabled::-webkit-calendar-picker-indicator {
+  display: none;
 }
 
 :deep(.header-embedded-dropdown .p-dropdown),
