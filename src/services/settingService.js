@@ -32,4 +32,39 @@ export default {
   updateSettings(payload) {
     return apiClient.put(resource, payload)
   },
+
+  /**
+   * رفع ومعالجة شعار الشركة عبر FormData
+   */
+  uploadLogo(file) {
+    const formData = new FormData()
+    formData.append('logo', file)
+
+    return apiClient.post(`${resource}/logo`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    })
+  },
+
+  /**
+   * حذف شعار الشركة الحالي
+   */
+  deleteLogo() {
+    return apiClient.delete(`${resource}/logo`)
+  },
+
+  /**
+   * بناء الرابط المباشر لعرض شعار الشركة مع معامل كسر الكاش عند التحديث
+   */
+  getLogoUrl(logoPath) {
+    if (!logoPath || typeof logoPath !== 'string' || logoPath.trim() === '') {
+      return null
+    }
+
+    const apiBase = (apiClient.defaults.baseURL || '/api').replace(/\/+$/, '')
+    const version = encodeURIComponent(logoPath.trim().split('/').pop() || '')
+
+    return `${apiBase}/settings/logo?v=${version}`
+  },
 }

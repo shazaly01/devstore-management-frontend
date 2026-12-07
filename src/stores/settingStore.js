@@ -14,11 +14,17 @@ function toPositiveInteger(value, fallback = 90) {
   return Number.isFinite(num) && num >= 0 ? Math.trunc(num) : fallback
 }
 
+function normalizeLogoPath(value) {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+}
+
 export const useSettingStore = defineStore('setting', () => {
   // --- State ---
   const settings = ref([])
   const groupedSettings = ref({})
   const runtimeSettings = ref({
+    company_name: '',
+    company_logo: null,
     inventory_enable_batches: false,
     inventory_expiry_warning_days: 90,
     inventory_block_expired_sale: true,
@@ -29,12 +35,17 @@ export const useSettingStore = defineStore('setting', () => {
   const runtimeLoading = ref(false)
   const loading = ref(false)
   const saving = ref(false)
+  const uploadingLogo = ref(false)
   const error = ref(null)
   const validationErrors = ref(null)
 
   let runtimePromise = null
 
   // --- Computed Runtime Getters ---
+  const companyName = computed(() => runtimeSettings.value.company_name || '')
+  const companyLogoUrl = computed(() =>
+    settingService.getLogoUrl(runtimeSettings.value.company_logo),
+  )
   const isBatchesEnabled = computed(() => Boolean(runtimeSettings.value.inventory_enable_batches))
   const expiryWarningDays = computed(() =>
     toPositiveInteger(runtimeSettings.value.inventory_expiry_warning_days, 90),
@@ -55,6 +66,15 @@ export const useSettingStore = defineStore('setting', () => {
     if (!Array.isArray(settingsList) || settingsList.length === 0) return
 
     const map = new Map(settingsList.map((item) => [item.key, item.value]))
+
+    if (map.has('company_name')) {
+      const rawName = map.get('company_name')
+      runtimeSettings.value.company_name = typeof rawName === 'string' ? rawName : ''
+    }
+
+    if (map.has('company_logo')) {
+      runtimeSettings.value.company_logo = normalizeLogoPath(map.get('company_logo'))
+    }
 
     if (map.has('inventory_enable_batches')) {
       runtimeSettings.value.inventory_enable_batches = toBoolean(
@@ -134,6 +154,8 @@ export const useSettingStore = defineStore('setting', () => {
         const intervalDays = toPositiveInteger(data.sales_installment_default_interval_days, 7)
 
         runtimeSettings.value = {
+          company_name: typeof data.company_name === 'string' ? data.company_name : '',
+          company_logo: normalizeLogoPath(data.company_logo),
           inventory_enable_batches: toBoolean(data.inventory_enable_batches, false),
           inventory_expiry_warning_days: toPositiveInteger(data.inventory_expiry_warning_days, 90),
           inventory_block_expired_sale: toBoolean(data.inventory_block_expired_sale, true),
@@ -206,12 +228,61 @@ export const useSettingStore = defineStore('setting', () => {
     }
   }
 
+  /**
+   * رفع وتحديث شعار الشركة
+   */
+  async function uploadCompanyLogo(file) {
+    uploadingLogo.value = true
+    error.value = null
+    validationErrors.value = null
+    try {
+      const response = await settingService.uploadLogo(file)
+      settings.value = response.data.data || []
+      groupedSettings.value = response.data.grouped || {}
+      syncRuntimeFromSettings(settings.value)
+      return response.data
+    } catch (err) {
+      if (err.response?.status === 422) {
+        validationErrors.value = err.response.data.errors
+      }
+      error.value = err.response?.data?.message || 'فشل في رفع شعار الشركة.'
+      console.error(err)
+      throw err
+    } finally {
+      uploadingLogo.value = false
+    }
+  }
+
+  /**
+   * حذف شعار الشركة الحالي
+   */
+  async function deleteCompanyLogo() {
+    uploadingLogo.value = true
+    error.value = null
+    validationErrors.value = null
+    try {
+      const response = await settingService.deleteLogo()
+      settings.value = response.data.data || []
+      groupedSettings.value = response.data.grouped || {}
+      syncRuntimeFromSettings(settings.value)
+      return response.data
+    } catch (err) {
+      error.value = err.response?.data?.message || 'فشل في حذف شعار الشركة.'
+      console.error(err)
+      throw err
+    } finally {
+      uploadingLogo.value = false
+    }
+  }
+
   return {
     settings,
     groupedSettings,
     runtimeSettings,
     runtimeLoaded,
     runtimeLoading,
+    companyName,
+    companyLogoUrl,
     isBatchesEnabled,
     expiryWarningDays,
     blockExpiredSale,
@@ -219,11 +290,14 @@ export const useSettingStore = defineStore('setting', () => {
     installmentDefaultIntervalDays,
     loading,
     saving,
+    uploadingLogo,
     error,
     validationErrors,
     get,
     fetchRuntimeSettings,
     fetchSettings,
     updateSettings,
+    uploadCompanyLogo,
+    deleteCompanyLogo,
   }
 })

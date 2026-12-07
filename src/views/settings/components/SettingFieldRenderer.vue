@@ -1,9 +1,175 @@
 <!-- src/views/settings/components/SettingFieldRenderer.vue -->
 <template>
   <div class="font-sans text-right" dir="rtl">
-    <!-- 1. نوع الحقل: قيمة منطقية (Boolean Switch) -->
+    <!-- 1. نوع الحقل: صورة / شعار (Image Upload & Preview) -->
     <div
-      v-if="setting.type === 'boolean' || setting.type === 'bool'"
+      v-if="setting.type === 'image'"
+      class="p-4 bg-surface-card border border-surface-border rounded-xl space-y-3 transition-all hover:border-primary/40 shadow-2xs"
+    >
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="space-y-0.5 pr-0.5">
+          <div class="flex items-center gap-2">
+            <label class="text-xs font-bold text-text-primary block">
+              {{ setting.label || setting.key }}
+            </label>
+            <span
+              class="text-[10px] font-bold px-2 py-0.5 rounded-full border"
+              :class="
+                currentImageUrl
+                  ? 'bg-success/15 text-success border-success/30'
+                  : 'bg-surface-ground text-text-muted border-surface-border'
+              "
+            >
+              {{ currentImageUrl ? 'شعار مفعّل' : 'الشعار الافتراضي' }}
+            </span>
+          </div>
+          <p v-if="setting.description" class="text-[11px] text-text-muted leading-relaxed">
+            {{ setting.description }}
+          </p>
+        </div>
+
+        <!-- أزرار التحكم بالشعار -->
+        <div class="flex items-center gap-2 self-start sm:self-center shrink-0">
+          <input
+            ref="fileInputRef"
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            class="hidden"
+            @change="handleFileSelect"
+          />
+
+          <button
+            type="button"
+            @click="triggerFileInput"
+            :disabled="settingStore.uploadingLogo"
+            class="h-9 px-3.5 bg-primary hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold rounded-lg transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer shadow-2xs"
+          >
+            <svg
+              v-if="settingStore.uploadingLogo"
+              class="animate-spin w-3.5 h-3.5 text-white"
+              fill="none"
+              viewBox="0 0 24 24"
+            >
+              <circle
+                class="opacity-25"
+                cx="12"
+                cy="12"
+                r="10"
+                stroke="currentColor"
+                stroke-width="4"
+              ></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+            </svg>
+            <svg v-else class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+              />
+            </svg>
+            <span>
+              {{
+                settingStore.uploadingLogo
+                  ? 'جارٍ المعالجة والرفع...'
+                  : currentImageUrl
+                    ? 'تغيير الشعار'
+                    : 'رفع شعار الشركة'
+              }}
+            </span>
+          </button>
+
+          <!-- زر حذف الشعار مع تأكيد فوري -->
+          <template v-if="currentImageUrl && !settingStore.uploadingLogo">
+            <button
+              v-if="!confirmingDelete"
+              type="button"
+              @click="confirmingDelete = true"
+              class="h-9 px-3 bg-surface-ground hover:bg-danger/10 text-text-secondary hover:text-danger border border-surface-border hover:border-danger/30 text-xs font-bold rounded-lg transition-colors flex items-center gap-1 cursor-pointer"
+              title="حذف الشعار والعودة للشعار الافتراضي"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                />
+              </svg>
+              <span>حذف</span>
+            </button>
+
+            <div v-else class="flex items-center gap-1.5">
+              <button
+                type="button"
+                @click="handleDeleteLogo"
+                class="h-9 px-3 bg-danger hover:bg-danger/90 text-white text-xs font-bold rounded-lg transition-colors cursor-pointer"
+              >
+                تأكيد الحذف
+              </button>
+              <button
+                type="button"
+                @click="confirmingDelete = false"
+                class="h-9 px-2.5 bg-surface-ground hover:bg-surface-border/60 text-text-secondary border border-surface-border text-xs font-bold rounded-lg transition-colors cursor-pointer"
+              >
+                إلغاء
+              </button>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- منطقة معاينة الشعار -->
+      <div
+        class="flex flex-col sm:flex-row items-center gap-4 p-3 bg-surface-ground/70 border border-dashed border-surface-border rounded-xl"
+      >
+        <div
+          class="w-full sm:w-56 h-24 bg-white rounded-lg border border-slate-200 flex items-center justify-center p-2 overflow-hidden shrink-0 shadow-2xs"
+        >
+          <img
+            v-if="currentImageUrl && !imageLoadFailed"
+            :key="currentImageUrl"
+            :src="currentImageUrl"
+            alt="معاينة شعار الشركة"
+            class="max-h-full max-w-full object-contain"
+            @error="imageLoadFailed = true"
+            @load="imageLoadFailed = false"
+          />
+          <div v-else class="text-center text-slate-400 space-y-1">
+            <svg
+              class="w-7 h-7 mx-auto opacity-60"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.5"
+                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+              />
+            </svg>
+            <span class="text-[10px] font-bold block">لم يتم رفع شعار مخصص بعد</span>
+          </div>
+        </div>
+
+        <div class="text-[11px] text-text-muted space-y-1 leading-relaxed">
+          <p class="font-bold text-text-secondary">إرشادات الصورة المثالية للطباعة:</p>
+          <ul class="list-disc list-inside space-y-0.5">
+            <li>
+              الصيغ المدعومة: <span class="font-mono font-bold">PNG, JPG, WEBP</span> (يفضل PNG
+              بخلفية شفافة).
+            </li>
+            <li>الحد الأقصى لحجم الملف: <span class="font-mono font-bold">2 MB</span>.</li>
+            <li>يتم فحص الصورة وإعادة معالجتها تلقائياً لضمان الأمان وجودة الطباعة على A4 و A5.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. نوع الحقل: قيمة منطقية (Boolean Switch) -->
+    <div
+      v-else-if="setting.type === 'boolean' || setting.type === 'bool'"
       class="flex items-center justify-between p-3.5 bg-surface-card border border-surface-border rounded-xl transition-all hover:border-primary/40 shadow-2xs"
     >
       <div class="space-y-1 pr-1 flex-1 pl-4">
@@ -44,7 +210,7 @@
       </button>
     </div>
 
-    <!-- 2. نوع الحقل: مصفوفة / شرائح JSON (مثل أرقام الهواتف أو القوائم) -->
+    <!-- 3. نوع الحقل: مصفوفة / شرائح JSON (مثل أرقام الهواتف أو القوائم) -->
     <div
       v-else-if="setting.type === 'json' || setting.type === 'array'"
       class="p-3.5 bg-surface-card border border-surface-border rounded-xl space-y-3 transition-all hover:border-primary/40 shadow-2xs"
@@ -114,7 +280,7 @@
       </div>
     </div>
 
-    <!-- 3. نوع الحقل: رقمي أو نصي (String / Integer / Textarea) -->
+    <!-- 4. نوع الحقل: رقمي أو نصي (String / Integer / Textarea) -->
     <div
       v-else
       class="p-3.5 bg-surface-card border border-surface-border rounded-xl space-y-2 transition-all hover:border-primary/40 shadow-2xs"
@@ -155,14 +321,17 @@
     </div>
 
     <!-- رسالة خطأ التحقق إن وجدت -->
-    <p v-if="error" class="text-danger text-[10px] font-bold mt-1 pr-2">
-      {{ error }}
+    <p v-if="displayedError" class="text-danger text-[10px] font-bold mt-1 pr-2">
+      {{ displayedError }}
     </p>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
+import { useSettingStore } from '@/stores/settingStore'
+import settingService from '@/services/settingService'
+import { useToast } from 'vue-toastification'
 
 const modelValue = defineModel({ required: true })
 
@@ -177,7 +346,95 @@ const props = defineProps({
   },
 })
 
-// تمييز ما إذا كان الحقل النصي يتطلب صندوق كتابة متعدد الأسطر
+const emit = defineEmits(['logo-updated'])
+
+const settingStore = useSettingStore()
+const toast = useToast()
+
+// --- إدارة حقل الشعار (Image) ---
+const fileInputRef = ref(null)
+const localImageError = ref(null)
+const imageLoadFailed = ref(false)
+const confirmingDelete = ref(false)
+
+const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp']
+const MAX_IMAGE_SIZE_BYTES = 2 * 1024 * 1024
+
+const currentImageUrl = computed(() => {
+  if (props.setting.type !== 'image') return null
+  return settingService.getLogoUrl(modelValue.value)
+})
+
+watch(currentImageUrl, () => {
+  imageLoadFailed.value = false
+})
+
+const displayedError = computed(() => {
+  if (props.error) return props.error
+  if (props.setting.type === 'image') {
+    return localImageError.value || settingStore.validationErrors?.logo?.[0] || null
+  }
+  return null
+})
+
+const triggerFileInput = () => {
+  localImageError.value = null
+  confirmingDelete.value = false
+  fileInputRef.value?.click()
+}
+
+const handleFileSelect = async (event) => {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+
+  if (!file) return
+
+  localImageError.value = null
+
+  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+    const msg = 'صيغة الصورة غير مدعومة. يرجى اختيار صورة بصيغة PNG أو JPG أو WEBP.'
+    localImageError.value = msg
+    toast.error(msg)
+    return
+  }
+
+  if (file.size > MAX_IMAGE_SIZE_BYTES) {
+    const msg = 'حجم صورة الشعار يجب ألا يتجاوز 2 ميجابايت.'
+    localImageError.value = msg
+    toast.error(msg)
+    return
+  }
+
+  try {
+    const response = await settingStore.uploadCompanyLogo(file)
+    emit('logo-updated')
+    toast.success(response.message || 'تم رفع وتحديث شعار الشركة بنجاح.')
+  } catch (err) {
+    const backendMsg =
+      err.response?.data?.errors?.logo?.[0] ||
+      err.response?.data?.message ||
+      'تعذر رفع شعار الشركة.'
+    localImageError.value = backendMsg
+    toast.error(backendMsg)
+  }
+}
+
+const handleDeleteLogo = async () => {
+  localImageError.value = null
+  confirmingDelete.value = false
+
+  try {
+    const response = await settingStore.deleteCompanyLogo()
+    emit('logo-updated')
+    toast.success(response.message || 'تم حذف شعار الشركة بنجاح.')
+  } catch (err) {
+    const backendMsg = err.response?.data?.message || 'تعذر حذف شعار الشركة.'
+    localImageError.value = backendMsg
+    toast.error(backendMsg)
+  }
+}
+
+// --- تمييز ما إذا كان الحقل النصي يتطلب صندوق كتابة متعدد الأسطر ---
 const isLongTextField = computed(() => {
   if (props.setting.type !== 'string') return false
   const key = props.setting.key?.toLowerCase() || ''
@@ -189,7 +446,7 @@ const isLongTextField = computed(() => {
   )
 })
 
-// إدارة شرائح الـ JSON
+// --- إدارة شرائح الـ JSON ---
 const newChipInput = ref('')
 
 const chipsList = computed(() => {

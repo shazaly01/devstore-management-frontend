@@ -111,7 +111,10 @@
     </div>
 
     <!-- حالة التحميل -->
-    <div v-if="loading" class="flex flex-col items-center justify-center flex-1 my-20 no-print">
+    <div
+      v-if="loading || settingStore.runtimeLoading"
+      class="flex flex-col items-center justify-center flex-1 my-20 no-print"
+    >
       <div class="relative w-16 h-16">
         <div
           class="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-orange-500"
@@ -157,6 +160,7 @@
           <!-- استدعاء مكون الترويسة المختار ديناميكياً -->
           <component
             :is="activeHeaderComponent"
+            :key="reportLogoUrl"
             :sale="currentSale"
             :logo="reportLogoUrl"
             :company-name="companyName"
@@ -362,6 +366,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSaleStore } from '@/stores/saleStore'
+import { useSettingStore } from '@/stores/settingStore'
 import { storeToRefs } from 'pinia'
 
 // استيراد مكونات الترويسة المعزولة
@@ -372,10 +377,12 @@ import HeaderFullLogo from './headers/HeaderFullLogo.vue'
 
 const route = useRoute()
 const saleStore = useSaleStore()
+const settingStore = useSettingStore()
 const { currentSale, loading, error } = storeToRefs(saleStore)
 
-// استدعاء الشعار المباشر
-const reportLogoUrl = '/ReportLogo.png'
+// رابط الشعار الديناميكي مع الحفاظ على الشعار الافتراضي كبديل عند عدم الرفع
+const DEFAULT_REPORT_LOGO = '/ReportLogo.png'
+const reportLogoUrl = computed(() => settingStore.companyLogoUrl || DEFAULT_REPORT_LOGO)
 const companyName = import.meta.env.VITE_COMPANY_NAME || ''
 
 // التفضيلات المحلية المحفوظة
@@ -450,9 +457,13 @@ const closeWindow = () => {
 onMounted(async () => {
   loadPreferences()
   const saleId = route.params.id
+  const tasks = [settingStore.fetchRuntimeSettings()]
+
   if (saleId) {
-    await saleStore.fetchSale(saleId)
+    tasks.push(saleStore.fetchSale(saleId))
   }
+
+  await Promise.all(tasks)
 })
 </script>
 

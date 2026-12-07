@@ -158,6 +158,7 @@
               'md:col-span-2':
                 setting.type === 'json' ||
                 setting.type === 'array' ||
+                setting.type === 'image' ||
                 setting.key.includes('footer') ||
                 setting.key.includes('address'),
             }"
@@ -166,6 +167,7 @@
               :setting="setting"
               v-model="localValues[setting.key]"
               :error="getFieldError(setting.key)"
+              @logo-updated="syncImageSettings"
             />
           </div>
         </div>
@@ -198,7 +200,7 @@ const initialValues = ref({})
 const tabsMetadata = {
   general: {
     label: 'بيانات المنشأة',
-    description: 'معلومات الهوية التجارية، العناوين، أرقام الهواتف، والسجل التجاري.',
+    description: 'معلومات الهوية التجارية، الشعار الرسمي، العناوين، أرقام الهواتف، والسجل التجاري.',
   },
   inventory: {
     label: 'المخزون والتشغيلات',
@@ -255,6 +257,16 @@ const syncLocalValues = () => {
   initialValues.value = JSON.parse(JSON.stringify(values))
 }
 
+// مزامنة حقول الصور فقط دون التأثير على أي تعديلات نصية غير محفوظة
+const syncImageSettings = () => {
+  settingStore.settings
+    .filter((s) => s.type === 'image')
+    .forEach((s) => {
+      localValues.value[s.key] = s.value
+      initialValues.value[s.key] = s.value
+    })
+}
+
 // فحص وجود تعديلات غير محفوظة
 const isDirty = computed(() => {
   return JSON.stringify(localValues.value) !== JSON.stringify(initialValues.value)
@@ -276,9 +288,15 @@ const getFieldError = (key) => {
 
 const saveSettings = async () => {
   try {
+    const imageKeys = new Set(
+      settingStore.settings.filter((s) => s.type === 'image').map((s) => s.key),
+    )
+
     const payload = []
     for (const [key, value] of Object.entries(localValues.value)) {
-      payload.push({ key, value })
+      if (!imageKeys.has(key)) {
+        payload.push({ key, value })
+      }
     }
 
     const response = await settingStore.updateSettings(payload)
