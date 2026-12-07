@@ -1,194 +1,96 @@
 <!--src/views/sales/components/SaleFooter.vue-->
 <template>
-  <div class="space-y-3.5 text-right font-sans transition-colors duration-200" dir="rtl">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
-      <!-- 1. العمود الأيمن: التسويات المالية + ملاحظات الفاتورة (مكدّسة رأسياً لتوازن الارتفاع) -->
-      <div class="lg:col-span-3 flex flex-col gap-3 justify-between">
-        <!-- 1.أ التسويات المالية (الخصم بصلاحية + الضريبة) - قابلة للطي -->
-        <div
-          class="p-3.5 bg-surface-section rounded-xl border border-surface-border shadow-xs transition-all duration-200"
-        >
-          <div
-            class="flex items-center justify-between border-b border-surface-border/80 pb-1.5 cursor-pointer select-none"
-            @click="isAdjustmentsOpen = !isAdjustmentsOpen"
-          >
-            <div class="flex items-center gap-1.5">
-              <h3 class="text-[11px] font-black text-text-primary">إضافات وتسويات مالية</h3>
-              <span
-                v-if="hasAdjustments"
-                class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold bg-primary/10 text-primary border border-primary/25"
-              >
-                مطبقة
-              </span>
-            </div>
+  <div class="space-y-3 text-right font-sans transition-colors duration-200" dir="rtl">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+      <!-- 1. العمود الأيمن: بطاقة واحدة مدمجة للتسويات والملاحظات (بدون فراغات أو طيّ وهمي) -->
+      <div
+        :class="adjustmentsColClass"
+        class="p-3 bg-surface-section rounded-xl border border-surface-border shadow-xs flex flex-col justify-between space-y-2.5 transition-all duration-200"
+      >
+        <div class="space-y-2">
+          <div class="flex items-center justify-between border-b border-surface-border/80 pb-1.5">
+            <h3 class="text-xs font-black text-text-primary flex items-center gap-1.5">
+              <span class="w-1.5 h-3.5 rounded-full bg-primary inline-block"></span>
+              <span>التسويات والملاحظات</span>
+            </h3>
+          </div>
 
-            <div
-              class="flex items-center gap-1 text-text-muted hover:text-primary transition-colors"
-            >
-              <span class="text-[10px] font-bold">{{ isAdjustmentsOpen ? 'طي' : 'توسيع' }}</span>
-              <svg
-                class="w-3.5 h-3.5 transition-transform duration-200"
-                :class="{ 'rotate-180': isAdjustmentsOpen }"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
+          <!-- حقلا الخصم والضريبة -->
+          <div class="grid gap-2" :class="canApplyDiscount ? 'grid-cols-2' : 'grid-cols-1'">
+            <div v-if="canApplyDiscount" class="flex flex-col space-y-0.5">
+              <label class="text-[10px] font-bold text-text-secondary truncate">الخصم</label>
+              <div
+                class="relative w-full h-8 bg-surface-ground border border-surface-border rounded-lg flex items-center transition-all hover:border-primary/50 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
               >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2.2"
-                  d="M19 9l-7 7-7-7"
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  v-model.number="discountModel"
+                  class="block w-full h-full px-2 bg-transparent text-danger font-mono text-left font-bold text-xs focus:outline-none"
                 />
-              </svg>
+              </div>
+              <p
+                v-if="getFieldError('discount_amount')"
+                class="text-danger text-[10px] font-bold mt-0.5"
+              >
+                {{ getFieldError('discount_amount') }}
+              </p>
+            </div>
+
+            <div class="flex flex-col space-y-0.5">
+              <label class="text-[10px] font-bold text-text-secondary truncate">الضريبة</label>
+              <div
+                class="relative w-full h-8 bg-surface-ground border border-surface-border rounded-lg flex items-center transition-all hover:border-primary/50 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+              >
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  v-model.number="taxModel"
+                  class="block w-full h-full px-2 bg-transparent text-info font-mono text-left font-bold text-xs focus:outline-none"
+                />
+              </div>
+              <p
+                v-if="getFieldError('tax_amount')"
+                class="text-danger text-[10px] font-bold mt-0.5"
+              >
+                {{ getFieldError('tax_amount') }}
+              </p>
             </div>
           </div>
 
-          <!-- ملخص سريع يظهر أثناء الطي -->
-          <div
-            v-if="!isAdjustmentsOpen"
-            class="pt-2 text-xs flex justify-between items-center text-text-muted cursor-pointer"
-            @click="isAdjustmentsOpen = true"
+          <p
+            v-if="!canApplyDiscount && getFieldError('discount_amount')"
+            class="text-danger text-[10px] font-bold"
           >
-            <div v-if="hasAdjustments" class="flex flex-wrap gap-2 font-mono font-bold text-[11px]">
-              <span v-if="discountModel > 0" class="text-danger">
-                خصم: {{ formatCurrency(discountModel) }}
-              </span>
-              <span v-if="taxModel > 0" class="text-info">
-                ضريبة: {{ formatCurrency(taxModel) }}
-              </span>
-            </div>
-            <span v-else class="text-[10px]">لا توجد تسويات مالية (انقر للتعديل)</span>
-          </div>
-
-          <!-- حقول الإدخال تظهر عند التوسيع -->
-          <div v-show="isAdjustmentsOpen" class="space-y-2.5 pt-2.5 transition-all">
-            <div class="grid gap-2" :class="canApplyDiscount ? 'grid-cols-2' : 'grid-cols-1'">
-              <div v-if="canApplyDiscount" class="flex flex-col space-y-1">
-                <label class="text-[10px] font-bold text-text-secondary truncate"
-                  >الخصم الممنوح</label
-                >
-                <div
-                  class="relative w-full h-8 bg-surface-ground border border-surface-border rounded-lg flex items-center transition-all hover:border-primary/50 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
-                >
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    v-model.number="discountModel"
-                    class="block w-full h-full px-2 bg-transparent text-danger font-mono text-left font-bold text-xs focus:outline-none"
-                  />
-                </div>
-                <p
-                  v-if="getFieldError('discount_amount')"
-                  class="text-danger text-[10px] font-bold mt-0.5"
-                >
-                  {{ getFieldError('discount_amount') }}
-                </p>
-              </div>
-
-              <div class="flex flex-col space-y-1">
-                <label class="text-[10px] font-bold text-text-secondary truncate"
-                  >الضريبة المضافة</label
-                >
-                <div
-                  class="relative w-full h-8 bg-surface-ground border border-surface-border rounded-lg flex items-center transition-all hover:border-primary/50 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
-                >
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    v-model.number="taxModel"
-                    class="block w-full h-full px-2 bg-transparent text-info font-mono text-left font-bold text-xs focus:outline-none"
-                  />
-                </div>
-                <p
-                  v-if="getFieldError('tax_amount')"
-                  class="text-danger text-[10px] font-bold mt-0.5"
-                >
-                  {{ getFieldError('tax_amount') }}
-                </p>
-              </div>
-            </div>
-
-            <p
-              v-if="!canApplyDiscount && getFieldError('discount_amount')"
-              class="text-danger text-[10px] font-bold"
-            >
-              {{ getFieldError('discount_amount') }}
-            </p>
-          </div>
+            {{ getFieldError('discount_amount') }}
+          </p>
         </div>
 
-        <!-- 1.ب ملاحظات وشروط الفاتورة - قابلة للطي -->
-        <div
-          class="p-3.5 bg-surface-section rounded-xl border border-surface-border shadow-xs flex-1 flex flex-col justify-between transition-all duration-200"
-        >
-          <div
-            class="flex items-center justify-between border-b border-surface-border/80 pb-1.5 cursor-pointer select-none"
-            @click="isNotesOpen = !isNotesOpen"
-          >
-            <div class="flex items-center gap-1.5">
-              <label class="text-[11px] font-black text-text-primary cursor-pointer">
-                ملاحظات وشروط الفاتورة
-              </label>
-              <span
-                v-if="hasNotes"
-                class="text-[9px] px-1.5 py-0.5 rounded font-bold bg-info/10 text-info border border-info/25"
-              >
-                مسجلة
-              </span>
-            </div>
-
-            <div
-              class="flex items-center gap-1 text-text-muted hover:text-primary transition-colors"
-            >
-              <span class="text-[10px] font-bold">{{ isNotesOpen ? 'طي' : 'توسيع' }}</span>
-              <svg
-                class="w-3.5 h-3.5 transition-transform duration-200"
-                :class="{ 'rotate-180': isNotesOpen }"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2.2"
-                  d="M19 9l-7 7-7-7"
-                />
-              </svg>
-            </div>
-          </div>
-
-          <!-- معاينة سريعة أثناء الطي -->
-          <div
-            v-if="!isNotesOpen"
-            class="pt-2 text-[10px] text-text-muted cursor-pointer truncate"
-            @click="isNotesOpen = true"
-          >
-            <span v-if="hasNotes" class="text-text-secondary font-semibold">{{ notesModel }}</span>
-            <span v-else>لا توجد ملاحظات (انقر للكتابة)...</span>
-          </div>
-
-          <!-- حقل النص عند التوسيع -->
-          <div v-show="isNotesOpen" class="pt-2 flex flex-col space-y-1.5 transition-all">
-            <textarea
-              v-model="notesModel"
-              rows="2"
-              placeholder="سجل أي ملاحظات خاصة بحركة البيع الحالية..."
-              class="block w-full min-h-[72px] p-2.5 border border-surface-border rounded-lg bg-surface-ground text-text-primary placeholder:text-text-muted text-xs font-semibold focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 outline-none transition-all resize-none"
-            ></textarea>
-          </div>
+        <!-- حقل الملاحظات المدمج -->
+        <div class="flex flex-col space-y-1 flex-1">
+          <label class="text-[10px] font-bold text-text-secondary">ملاحظات الفاتورة</label>
+          <textarea
+            v-model="notesModel"
+            rows="2"
+            placeholder="أضف ملاحظة أو شرطاً للفاتورة..."
+            class="block w-full flex-1 min-h-[54px] p-2 border border-surface-border rounded-lg bg-surface-ground text-text-primary placeholder:text-text-muted text-xs font-semibold focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 outline-none transition-all resize-none"
+          ></textarea>
+          <p v-if="getFieldError('notes')" class="text-danger text-[10px] font-bold">
+            {{ getFieldError('notes') }}
+          </p>
         </div>
       </div>
 
       <!-- 2. العمود الأوسط: توزيع السداد -->
       <div
         v-if="invoiceType !== 'return'"
-        class="lg:col-span-4 p-4 bg-surface-section rounded-xl border border-surface-border shadow-xs flex flex-col justify-between space-y-3"
+        :class="paymentColClass"
+        class="p-3 bg-surface-section rounded-xl border border-surface-border shadow-xs flex flex-col justify-between space-y-2.5"
       >
-        <div class="space-y-3">
-          <div class="flex items-center justify-between border-b border-surface-border/80 pb-2">
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between border-b border-surface-border/80 pb-1.5">
             <h3 class="text-xs font-black text-text-primary flex items-center gap-1.5">
               <span class="w-1.5 h-3.5 rounded-full bg-primary inline-block"></span>
               <span>توزيع السداد</span>
@@ -271,23 +173,20 @@
           </div>
 
           <!-- حقول التقسيم عند الاختيار -->
-          <div
-            v-if="paymentModeModel === 'split'"
-            class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1"
-          >
-            <div class="flex flex-col space-y-1">
+          <div v-if="paymentModeModel === 'split'" class="grid grid-cols-2 gap-2 pt-0.5">
+            <div class="flex flex-col space-y-0.5">
               <label for="sale-cash-amount" class="text-[10px] font-bold text-text-secondary">
-                المبلغ النقدي
+                النقدي
               </label>
               <div
-                class="relative w-full h-9 bg-surface-ground border border-surface-border rounded-lg flex items-center transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+                class="relative w-full h-8 bg-surface-ground border border-surface-border rounded-lg flex items-center transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
               >
                 <AppCurrencyInput
                   id="sale-cash-amount"
                   v-model="cashAmountModel"
                   :precision="2"
                   variant="sales"
-                  input-class="h-9 !px-2 !text-left !font-mono !font-bold !text-xs"
+                  input-class="h-8 !px-2 !text-left !font-mono !font-bold !text-xs"
                   @focus="selectPaymentAmount"
                   @click="selectPaymentAmount"
                 />
@@ -297,19 +196,19 @@
               </p>
             </div>
 
-            <div class="flex flex-col space-y-1">
+            <div class="flex flex-col space-y-0.5">
               <label for="sale-bank-amount" class="text-[10px] font-bold text-text-secondary">
-                المبلغ البنكي
+                البنكي
               </label>
               <div
-                class="relative w-full h-9 bg-surface-ground border border-surface-border rounded-lg flex items-center transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+                class="relative w-full h-8 bg-surface-ground border border-surface-border rounded-lg flex items-center transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
               >
                 <AppCurrencyInput
                   id="sale-bank-amount"
                   v-model="bankAmountModel"
                   :precision="2"
                   variant="sales"
-                  input-class="h-9 !px-2 !text-left !font-mono !font-bold !text-xs"
+                  input-class="h-8 !px-2 !text-left !font-mono !font-bold !text-xs"
                   @focus="selectPaymentAmount"
                   @click="selectPaymentAmount"
                 />
@@ -329,22 +228,32 @@
         </p>
       </div>
 
-      <!-- 3. العمود الأيسر: الإجماليات النهائية (نهاية مسار العين وفوق زر الحفظ مباشرة) -->
+      <!-- 3. بطاقة جدولة الأقساط (مدمجة في الصف العلوي بجوار الإجماليات مباشرة) -->
+      <SaleInstallmentsPanel
+        v-if="showInstallmentsCard"
+        v-model="installmentsModel"
+        class="lg:col-span-4"
+        :remaining-amount="remainingAmount"
+        :invoice-date="invoiceDate"
+        :default-interval-days="installmentDefaultIntervalDays"
+        :validation-errors="validationErrors"
+      />
+
+      <!-- 4. العمود الأيسر: الإجماليات النهائية (بحجم مدمج متناسب مع محتواها) -->
       <div
-        :class="invoiceType === 'return' ? 'lg:col-span-9' : 'lg:col-span-5'"
-        class="p-4 bg-surface-section rounded-xl border border-surface-border border-t-4 border-t-primary shadow-xs flex flex-col justify-between space-y-3 transition-colors duration-200"
+        :class="totalsColClass"
+        class="p-3 bg-surface-section rounded-xl border border-surface-border border-t-4 border-t-primary shadow-xs flex flex-col justify-between space-y-2.5 transition-colors duration-200"
       >
-        <div class="space-y-2 text-xs font-semibold text-text-secondary">
-          <div class="flex items-center justify-between border-b border-surface-border/80 pb-2">
+        <div class="space-y-1.5 text-xs font-semibold text-text-secondary">
+          <div class="flex items-center justify-between border-b border-surface-border/80 pb-1.5">
             <h3 class="text-xs font-black text-text-primary flex items-center gap-1.5">
               <span class="w-1.5 h-3.5 rounded-full bg-primary inline-block"></span>
               <span>الإجماليات النهائية</span>
             </h3>
-            <span class="text-[10px] font-bold text-text-muted">ملخص الفاتورة</span>
           </div>
 
-          <div class="flex justify-between items-center border-b border-surface-border/50 pb-1.5">
-            <span>الإجمالي قبل الخصم والضريبة:</span>
+          <div class="flex justify-between items-center border-b border-surface-border/50 pb-1">
+            <span class="text-[11px]">المجموع الفرعي:</span>
             <span class="font-mono font-bold text-text-primary">{{
               formatCurrency(subtotal)
             }}</span>
@@ -352,39 +261,39 @@
 
           <div
             v-if="canApplyDiscount || Number(discountModel) > 0"
-            class="flex justify-between items-center border-b border-surface-border/50 pb-1.5"
+            class="flex justify-between items-center border-b border-surface-border/50 pb-1"
             :class="Number(discountModel) > 0 ? 'text-danger' : 'text-text-muted'"
           >
-            <span>إجمالي الخصم الممنوح (-):</span>
+            <span class="text-[11px]">الخصم (-):</span>
             <span class="font-mono font-bold">{{ formatCurrency(discountModel || 0) }}</span>
           </div>
 
           <div
             v-if="Number(taxModel) > 0"
-            class="flex justify-between items-center border-b border-surface-border/50 pb-1.5 text-info"
+            class="flex justify-between items-center border-b border-surface-border/50 pb-1 text-info"
           >
-            <span>إجمالي الضريبة المستحقة (+):</span>
+            <span class="text-[11px]">الضريبة (+):</span>
             <span class="font-mono font-bold">{{ formatCurrency(taxModel || 0) }}</span>
           </div>
         </div>
 
-        <div class="space-y-2 pt-0.5">
-          <!-- صندوق الإجمالي النهائي الفعلي بسطر واحد واضح وعريض -->
+        <div class="space-y-2">
+          <!-- صندوق الإجمالي النهائي الفعلي -->
           <div
-            class="flex justify-between items-center gap-3 bg-primary/10 border border-primary/35 px-3.5 py-2.5 rounded-xl text-primary shadow-2xs"
+            class="flex justify-between items-center gap-2 bg-primary/10 border border-primary/35 px-3 py-2 rounded-xl text-primary shadow-2xs"
           >
-            <span class="font-black text-xs whitespace-nowrap">الإجمالي النهائي الفعلي:</span>
-            <span class="text-xl sm:text-2xl font-mono font-black tracking-tight whitespace-nowrap">
+            <span class="font-black text-[11px] whitespace-nowrap">الصافي الفعلي:</span>
+            <span class="text-lg sm:text-xl font-mono font-black tracking-tight whitespace-nowrap">
               {{ formatCurrency(grandTotal) }}
             </span>
           </div>
 
-          <!-- شريط المدفوع والمتبقي في صف واحد متوازن -->
-          <div v-if="invoiceType !== 'return'" class="grid grid-cols-2 gap-2">
+          <!-- شريط المدفوع والمتبقي -->
+          <div v-if="invoiceType !== 'return'" class="grid grid-cols-2 gap-1.5">
             <div
-              class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-surface-ground/70 border border-surface-border/70 text-xs"
+              class="flex items-center justify-between px-2 py-1 rounded-lg bg-surface-ground/70 border border-surface-border/70 text-[11px]"
             >
-              <span class="text-text-secondary font-bold text-[11px]">المدفوع:</span>
+              <span class="text-text-secondary font-bold">المدفوع:</span>
               <span
                 class="font-mono font-black"
                 :class="paidAmount > 0 ? 'text-success' : 'text-text-primary'"
@@ -394,14 +303,14 @@
             </div>
 
             <div
-              class="flex items-center justify-between px-2.5 py-1.5 rounded-lg border text-xs transition-colors"
+              class="flex items-center justify-between px-2 py-1 rounded-lg border text-[11px] transition-colors"
               :class="
                 remainingAmount > 0
                   ? 'bg-warning/10 border-warning/35 text-warning'
                   : 'bg-surface-ground/70 border-surface-border/70 text-text-muted'
               "
             >
-              <span class="font-bold text-[11px]">المتبقي:</span>
+              <span class="font-bold">المتبقي:</span>
               <span class="font-mono font-black">
                 {{ formatCurrency(remainingAmount) }}
               </span>
@@ -410,7 +319,7 @@
 
           <p
             v-if="getFieldError('grand_total')"
-            class="text-danger text-[10px] text-center font-bold mt-1"
+            class="text-danger text-[10px] text-center font-bold"
           >
             {{ getFieldError('grand_total') }}
           </p>
@@ -418,12 +327,12 @@
       </div>
     </div>
 
-    <!-- 4. شريط ملخص مبيعات المستخدم الحالي لهذا اليوم (مفصل: بنكك / كاش / آجل / مرتجعات / الصافي) -->
+    <!-- 5. شريط ملخص مبيعات المستخدم الحالي لهذا اليوم -->
     <div
       class="p-3 bg-surface-section rounded-xl border border-surface-border shadow-xs transition-colors duration-200"
     >
       <div
-        class="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-surface-border/70"
+        class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-surface-border/70"
       >
         <div class="flex flex-wrap items-center gap-2">
           <span class="inline-flex items-center gap-1.5 text-xs font-black text-text-primary">
@@ -563,7 +472,7 @@
           </div>
         </div>
 
-        <!-- المرتجعات (تظهر فقط عند وجود مرتجعات اليوم) -->
+        <!-- المرتجعات -->
         <div
           v-if="hasDailyReturns"
           class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-danger/8 border border-danger/25"
@@ -624,10 +533,11 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useAuthStore } from '@/stores/authStore'
 import { formatCurrency } from '@/utils/formatters'
 import AppCurrencyInput from '@/components/ui/AppCurrencyInput.vue'
+import SaleInstallmentsPanel from './SaleInstallmentsPanel.vue'
 
 const notesModel = defineModel('notes', { type: String, default: '' })
 const discountModel = defineModel('discountAmount', { type: Number, default: 0 })
@@ -636,11 +546,15 @@ const cashAmountModel = defineModel('cashAmount', { type: Number, default: 0 })
 const bankAmountModel = defineModel('bankAmount', { type: Number, default: 0 })
 const paymentTypeModel = defineModel('paymentType', { type: String, default: 'card' })
 const paymentModeModel = defineModel('paymentMode', { type: String, default: 'bank' })
+const installmentsModel = defineModel('installments', { type: Array, default: () => [] })
 
 const props = defineProps({
   subtotal: { type: Number, required: true },
   grandTotal: { type: Number, required: true },
   invoiceType: { type: String, default: 'sale' },
+  invoiceDate: { type: String, default: '' },
+  isInstallmentsEnabled: { type: Boolean, default: false },
+  installmentDefaultIntervalDays: { type: Number, default: 7 },
   validationErrors: { type: Object, default: () => null },
   canApplyDiscount: { type: Boolean, default: false },
   dailySummary: { type: Object, default: () => ({}) },
@@ -671,35 +585,6 @@ const hasDailyReturns = computed(() => {
   return summaryData.value.returns_count > 0 || summaryData.value.returns_total > 0
 })
 
-// حالات الطي للبطاقتين (افتراضياً مغلقتان في مكانهما)
-const isAdjustmentsOpen = ref(false)
-const isNotesOpen = ref(false)
-
-const hasAdjustments = computed(() => {
-  return Number(discountModel.value) > 0 || Number(taxModel.value) > 0
-})
-
-const hasNotes = computed(() => {
-  return typeof notesModel.value === 'string' && notesModel.value.trim().length > 0
-})
-
-// فتح قسم التسويات أو الملاحظات تلقائياً عند حدوث أخطاء تحقق
-watch(
-  () => [
-    props.validationErrors?.discount_amount,
-    props.validationErrors?.tax_amount,
-    props.validationErrors?.notes,
-  ],
-  ([discountErr, taxErr, notesErr]) => {
-    if (discountErr || taxErr) {
-      isAdjustmentsOpen.value = true
-    }
-    if (notesErr) {
-      isNotesOpen.value = true
-    }
-  },
-)
-
 const toAmount = (value) => {
   const amount = Number(value)
   return Number.isFinite(amount) ? amount : 0
@@ -724,8 +609,26 @@ const amountsExceedTotal = computed(() => {
   return Math.round((paidAmount.value - toAmount(props.grandTotal)) * 100) > 0
 })
 
+const showInstallmentsCard = computed(() => {
+  return props.isInstallmentsEnabled && props.invoiceType === 'sale' && remainingAmount.value > 0
+})
+
+const adjustmentsColClass = computed(() => {
+  if (props.invoiceType === 'return') return 'lg:col-span-8'
+  return showInstallmentsCard.value ? 'lg:col-span-2' : 'lg:col-span-4'
+})
+
+const paymentColClass = computed(() => {
+  return showInstallmentsCard.value ? 'lg:col-span-3' : 'lg:col-span-5'
+})
+
+const totalsColClass = computed(() => {
+  if (props.invoiceType === 'return') return 'lg:col-span-4'
+  return 'lg:col-span-3'
+})
+
 const modeButtonClass = (mode) => [
-  'min-h-10 px-2.5 py-2 rounded-xl border text-[11px] sm:text-xs font-black inline-flex items-center justify-center gap-1.5 transition-all focus:outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer',
+  'min-h-9 px-2 py-1.5 rounded-xl border text-[11px] font-black inline-flex items-center justify-center gap-1.5 transition-all focus:outline-none focus:ring-2 focus:ring-primary/30 cursor-pointer',
   paymentModeModel.value === mode
     ? 'border-primary bg-primary/10 text-primary ring-1 ring-primary/30 shadow-2xs'
     : 'border-surface-border bg-surface-ground/70 text-text-secondary hover:bg-surface-card hover:border-primary/50 hover:text-primary',

@@ -22,6 +22,8 @@ export const useSettingStore = defineStore('setting', () => {
     inventory_enable_batches: false,
     inventory_expiry_warning_days: 90,
     inventory_block_expired_sale: true,
+    sales_enable_installments: false,
+    sales_installment_default_interval_days: 7,
   })
   const runtimeLoaded = ref(false)
   const runtimeLoading = ref(false)
@@ -40,6 +42,13 @@ export const useSettingStore = defineStore('setting', () => {
   const blockExpiredSale = computed(() =>
     Boolean(runtimeSettings.value.inventory_block_expired_sale),
   )
+  const isInstallmentsEnabled = computed(() =>
+    Boolean(runtimeSettings.value.sales_enable_installments),
+  )
+  const installmentDefaultIntervalDays = computed(() => {
+    const days = toPositiveInteger(runtimeSettings.value.sales_installment_default_interval_days, 7)
+    return days > 0 ? days : 7
+  })
 
   // --- Internal Helpers ---
   function syncRuntimeFromSettings(settingsList) {
@@ -67,6 +76,18 @@ export const useSettingStore = defineStore('setting', () => {
         map.get('inventory_block_expired_sale'),
         true,
       )
+    }
+
+    if (map.has('sales_enable_installments')) {
+      runtimeSettings.value.sales_enable_installments = toBoolean(
+        map.get('sales_enable_installments'),
+        false,
+      )
+    }
+
+    if (map.has('sales_installment_default_interval_days')) {
+      const days = toPositiveInteger(map.get('sales_installment_default_interval_days'), 7)
+      runtimeSettings.value.sales_installment_default_interval_days = days > 0 ? days : 7
     }
   }
 
@@ -110,10 +131,14 @@ export const useSettingStore = defineStore('setting', () => {
       .getRuntimeSettings()
       .then((response) => {
         const data = response.data?.data || {}
+        const intervalDays = toPositiveInteger(data.sales_installment_default_interval_days, 7)
+
         runtimeSettings.value = {
           inventory_enable_batches: toBoolean(data.inventory_enable_batches, false),
           inventory_expiry_warning_days: toPositiveInteger(data.inventory_expiry_warning_days, 90),
           inventory_block_expired_sale: toBoolean(data.inventory_block_expired_sale, true),
+          sales_enable_installments: toBoolean(data.sales_enable_installments, false),
+          sales_installment_default_interval_days: intervalDays > 0 ? intervalDays : 7,
         }
         runtimeLoaded.value = true
         return runtimeSettings.value
@@ -190,6 +215,8 @@ export const useSettingStore = defineStore('setting', () => {
     isBatchesEnabled,
     expiryWarningDays,
     blockExpiredSale,
+    isInstallmentsEnabled,
+    installmentDefaultIntervalDays,
     loading,
     saving,
     error,

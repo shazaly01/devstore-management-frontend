@@ -21,6 +21,8 @@ const {
   isBatchesEnabled,
   expiryWarningDays,
   blockExpiredSale,
+  isInstallmentsEnabled,
+  installmentDefaultIntervalDays,
   toggleFullscreen,
   exitPosTerminal,
   canApplyDiscount,
@@ -33,6 +35,7 @@ const {
   openLastSavedPreview,
   form,
   items,
+  installments,
   detailSchema,
   visibleTableSchema,
   headerSubtotal,
@@ -278,7 +281,7 @@ onBeforeUnmount(() => {
       :duplicate-row-for-new-batch="duplicateRowForNewBatch"
     />
 
-    <!-- تذييل الفاتورة وحسابات الإجمالي والدفع وملخص مبيعات اليوم -->
+    <!-- تذييل الفاتورة وحسابات الإجمالي والدفع وجدولة الأقساط وملخص مبيعات اليوم -->
     <SaleFooter
       v-model:notes="form.notes"
       v-model:discountAmount="form.discount_amount"
@@ -287,7 +290,11 @@ onBeforeUnmount(() => {
       v-model:bankAmount="form.bank_amount"
       v-model:paymentType="form.payment_type"
       v-model:paymentMode="form.payment_mode"
+      v-model:installments="installments"
       :invoice-type="form.invoice_type"
+      :invoice-date="form.invoice_date"
+      :is-installments-enabled="isInstallmentsEnabled"
+      :installment-default-interval-days="installmentDefaultIntervalDays"
       :subtotal="headerSubtotal"
       :grand-total="headerGrandTotal"
       :validation-errors="saleStore.validationErrors"

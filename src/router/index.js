@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
+import { useSettingStore } from '@/stores/settingStore'
 
 // --- استيراد التخطيطات الرئيسية (Layouts) ---
 import AppLayout from '@/components/layout/AppLayout.vue'
@@ -33,6 +34,7 @@ const PurchasesList = () => import('@/views/purchases/PurchasesList.vue')
 const PurchaseForm = () => import('@/views/purchases/PurchaseForm.vue')
 const SalesList = () => import('@/views/sales/SalesList.vue')
 const SaleForm = () => import('@/views/sales/SaleForm.vue')
+const InstallmentsList = () => import('@/views/installments/InstallmentsList.vue')
 const MaterialConsumptionList = () => import('@/views/technician/MaterialConsumptionList.vue')
 const TechnicianSaleForm = () => import('@/views/technician/TechnicianSaleForm.vue')
 
@@ -272,6 +274,15 @@ const routes = [
         meta: { permission: 'sale.update' },
       },
       {
+        path: 'installments',
+        name: 'InstallmentsList',
+        component: InstallmentsList,
+        meta: {
+          permission: 'installment.view',
+          requiresSetting: 'sales_enable_installments',
+        },
+      },
+      {
         path: 'technician/sales',
         name: 'MaterialConsumptionList',
         component: MaterialConsumptionList,
@@ -471,7 +482,7 @@ const router = createRouter({
 })
 
 // --- حارس التنقل العام والمحمي (Global Navigation Guard) ---
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
 
   // التحقق الفوري ما إذا كانت الصفحة تتطلب تسجيل دخول
@@ -496,6 +507,22 @@ router.beforeEach((to, from, next) => {
             next(false)
           } else {
             // إعادة التوجيه التلقائي الآمن إلى لوحة التحكم عند محاولة تخطي جدار الحماية
+            next({ name: 'Dashboard' })
+          }
+          return
+        }
+      }
+
+      // التحقق من تفعيل الميزة في إعدادات التشغيل العامة إن اشترط المسار ذلك
+      if (to.meta.requiresSetting) {
+        const settingStore = useSettingStore()
+        if (!settingStore.runtimeLoaded) {
+          await settingStore.fetchRuntimeSettings()
+        }
+        if (!settingStore.get(to.meta.requiresSetting, false)) {
+          if (to.name === 'Dashboard') {
+            next(false)
+          } else {
             next({ name: 'Dashboard' })
           }
           return

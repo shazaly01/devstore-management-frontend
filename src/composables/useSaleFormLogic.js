@@ -117,6 +117,10 @@ export function useSaleFormLogic() {
   const expiryWarningDays = computed(() => settingStore.expiryWarningDays)
   const blockExpiredSale = computed(() => settingStore.blockExpiredSale)
 
+  // إعدادات نظام جدولة الأقساط — تعود بـ false تلقائياً للعملاء القدامى
+  const isInstallmentsEnabled = computed(() => settingStore.isInstallmentsEnabled)
+  const installmentDefaultIntervalDays = computed(() => settingStore.installmentDefaultIntervalDays)
+
   // صلاحية منح الخصم في المبيعات
   const canApplyDiscount = computed(() => authStore.can('sale.discount'))
 
@@ -185,6 +189,7 @@ export function useSaleFormLogic() {
   })
 
   const items = ref([])
+  const installments = ref([])
 
   // =========================================================================
   // --- دوال تشغيلات الأصناف وتواريخ الصلاحية (تعمل فقط عند تفعيل النظام) ---
@@ -862,6 +867,17 @@ export function useSaleFormLogic() {
     }
   }
 
+  // تفريغ جدول الأقساط تلقائياً إذا تحوّل نوع الفاتورة إلى مرتجع مبيعات
+  watch(
+    () => form.value.invoice_type,
+    (newInvoiceType) => {
+      if (isHydrating.value) return
+      if (newInvoiceType !== 'sale') {
+        installments.value = []
+      }
+    },
+  )
+
   // طريقة الدفع القديمة تبقى مؤثرة في المرتجعات فقط.
   watch(
     () => form.value.payment_type,
@@ -1245,6 +1261,8 @@ export function useSaleFormLogic() {
     const { byItem: parentBatchesMap, hasAllocationsByItem } =
       extractParentReturnBatchesMap(parentSale)
 
+    installments.value = []
+
     form.value = {
       invoice_type: 'return',
       parent_id: parentSale.id,
@@ -1367,6 +1385,7 @@ export function useSaleFormLogic() {
   // إعادة تعيين وتصفير الفاتورة تلقائياً للبدء الفوري بالفاتورة التالية في وضع الـ POS
   const resetFormForNextSale = async () => {
     items.value = []
+    installments.value = []
     originalSaleBatchCaps.value = {}
     originalSaleBatchMeta.value = {}
 
@@ -1469,6 +1488,20 @@ export function useSaleFormLogic() {
 
     const currentCustomer = customerStore.customers?.find((c) => c.id === form.value.customer_id)
 
+    const previewInstallments =
+      isInstallmentsEnabled.value &&
+      form.value.invoice_type === 'sale' &&
+      Array.isArray(installments.value) &&
+      installments.value.length > 0
+        ? installments.value.map((inst, idx) => ({
+            installment_number: idx + 1,
+            label: (inst.label && String(inst.label).trim()) || `Pay ${idx + 1}`,
+            due_date: String(inst.due_date || '').substring(0, 10),
+            amount: roundCurrency(inst.amount),
+            notes: inst.notes || '',
+          }))
+        : []
+
     previewSaleData.value = {
       ...form.value,
       id: isEdit.value ? route.params.id : null,
@@ -1479,6 +1512,7 @@ export function useSaleFormLogic() {
       customer_phone: currentCustomer?.phone || '',
       subtotal: headerSubtotal.value,
       grand_total: headerGrandTotal.value,
+      installments: previewInstallments,
       items: validItems.map((row) => {
         const matchedUnit = row.available_units?.find((u) => u.id === row.item_unit_id)
         return {
@@ -1585,6 +1619,23 @@ export function useSaleFormLogic() {
           notes: cur.notes || '',
         }
 
+        // تحميل جدول الأقساط الحالي للفاتورة عند تفعيل النظام
+        if (
+          isInstallmentsEnabled.value &&
+          cur.invoice_type === 'sale' &&
+          Array.isArray(cur.installments)
+        ) {
+          installments.value = cur.installments.map((inst, idx) => ({
+            installment_number: Number(inst.installment_number) || idx + 1,
+            label: inst.label || `Pay ${idx + 1}`,
+            due_date: inst.due_date ? String(inst.due_date).substring(0, 10) : '',
+            amount: roundCurrency(inst.amount),
+            notes: inst.notes || '',
+          }))
+        } else {
+          installments.value = []
+        }
+
         items.value = (cur.items || []).map((it) => {
           const itemId = Number(it.item_id)
           const allocations = Array.isArray(it.batch_allocations) ? it.batch_allocations : []
@@ -1647,6 +1698,8 @@ export function useSaleFormLogic() {
       }
       isHydrating.value = false
     } else {
+      installments.value = []
+
       if (authStore.user) {
         form.value.store_id = authStore.user.store_id || ''
         form.value.treasury_id = authStore.user.treasury_id || ''
@@ -1726,6 +1779,59 @@ export function useSaleFormLogic() {
     return true
   }
 
+  /**
+   * التحقق من سلامة جدول الأقساط وتطابقه مع المبلغ المتبقي الآجل للفاتورة (يعمل فقط عند تفعيل الميزة)
+   */
+  const validateInstallmentsBeforeSubmit = () => {
+    if (!isInstallmentsEnabled.value || form.value.invoice_type !== 'sale') {
+      return true
+    }
+
+    if (!Array.isArray(installments.value) || installments.value.length === 0) {
+      return true
+    }
+
+    const total = roundCurrency(headerGrandTotal.value)
+    const paid = roundCurrency(
+      roundCurrency(form.value.cash_amount) + roundCurrency(form.value.bank_amount),
+    )
+    const remaining = roundCurrency(Math.max(0, total - paid))
+
+    if (remaining <= 0) {
+      toast.warning('لا يوجد مبلغ متبقٍ آجل على الفاتورة لتقسيمه إلى أقساط.')
+      return false
+    }
+
+    let sum = 0
+    for (let i = 0; i < installments.value.length; i++) {
+      const row = installments.value[i]
+      const seqLabel = row.label || `Pay ${i + 1}`
+      const dueDate = String(row.due_date || '').trim()
+      const amt = roundCurrency(row.amount)
+
+      if (!dueDate) {
+        toast.error(`يرجى تحديد تاريخ الاستحقاق للدفعة [${seqLabel}].`)
+        return false
+      }
+
+      if (amt <= 0) {
+        toast.error(`يجب أن يكون مبلغ الدفعة [${seqLabel}] أكبر من الصفر.`)
+        return false
+      }
+
+      sum = roundCurrency(sum + amt)
+    }
+
+    if (Math.abs(sum - remaining) > 0.01) {
+      toast.error(
+        `مجموع الأقساط (${formatNumber(sum)}) يجب أن يساوي المبلغ المتبقي الآجل للفاتورة (${formatNumber(remaining)}).`,
+      )
+      return false
+    }
+
+    return true
+  }
+
   const handleSubmit = async () => {
     // ضمان إرسال تاريخ اليوم الفعلي في الفواتير الجديدة
     if (!isEdit.value) {
@@ -1781,6 +1887,11 @@ export function useSaleFormLogic() {
       return
     }
 
+    // 3. فحص تطابق جدول الأقساط مع المبلغ المتبقي الآجل عند تفعيل النظام فقط
+    if (!validateInstallmentsBeforeSubmit()) {
+      return
+    }
+
     const filledRows = items.value.filter((row) => row.item_id && row.item_unit_id)
 
     if (filledRows.length === 0) {
@@ -1824,6 +1935,25 @@ export function useSaleFormLogic() {
       cash_amount: roundCurrency(form.value.cash_amount),
       bank_amount: roundCurrency(form.value.bank_amount),
       items: dynamicItemsPayload,
+    }
+
+    // عزل تام: إرفاق جدول الأقساط فقط عند تفعيل ميزة الأقساط في الإعدادات
+    const normalizedInstallments =
+      isInstallmentsEnabled.value &&
+      form.value.invoice_type === 'sale' &&
+      Array.isArray(installments.value) &&
+      installments.value.length > 0
+        ? installments.value.map((inst, idx) => ({
+            installment_number: idx + 1,
+            label: (inst.label && String(inst.label).trim()) || `Pay ${idx + 1}`,
+            due_date: String(inst.due_date || '').substring(0, 10),
+            amount: roundCurrency(inst.amount),
+            notes: inst.notes ? String(inst.notes).trim() : null,
+          }))
+        : []
+
+    if (isInstallmentsEnabled.value && form.value.invoice_type === 'sale') {
+      finalPayload.installments = normalizedInstallments
     }
 
     // تجهيز لقطة بنود الفاتورة بالأسماء والوحدات لعرضها في المعاينة حتى بعد تصفير الشاشة
@@ -1884,6 +2014,10 @@ export function useSaleFormLogic() {
           customer_phone: currentCustomer?.phone || '',
           pdf_url: savedSaleObj?.pdf_url || null,
           created_at: savedSaleObj?.created_at || new Date().toISOString(),
+          installments:
+            Array.isArray(savedSaleObj?.installments) && savedSaleObj.installments.length > 0
+              ? savedSaleObj.installments
+              : normalizedInstallments,
           items: completedItems,
         }
 
@@ -1963,6 +2097,8 @@ export function useSaleFormLogic() {
     isBatchesEnabled,
     expiryWarningDays,
     blockExpiredSale,
+    isInstallmentsEnabled,
+    installmentDefaultIntervalDays,
     toggleFullscreen,
     exitPosTerminal,
     resetFormForNextSale,
@@ -1976,6 +2112,7 @@ export function useSaleFormLogic() {
     openLastSavedPreview,
     form,
     items,
+    installments,
     detailSchema,
     visibleTableSchema,
     headerSubtotal,

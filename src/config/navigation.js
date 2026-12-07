@@ -11,6 +11,7 @@ import {
   ReceiptRefundIcon,
   AdjustmentsHorizontalIcon,
   ScissorsIcon,
+  CalendarDaysIcon,
 } from '@heroicons/vue/24/outline'
 
 /**
@@ -38,6 +39,14 @@ export const navigationConfig = [
     routeName: 'SalesList',
     icon: ShoppingCartIcon,
     permission: 'sale.view',
+    theme: 'primary',
+  },
+  {
+    name: 'السدادات والأقساط',
+    routeName: 'InstallmentsList',
+    icon: CalendarDaysIcon,
+    permission: 'installment.view',
+    requiresSetting: 'sales_enable_installments',
     theme: 'primary',
   },
   {

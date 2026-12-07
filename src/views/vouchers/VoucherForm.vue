@@ -150,6 +150,72 @@
         :accounts="accounts"
         :validationErrors="validationErrors"
       />
+
+      <!-- خيار التسوية التلقائية للأقساط (يظهر حصراً في سند القبض عند تفعيل نظام الأقساط ووجود أقساط قائمة على العميل) -->
+      <div
+        v-if="showInstallmentSettlementBox"
+        class="p-2.5 rounded-xl bg-primary/8 border border-primary/30 space-y-2 transition-all"
+      >
+        <div class="flex items-start justify-between gap-2">
+          <label class="flex items-start gap-2 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              v-model="form.auto_settle_installments"
+              class="mt-0.5 rounded border-surface-border text-primary focus:ring-primary/20 w-4 h-4 cursor-pointer accent-primary"
+            />
+            <div class="space-y-0.5">
+              <span class="block text-xs font-black text-text-primary">
+                تسوية أقساط العميل المستحقة تلقائياً (الأقدم فالأحدث)
+              </span>
+              <span class="block text-[11px] text-text-secondary">
+                يوجد
+                <strong class="font-mono text-primary">{{
+                  customerOpenInstallments.length
+                }}</strong>
+                قسط مفتوح على هذا العميل بإجمالي متبقٍ:
+                <strong class="font-mono text-warning">
+                  {{ formatCurrency(totalCustomerOpenInstallments) }}
+                </strong>
+              </span>
+            </div>
+          </label>
+
+          <button
+            v-if="customerOpenInstallments.length > 0"
+            type="button"
+            @click="showCustomerInstallmentsPreview = !showCustomerInstallmentsPreview"
+            class="px-2 py-1 rounded-lg bg-surface-card hover:bg-primary hover:text-white border border-surface-border text-[10px] font-bold text-text-secondary transition-colors cursor-pointer shrink-0"
+          >
+            {{ showCustomerInstallmentsPreview ? 'إخفاء الأقساط' : 'عرض الأقساط' }}
+          </button>
+        </div>
+
+        <!-- معاينة مختصرة لأقساط العميل المفتوحة عند الطلب -->
+        <div
+          v-if="showCustomerInstallmentsPreview && customerOpenInstallments.length > 0"
+          class="border border-surface-border rounded-lg overflow-hidden bg-surface-card text-[11px]"
+        >
+          <div
+            v-for="inst in customerOpenInstallments"
+            :key="inst.id"
+            class="flex items-center justify-between px-2.5 py-1.5 border-b border-surface-border/60 last:border-b-0"
+          >
+            <div class="flex items-center gap-2">
+              <span class="font-mono font-black text-primary">{{ inst.label }}</span>
+              <span class="text-text-muted font-mono">{{ inst.invoice_number }}</span>
+              <span
+                class="font-mono text-[10px]"
+                :class="inst.is_overdue ? 'text-danger font-bold' : 'text-text-secondary'"
+              >
+                ({{ inst.due_date }})
+              </span>
+            </div>
+            <span class="font-mono font-bold text-text-primary">
+              {{ formatCurrency(inst.remaining_amount) }}
+            </span>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- القيمة المالية والبيان التفصيلي -->
@@ -232,6 +298,9 @@ import { storeToRefs } from 'pinia'
 
 import { useTreasuryStore } from '@/stores/treasuryStore'
 import { useBankStore } from '@/stores/bankStore'
+import { useSettingStore } from '@/stores/settingStore'
+import { useInstallmentStore } from '@/stores/installmentStore'
+import { formatCurrency } from '@/utils/formatters'
 
 import TreasuriesDropdown from '@/components/forms/TreasuriesDropdown.vue'
 import BanksDropdown from '@/components/forms/BanksDropdown.vue'
@@ -266,9 +335,14 @@ const emit = defineEmits(['submit', 'cancel'])
 
 const treasuryStore = useTreasuryStore()
 const bankStore = useBankStore()
+const settingStore = useSettingStore()
+const installmentStore = useInstallmentStore()
 
 const { banks } = storeToRefs(bankStore)
 const { treasuries } = storeToRefs(treasuryStore)
+const { customerOpenInstallments } = storeToRefs(installmentStore)
+
+const showCustomerInstallmentsPreview = ref(false)
 
 const fundAccountLabel = computed(() => {
   const isCash = form.value.payment_method === 'cash'
@@ -298,25 +372,69 @@ const createFreshForm = () => {
     amount: '',
     voucher_date: today,
     notes: '',
+    auto_settle_installments: false,
   }
 }
 
 const form = ref(createFreshForm())
 
+const isCustomerTarget = computed(() => {
+  const normalized = String(form.value.sub_ledger_type || '').toLowerCase()
+  return normalized === 'customer' || normalized === 'client' || normalized.endsWith('\\customer')
+})
+
+const showInstallmentSettlementBox = computed(() => {
+  if (!settingStore.isInstallmentsEnabled) return false
+  if (form.value.voucher_type !== 'receipt') return false
+  if (!isCustomerTarget.value || !form.value.sub_ledger_id) return false
+  return customerOpenInstallments.value.length > 0 || Boolean(form.value.auto_settle_installments)
+})
+
+const totalCustomerOpenInstallments = computed(() => {
+  const sum = customerOpenInstallments.value.reduce(
+    (acc, item) => acc + (Number(item.remaining_amount) || 0),
+    0,
+  )
+  return Math.round(sum * 100) / 100
+})
+
 onMounted(async () => {
   try {
-    const promises = []
+    const promises = [settingStore.fetchRuntimeSettings()]
     if (treasuries.value.length === 0)
       promises.push(treasuryStore.fetchTreasuries(1, { per_page: 1000 }))
     if (banks.value.length === 0) promises.push(bankStore.fetchBanks(1, { per_page: 1000 }))
 
-    if (promises.length > 0) {
-      await Promise.all(promises)
-    }
+    await Promise.all(promises)
   } catch (err) {
     console.error('Failed to load fund account data for voucher form:', err)
   }
 })
+
+watch(
+  () => [
+    form.value.voucher_type,
+    settingStore.isInstallmentsEnabled,
+    isCustomerTarget.value,
+    form.value.sub_ledger_id,
+  ],
+  async ([voucherType, enabled, isCustomer, subLedgerId]) => {
+    showCustomerInstallmentsPreview.value = false
+
+    if (!enabled || voucherType !== 'receipt' || !isCustomer || !subLedgerId) {
+      customerOpenInstallments.value = []
+      if (!form.value.id) {
+        form.value.auto_settle_installments = false
+      }
+      return
+    }
+
+    const list = await installmentStore.fetchCustomerInstallments(subLedgerId)
+    if (!form.value.id) {
+      form.value.auto_settle_installments = Array.isArray(list) && list.length > 0
+    }
+  },
+)
 
 watch(
   () => form.value.fund_account_id,
@@ -363,6 +481,9 @@ watch(
         fundAccountId = newData.bank_id
       }
 
+      const hasLinkedPayments =
+        Array.isArray(newData.installment_payments) && newData.installment_payments.length > 0
+
       form.value = {
         id: newData.id,
         voucher_type: newData.voucher_type || 'payment',
@@ -376,6 +497,7 @@ watch(
         amount: newData.amount !== undefined ? newData.amount : '',
         voucher_date: formattedDate || createFreshForm().voucher_date,
         notes: newData.notes || '',
+        auto_settle_installments: hasLinkedPayments,
       }
     } else {
       form.value = createFreshForm()
@@ -403,6 +525,12 @@ const handleSubmit = () => {
       (b) => b.id == form.value.fund_account_id || b.account_id == form.value.fund_account_id,
     )
     if (target) submissionData.fund_account_id = target.account_id
+  }
+
+  if (settingStore.isInstallmentsEnabled && form.value.voucher_type === 'receipt') {
+    submissionData.auto_settle_installments = Boolean(form.value.auto_settle_installments)
+  } else {
+    delete submissionData.auto_settle_installments
   }
 
   emit('submit', submissionData)
@@ -445,5 +573,3 @@ input[type='date']::-webkit-calendar-picker-indicator {
   align-items: center !important;
 }
 </style>
-
-جرّب الشكل الآن وأخبرني إذا كان أهدأ وأوضح بصرياً أم تحتاج تعديلاً إضافياً.

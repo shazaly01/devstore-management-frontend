@@ -159,6 +159,7 @@
 import { computed, shallowRef, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
+import { useSettingStore } from '@/stores/settingStore'
 import { ArrowLeftOnRectangleIcon, XMarkIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
 import { navigationConfig } from '@/config/navigation'
 
@@ -167,6 +168,7 @@ const logoUrl = '/PandaRep.png'
 defineEmits(['close-sidebar'])
 
 const authStore = useAuthStore()
+const settingStore = useSettingStore()
 const route = useRoute()
 
 const projectName = ref(import.meta.env.VITE_APP_NAME || 'لوحة تحكم')
@@ -247,10 +249,16 @@ const isGroupActive = (group) => {
   return group.children.some((child) => child.routeName === route.name)
 }
 
+const isNavItemEnabledBySetting = (item) => {
+  if (!item?.requiresSetting) return true
+  return Boolean(settingStore.get(item.requiresSetting, false))
+}
+
 const filteredNavLinks = computed(() => {
   const filterChildren = (children) => {
     const rawFiltered = children.filter((child) => {
       if (child.type === 'header') return true
+      if (!isNavItemEnabledBySetting(child)) return false
       return authStore.can(child.permission)
     })
 
@@ -272,11 +280,14 @@ const filteredNavLinks = computed(() => {
     return cleanedChildren
   }
 
-  // فلترة العناصر الجذرية والتحقق من الصلاحيات
+  // فلترة العناصر الجذرية والتحقق من الصلاحيات وإعدادات تفعيل الموديولات
   const rawRootItems = allNavLinks.value
     .map((item) => {
       if (item.type === 'header') {
         return item
+      }
+      if (!isNavItemEnabledBySetting(item)) {
+        return null
       }
       if (item.children) {
         if (!authStore.can(item.permission)) return null

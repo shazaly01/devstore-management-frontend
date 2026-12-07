@@ -227,6 +227,69 @@
             </div>
           </div>
 
+          <!-- 4.5. جدول الالتزام بالسداد (المكاتبة - يظهر حصراً عند وجود أقساط مجدولة على الفاتورة) -->
+          <div
+            v-if="
+              normalizedSale.invoice_type !== 'return' && normalizedSale.installments.length > 0
+            "
+            class="border border-slate-300 rounded-lg overflow-hidden shadow-2xs bg-slate-50/50"
+          >
+            <div
+              class="bg-slate-800 text-white px-2.5 py-1 flex items-center justify-between text-[10px]"
+            >
+              <span class="font-black tracking-wide">جدول الالتزام بالسداد (دفعات الاستحقاق)</span>
+              <span class="font-mono text-orange-300 font-bold">
+                عدد الدفعات: {{ normalizedSale.installments.length }}
+              </span>
+            </div>
+
+            <table class="w-full text-right border-collapse text-[10px]">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 font-black border-b border-slate-300">
+                  <th class="p-1.5 w-20 text-center">الدفعة</th>
+                  <th class="p-1.5 text-center">تاريخ الاستحقاق</th>
+                  <th class="p-1.5 text-center">المبلغ المستحق</th>
+                  <th class="p-1.5 w-24 text-center">الحالة</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(inst, idx) in normalizedSale.installments"
+                  :key="inst.id || idx"
+                  class="border-b border-slate-200 last:border-b-0 bg-white"
+                >
+                  <td class="p-1.5 text-center font-mono font-black text-orange-600">
+                    {{ inst.label || `Pay ${idx + 1}` }}
+                  </td>
+                  <td class="p-1.5 text-center font-mono font-bold text-slate-800">
+                    {{ String(inst.due_date || '').substring(0, 10) || '-' }}
+                  </td>
+                  <td class="p-1.5 text-center font-mono font-black text-slate-900">
+                    {{ formatNumber(inst.amount) }}
+                    <span class="font-sans font-normal text-[9px] text-slate-500">جنيه</span>
+                  </td>
+                  <td class="p-1.5 text-center font-bold text-[9px]">
+                    <span
+                      v-if="inst.status === 'paid'"
+                      class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700"
+                    >
+                      مسدد
+                    </span>
+                    <span
+                      v-else-if="inst.status === 'partial'"
+                      class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700"
+                    >
+                      مسدد جزئياً
+                    </span>
+                    <span v-else class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                      مجدول
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
           <!-- 5. التوقيعات الرسمية -->
           <div class="grid grid-cols-3 gap-2 text-center text-slate-500 pt-2 pb-1 text-[10px]">
             <div>
@@ -313,6 +376,7 @@ const normalizedSale = computed(() => {
       props.sale.invoice_number || (props.sale.id ? `#${props.sale.id}` : 'مسودة جديدة'),
     invoice_date: props.sale.invoice_date || new Date().toISOString().substr(0, 10),
     items: props.sale.items || [],
+    installments: Array.isArray(props.sale.installments) ? props.sale.installments : [],
   }
 })
 
@@ -401,7 +465,20 @@ const sendViaWhatsApp = () => {
   const customerName = normalizedSale.value.customer_name || 'عميلنا العزيز'
   const total = formatNumber(normalizedSale.value.grand_total || 0)
 
-  const textMsg = `مرحباً ${customerName}،\nشكراً لتعاملكم معنا. تفاصيل الفاتورة (${invoiceNum}):\nإجمالي المبلغ: ${total} جنيه.\nمرفق لكم الفاتورة أعلاه.`
+  let scheduleLines = ''
+  if (normalizedSale.value.installments.length > 0) {
+    const rows = normalizedSale.value.installments
+      .map((inst, idx) => {
+        const lbl = inst.label || `Pay ${idx + 1}`
+        const due = String(inst.due_date || '').substring(0, 10)
+        const amt = formatNumber(inst.amount)
+        return `- ${lbl} (${due}): ${amt} جنيه`
+      })
+      .join('\n')
+    scheduleLines = `\nجدول دفعات السداد:\n${rows}\n`
+  }
+
+  const textMsg = `مرحباً ${customerName}،\nشكراً لتعاملكم معنا. تفاصيل الفاتورة (${invoiceNum}):\nإجمالي المبلغ: ${total} جنيه.${scheduleLines}\nمرفق لكم الفاتورة أعلاه.`
   const encodedText = encodeURIComponent(textMsg)
 
   const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
