@@ -1,3 +1,4 @@
+<!-- src/views/reports/CompanyStatementPrint.vue -->
 <template>
   <div class="print-portrait-container bg-white text-black p-4 font-sans" dir="rtl">
     <div
@@ -17,10 +18,19 @@
         طباعة التقرير
       </button>
     </div>
+
     <!-- 1. رأس التقرير: العنوان الرئيسي والعنوان الفرعي الديناميكي -->
     <div class="flex justify-between items-center border-b-2 border-gray-900 pb-4 mb-6">
       <div class="flex items-center gap-4">
-        <img src="/MainLogo2.png" alt="Logo" class="w-16 h-16 object-contain" />
+        <img
+          v-if="reportLogoUrl && !logoLoadFailed"
+          :key="reportLogoUrl"
+          :src="reportLogoUrl"
+          alt="شعار الشركة"
+          class="h-16 max-w-[200px] w-auto object-contain"
+          @error="logoLoadFailed = true"
+          @load="logoLoadFailed = false"
+        />
         <div>
           <h1 class="text-2xl font-black text-gray-900 tracking-tight">نظام حصر الديون</h1>
           <p class="text-base font-bold text-gray-600">{{ reportTitle }}</p>
@@ -250,9 +260,21 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
+import { useSettingStore } from '@/stores/settingStore'
 import { formatCurrency } from '@/utils/formatters'
 import { generateExcelReport } from '@/utils/excelExport'
+
+const settingStore = useSettingStore()
+
+// --- الشعار الديناميكي مع الاحتفاظ بالشعار الافتراضي كبديل ---
+const DEFAULT_REPORT_LOGO = '/ReportLogo.png'
+const logoLoadFailed = ref(false)
+const reportLogoUrl = computed(() => settingStore.companyLogoUrl || DEFAULT_REPORT_LOGO)
+
+watch(reportLogoUrl, () => {
+  logoLoadFailed.value = false
+})
 
 // --- الحالة (State) ---
 const reportData = ref(null)
@@ -269,12 +291,10 @@ const currentTime = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', mi
  * مثال: "المشاريع المكتملة" أو "مشاريع البنية التحتية و المشاريع قيد التنفيذ"
  */
 const customReportFiltersText = computed(() => {
-  // التأكد من وجود بيانات الفلتر
   if (!reportData.value?.filterInfo) return 'لا توجد فلاتر'
 
   const { projectTypeName, completionStatusName } = reportData.value.filterInfo
 
-  // تجميع أسماء الفلاتر الموجودة فقط
   const parts = [projectTypeName, completionStatusName].filter(Boolean)
 
   if (parts.length === 0) return 'كل المشاريع'
@@ -291,7 +311,6 @@ const reportTitle = computed(() => {
   if (reportType.value === 'owner') {
     return 'تقرير كشف حساب جهة مالكة تفصيلي'
   }
-  // القيمة الافتراضية هي تقرير الشركة
   return 'تقرير كشف حساب شركة تفصيلي'
 })
 
@@ -303,7 +322,6 @@ const printReport = () => {
 
 const exportToExcel = async () => {
   try {
-    // نقوم بتمرير البيانات من الواجهة إلى الملف المنفصل
     await generateExcelReport(
       reportData.value,
       reportTitle.value,
@@ -320,7 +338,6 @@ const exportToExcel = async () => {
  */
 const formatNumber = (value) => {
   if (value === undefined || value === null) return '0'
-  // يستخدم لتنسيق الأرقام مع فواصل الآلاف فقط
   return new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
@@ -330,30 +347,28 @@ const formatNumber = (value) => {
 // --- دورة حياة المكون (Lifecycle Hooks) ---
 
 /**
- * عند تحميل المكون، يتم قراءة البيانات من sessionStorage وطباعة التقرير.
+ * عند تحميل المكون، يتم جلب إعدادات الشعار أولاً ثم قراءة بيانات التقرير من sessionStorage وطباعته.
  */
-onMounted(() => {
+onMounted(async () => {
+  await settingStore.fetchRuntimeSettings()
+
   const savedData = sessionStorage.getItem('printStatementData')
 
   if (savedData) {
     try {
       const parsed = JSON.parse(savedData)
 
-      // تحديث نوع التقرير بناءً على البيانات المحفوظة
       if (parsed.reportType) {
         reportType.value = parsed.reportType
       }
 
-      // وضع كل البيانات المحفوظة في متغير الحالة
       reportData.value = parsed
 
-      // تأخير الطباعة قليلاً للسماح للمتصفح برسم كل عناصر الصفحة
       setTimeout(() => {
         window.print()
       }, 1000)
     } catch (e) {
       console.error('خطأ في تحليل بيانات الطباعة من sessionStorage', e)
-      // يمكنك هنا عرض رسالة خطأ للمستخدم إذا لزم الأمر
     }
   }
 })
