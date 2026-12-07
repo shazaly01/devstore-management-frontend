@@ -56,13 +56,17 @@
               class="w-24 h-24 bg-white flex items-center justify-center border border-slate-200 p-1 relative logo-container"
             >
               <img
-                src="/MainLogo2.png"
+                v-if="reportLogoUrl && !logoLoadFailed"
+                :key="reportLogoUrl"
+                :src="reportLogoUrl"
                 alt="شعار الشركة"
-                class="w-full h-full object-contain error-fallback z-10"
-                onerror="this.style.display='none'; this.nextSibling.style.display='flex';"
+                class="w-full h-full object-contain z-10"
+                @error="logoLoadFailed = true"
+                @load="logoLoadFailed = false"
               />
               <div
-                class="hidden absolute text-[10px] font-black text-slate-400 items-center justify-center"
+                v-else
+                class="text-[10px] font-black text-slate-400 flex items-center justify-center"
               >
                 LOGO
               </div>
@@ -226,8 +230,20 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
+import { useSettingStore } from '@/stores/settingStore'
 import { formatCurrency } from '@/utils/formatters'
+
+const settingStore = useSettingStore()
+
+// --- الشعار الديناميكي مع الاحتفاظ بالشعار الافتراضي كبديل ---
+const DEFAULT_REPORT_LOGO = '/ReportLogo.png'
+const logoLoadFailed = ref(false)
+const reportLogoUrl = computed(() => settingStore.companyLogoUrl || DEFAULT_REPORT_LOGO)
+
+watch(reportLogoUrl, () => {
+  logoLoadFailed.value = false
+})
 
 const printData = ref(null)
 const loading = ref(true)
@@ -253,9 +269,11 @@ const triggerBrowserPrint = () => {
   }, 800)
 }
 
-onMounted(() => {
+onMounted(async () => {
   const now = new Date()
   currentTimestamp.value = now.toLocaleString('ar-EG', { hour12: true })
+
+  await settingStore.fetchRuntimeSettings()
 
   try {
     const rawData = sessionStorage.getItem('printData')
@@ -297,7 +315,7 @@ onMounted(() => {
   }
 
   .invoice-box {
-    max-w: 100% !important;
+    max-width: 100% !important;
     width: 100% !important;
     border: none !important;
     padding: 0 !important;
