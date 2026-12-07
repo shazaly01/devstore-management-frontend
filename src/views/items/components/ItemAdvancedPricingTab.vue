@@ -15,7 +15,10 @@
 
       <!-- 1. سياسة التسعير المطبقة -->
       <div>
-        <label for="pricing-policy" class="block text-xs font-bold text-text-secondary mb-1.5">
+        <label
+          for="pricing-policy"
+          class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
+        >
           سياسة التسعير المطبقة للصنف
         </label>
         <AppDropdown
@@ -46,7 +49,10 @@
 
       <!-- 2. الحد الأدنى لهامش الربح المقبول (%) -->
       <div>
-        <label for="min-margin" class="block text-xs font-bold text-text-secondary mb-1.5">
+        <label
+          for="min-margin"
+          class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
+        >
           الحد الأدنى لهامش الربح المقبول (%)
         </label>
         <div class="relative">
@@ -61,7 +67,7 @@
             max="100"
             step="0.01"
             placeholder="0.00"
-            input-class="h-10 text-xs font-bold font-mono text-center pr-3 pl-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+            input-class="h-10 font-mono text-center pr-3 pl-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
           />
           <span
             class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-text-muted pointer-events-none select-none"
@@ -88,7 +94,10 @@
 
       <!-- 3. قاعدة التقريب السعري -->
       <div>
-        <label for="rounding-rule" class="block text-xs font-bold text-text-secondary mb-1.5">
+        <label
+          for="rounding-rule"
+          class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
+        >
           قاعدة التقريب السعري التلقائي
         </label>
         <AppDropdown

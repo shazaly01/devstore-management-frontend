@@ -1,8 +1,11 @@
 <!--src/components/ui/AppInput.vue-->
 <template>
   <div>
-    <div v-if="label" class="flex justify-between items-center mb-1">
-      <label :for="id" class="block text-sm font-medium text-text-secondary">
+    <div v-if="label" class="flex justify-between items-center mb-1.5">
+      <label
+        :for="id"
+        :class="['block text-xs font-semibold text-text-muted tracking-wide', labelClass]"
+      >
         {{ label }}
       </label>
       <slot name="label-append"></slot>
@@ -21,10 +24,10 @@
       :disabled="disabled"
       :dir="dir"
       :class="[
-        'block w-full rounded-md py-2 px-3 transition-all duration-200 text-sm focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed',
+        'block w-full rounded-md py-2 px-3 transition-all duration-200 text-sm font-bold text-text-primary placeholder:text-text-muted/60 placeholder:font-normal focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed',
         variant === 'sales'
-          ? 'bg-transparent border-0 text-text-primary placeholder:text-text-muted focus:ring-0 p-0'
-          : 'bg-surface-section border border-surface-border text-text-primary placeholder:text-text-muted shadow-sm focus:border-primary focus:ring-2 focus:ring-primary/20',
+          ? 'bg-transparent border-0 focus:ring-0 p-0'
+          : 'bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 shadow-inner hover:border-primary/50 focus:bg-surface-section focus:border-primary focus:ring-2 focus:ring-primary/20 focus:shadow-sm',
         inputClass,
       ]"
     />
@@ -66,6 +69,10 @@ const props = defineProps({
   dir: {
     type: String,
     default: null,
+  },
+  labelClass: {
+    type: String,
+    default: '',
   },
   inputClass: {
     type: String,

@@ -241,7 +241,7 @@
 
             <select
               v-model="formData.invoice_type"
-              :disabled="!!formData.parent_id"
+              :disabled="isReturnLocked"
               class="block w-full h-full pr-8 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <option value="sale" class="bg-surface-section text-text-primary">
@@ -285,7 +285,7 @@
             </span>
             <div
               class="w-full h-full pr-8 pl-1 flex items-center"
-              :class="{ 'opacity-60 pointer-events-none cursor-not-allowed': !!formData.parent_id }"
+              :class="{ 'opacity-60 pointer-events-none cursor-not-allowed': isReturnLocked }"
             >
               <StoresDropdown
                 id="sale-store-id"
@@ -488,7 +488,7 @@
 
             <select
               v-model="formData.payment_type"
-              :disabled="!!formData.parent_id"
+              :disabled="isReturnLocked"
               class="block w-full h-full pr-8 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <option value="cash" class="bg-surface-section text-text-primary">نقدي (Cash)</option>
@@ -536,7 +536,7 @@
               type="text"
               v-model="customerPhone"
               @keydown.enter.prevent="checkCustomerPhone"
-              :disabled="!!formData.parent_id"
+              :disabled="isReturnLocked"
               placeholder="هاتف العميل (Enter للفحص)..."
               class="block w-full h-full pr-8 pl-14 bg-transparent text-text-primary placeholder:text-text-muted focus:outline-none text-xs font-medium disabled:opacity-60 disabled:cursor-not-allowed"
             />
@@ -544,7 +544,7 @@
             <button
               type="button"
               @click="checkCustomerPhone"
-              :disabled="isCheckingPhone || !customerPhone.trim() || !!formData.parent_id"
+              :disabled="isCheckingPhone || !customerPhone.trim() || isReturnLocked"
               class="absolute left-1 px-2.5 py-1 bg-primary hover:bg-primary-dark text-white text-[10px] font-bold rounded flex items-center gap-1 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-2xs"
               title="فحص وجود العميل برقم الهاتف"
             >
@@ -592,7 +592,7 @@
 
             <div
               class="w-full h-full pr-8 pl-1 flex items-center"
-              :class="{ 'opacity-60 pointer-events-none cursor-not-allowed': !!formData.parent_id }"
+              :class="{ 'opacity-60 pointer-events-none cursor-not-allowed': isReturnLocked }"
             >
               <CustomersDropdown
                 id="sale-customer-id"
@@ -643,7 +643,7 @@
             <input
               type="text"
               v-model="formData.customer_name_text"
-              :readonly="!!formData.parent_id"
+              :readonly="isReturnLocked"
               placeholder="اسم العميل (نص حر - اختياري)"
               class="block w-full h-full pr-8 pl-3 bg-transparent text-text-primary placeholder:text-text-muted focus:outline-none text-xs font-medium readonly:opacity-70"
             />
@@ -657,20 +657,121 @@
         </div>
       </div>
 
-      <!-- شريط معلومات المردود في حالة ربط الفاتورة الأم -->
-      <div
-        v-if="formData.invoice_type === 'return'"
-        class="w-full bg-primary/10 border border-dashed border-primary/40 rounded-lg p-2.5 flex items-center justify-between animate-fade-in text-xs"
-      >
-        <div class="flex items-center gap-2">
-          <span class="text-primary font-bold">مردود مرتبط بالفاتورة الأصلية:</span>
-          <span class="font-mono font-black text-white bg-primary px-2 py-0.5 rounded text-[11px]">
-            #{{ formData.parent_id }}
-          </span>
+      <!-- شريط المردود: إما بطاقة مقفلة عند الفتح من فاتورة محددة، أو قائمة اختيار الفاتورة الأصلية وجلب أصنافها يدوياً -->
+      <div v-if="formData.invoice_type === 'return'" class="w-full animate-fade-in">
+        <!-- حالة المرتجع المقفل (?return_from=ID أو تعديل مرتجع قائم) -->
+        <div
+          v-if="isReturnLocked && formData.parent_id"
+          class="w-full bg-primary/10 border border-dashed border-primary/40 rounded-lg p-2.5 flex items-center justify-between text-xs"
+        >
+          <div class="flex items-center gap-2">
+            <span class="text-primary font-bold">مردود مرتبط بالفاتورة الأصلية:</span>
+            <span
+              class="font-mono font-black text-white bg-primary px-2 py-0.5 rounded text-[11px]"
+            >
+              #{{ formData.parent_id }}
+            </span>
+          </div>
+          <p v-if="getFieldError('parent_id')" class="text-danger text-[10px] font-bold pr-1">
+            {{ getFieldError('parent_id') }}
+          </p>
         </div>
-        <p v-if="getFieldError('parent_id')" class="text-danger text-[10px] font-bold pr-1">
-          {{ getFieldError('parent_id') }}
-        </p>
+
+        <!-- حالة التحويل اليدوي إلى مردودات مبيعات: اختيار الفاتورة الأصلية وجلب أصنافها وتشغيلاتها -->
+        <div v-else class="space-y-1">
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div
+              class="relative flex-1 h-9 bg-primary/10 border border-dashed border-primary/40 rounded-lg flex items-center"
+            >
+              <span
+                class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+                  />
+                </svg>
+              </span>
+
+              <select
+                v-model="formData.parent_id"
+                :disabled="!formData.customer_id"
+                class="block w-full h-full pr-8 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <option :value="null" class="bg-surface-section text-text-muted">
+                  {{
+                    formData.customer_id
+                      ? 'اختر فاتورة المبيعات الأصلية المرجعية...'
+                      : 'حدد العميل أولاً...'
+                  }}
+                </option>
+                <option
+                  v-for="invoice in originalSales"
+                  :key="invoice.id"
+                  :value="invoice.id"
+                  class="bg-surface-section text-text-primary"
+                >
+                  {{ invoice.invoice_number || `#${invoice.id}` }} -
+                  {{ String(invoice.invoice_date || '').split(' ')[0] }}
+                </option>
+              </select>
+
+              <span
+                class="absolute left-3 inset-y-0 flex items-center text-text-muted pointer-events-none text-[9px]"
+              >
+                ▼
+              </span>
+            </div>
+
+            <button
+              v-if="formData.parent_id"
+              type="button"
+              :disabled="loadingParentItems"
+              @click="emit('load-parent-items')"
+              class="h-9 px-3.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95 whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              title="تعبئة جدول المرتجع بأصناف وتشغيلات الفاتورة الأصلية بضغطة واحدة"
+            >
+              <svg
+                v-if="loadingParentItems"
+                class="w-3.5 h-3.5 animate-spin"
+                fill="none"
+                viewBox="0 0 24 24"
+              >
+                <circle
+                  class="opacity-25"
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  stroke-width="4"
+                />
+                <path
+                  class="opacity-75"
+                  fill="currentColor"
+                  d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+                />
+              </svg>
+              <svg v-else class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                />
+              </svg>
+              <span>{{
+                loadingParentItems ? 'جاري جلب الأصناف...' : 'جلب أصناف الفاتورة الأصلية'
+              }}</span>
+            </button>
+          </div>
+
+          <p v-if="getFieldError('parent_id')" class="text-danger text-[10px] font-bold pr-1">
+            {{ getFieldError('parent_id') }}
+          </p>
+        </div>
       </div>
     </template>
 
@@ -705,7 +806,11 @@ const props = defineProps({
   validationErrors: { type: Object, default: () => null },
   isPos: { type: Boolean, default: false },
   lockDate: { type: Boolean, default: true },
+  loadingParentItems: { type: Boolean, default: false },
+  isReturnLocked: { type: Boolean, default: false },
 })
+
+const emit = defineEmits(['load-parent-items'])
 
 const customerStore = useCustomerStore()
 const saleStore = useSaleStore()
@@ -905,19 +1010,29 @@ const selectedCustomerPriceListName = computed(() => {
 
 const loadOriginalSales = async () => {
   if (formData.value.invoice_type === 'return' && formData.value.customer_id) {
+    if (props.isReturnLocked) return
+
     try {
       await saleStore.fetchSales(1, {
         customer_id: formData.value.customer_id,
         invoice_type: 'sale',
       })
       originalSales.value = saleStore.sales
+
+      // إذا لم تعد الفاتورة الأم ضمن فواتير العميل المختار حالياً يتم تصفير الاختيار
+      if (
+        formData.value.parent_id &&
+        !originalSales.value.some((inv) => Number(inv.id) === Number(formData.value.parent_id))
+      ) {
+        formData.value.parent_id = null
+      }
     } catch (error) {
       console.error('فشل جلب فواتير المبيعات المتاحة للمردود:', error)
       originalSales.value = []
     }
   } else {
     originalSales.value = []
-    if (!formData.value.parent_id) {
+    if (!props.isReturnLocked) {
       formData.value.parent_id = null
     }
   }

@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { usePurchaseStore } from '@/stores/purchaseStore'
 import { useItemStore } from '@/stores/itemStore'
 import { useAuthStore } from '@/stores/authStore'
+import { useSettingStore } from '@/stores/settingStore'
 import { useDynamicDetails } from '@/composables/useDynamicDetails'
 import { useToast } from 'vue-toastification'
 
@@ -13,6 +14,79 @@ function getLocalTodayDate() {
   const month = String(now.getMonth() + 1).padStart(2, '0')
   const day = String(now.getDate()).padStart(2, '0')
   return `${year}-${month}-${day}`
+}
+
+function normalizeBatchNumber(value) {
+  if (value === null || value === undefined) return ''
+  return String(value).trim().toUpperCase()
+}
+
+function buildValidatedIsoDate(year, month, day = null) {
+  const y = Number(year)
+  const m = Number(month)
+
+  if (!Number.isInteger(y) || y < 2000 || y > 2199) {
+    return { valid: false, isoDate: '' }
+  }
+  if (!Number.isInteger(m) || m < 1 || m > 12) {
+    return { valid: false, isoDate: '' }
+  }
+
+  const maxDay = new Date(y, m, 0).getDate()
+  const d = day === null ? maxDay : Number(day)
+
+  if (!Number.isInteger(d) || d < 1 || d > maxDay) {
+    return { valid: false, isoDate: '' }
+  }
+
+  return {
+    valid: true,
+    isoDate: `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+  }
+}
+
+/**
+ * تحليل ذكي لصيغ تاريخ الصلاحية الصيدلانية (MM/YY, MM/YYYY, MMYY, MMYYYY, DD/MM/YYYY, YYYY-MM-DD)
+ * ويحوّل صيغة الشهر والسنة تلقائياً إلى آخر يوم في الشهر وفق المعيار الصيدلاني.
+ */
+function parseSmartExpiryInput(rawValue) {
+  const text = String(rawValue ?? '').trim()
+  if (!text) {
+    return { valid: true, isoDate: '' }
+  }
+
+  // 1. صيغة ISO كاملة: YYYY-MM-DD أو YYYY/MM/DD
+  const isoMatch = text.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/)
+  if (isoMatch) {
+    return buildValidatedIsoDate(isoMatch[1], isoMatch[2], isoMatch[3])
+  }
+
+  // 2. صيغة يوم/شهر/سنة: DD/MM/YYYY أو DD-MM-YYYY
+  const dmyMatch = text.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/)
+  if (dmyMatch) {
+    return buildValidatedIsoDate(dmyMatch[3], dmyMatch[2], dmyMatch[1])
+  }
+
+  // 3. صيغة شهر/سنة بفاصل: MM/YYYY أو MM-YYYY أو MM/YY أو MM-YY
+  const myMatch = text.match(/^(\d{1,2})[-/](\d{2}|\d{4})$/)
+  if (myMatch) {
+    const year = myMatch[2].length === 2 ? 2000 + Number(myMatch[2]) : Number(myMatch[2])
+    return buildValidatedIsoDate(year, myMatch[1], null)
+  }
+
+  // 4. صيغة رقمية مضغوطة: MMYY (مثل 0828)
+  const compactShortMatch = text.match(/^(\d{2})(\d{2})$/)
+  if (compactShortMatch) {
+    return buildValidatedIsoDate(2000 + Number(compactShortMatch[2]), compactShortMatch[1], null)
+  }
+
+  // 5. صيغة رقمية مضغوطة: MMYYYY (مثل 082028)
+  const compactLongMatch = text.match(/^(\d{2})(\d{4})$/)
+  if (compactLongMatch) {
+    return buildValidatedIsoDate(Number(compactLongMatch[2]), compactLongMatch[1], null)
+  }
+
+  return { valid: false, isoDate: '' }
 }
 
 function applyRoundingRule(price, rule = 'none') {
@@ -55,14 +129,20 @@ export function usePurchaseFormLogic() {
   const purchaseStore = usePurchaseStore()
   const itemStore = useItemStore()
   const authStore = useAuthStore()
+  const settingStore = useSettingStore()
 
   const isEdit = computed(() => !!route.params.id)
   const isHydrating = ref(false)
   const isFormLoaded = ref(false)
   const submittingMode = ref(null)
+  const loadingParentItems = ref(false)
 
   const globalProfitMargin = ref(null)
   let isRecalculating = false
+
+  // --- إعدادات نظام التشغيلات (Batches) ---
+  const isBatchesEnabled = computed(() => settingStore.isBatchesEnabled)
+  const expiryWarningDays = computed(() => settingStore.expiryWarningDays)
 
   // --- صلاحيات دورة عمل المشتريات (فصل صارم بين المسودة والاعتماد والترحيل المباشر) ---
   const canDraft = computed(() => authStore.can('purchase.draft'))
@@ -150,6 +230,208 @@ export function usePurchaseFormLogic() {
     row.selling_price = unformatNumber(value)
   }
 
+  const resolveItemUsesBatchTracking = (item) => {
+    if (!isBatchesEnabled.value || !item) return false
+    if (typeof item.uses_batch_tracking === 'boolean') {
+      return item.uses_batch_tracking
+    }
+    if (item.item_type === 'service' || item.is_composite) {
+      return false
+    }
+    if (item.track_batches === false || item.track_batches === 0) {
+      return false
+    }
+    return true
+  }
+
+  const getRowUsesBatchTracking = (row) => {
+    if (!isBatchesEnabled.value || !row || !row.item_id) return false
+    if (typeof row.uses_batch_tracking === 'boolean') {
+      return row.uses_batch_tracking
+    }
+    const matchedItem = itemStore.items.find((i) => Number(i.id) === Number(row.item_id))
+    return matchedItem ? resolveItemUsesBatchTracking(matchedItem) : false
+  }
+
+  const mergeFallbackBatch = (availableBatches, fallbackRow) => {
+    const list = Array.isArray(availableBatches) ? [...availableBatches] : []
+    if (!fallbackRow?.item_batch_id) return list
+
+    const exists = list.some((b) => Number(b.id) === Number(fallbackRow.item_batch_id))
+    if (!exists) {
+      list.push({
+        id: Number(fallbackRow.item_batch_id),
+        batch_number:
+          normalizeBatchNumber(fallbackRow.batch_number) || `#${fallbackRow.item_batch_id}`,
+        expiry_date: fallbackRow.expiry_date
+          ? String(fallbackRow.expiry_date).substring(0, 10)
+          : null,
+        current_quantity: 0,
+        is_active: true,
+      })
+    }
+
+    return list
+  }
+
+  const getExpiryStatus = (dateValue) => {
+    if (!dateValue) return null
+    const parsed = parseSmartExpiryInput(dateValue)
+    if (!parsed.valid || !parsed.isoDate) return 'invalid'
+
+    const todayStr = getLocalTodayDate()
+    if (parsed.isoDate < todayStr) {
+      return 'expired'
+    }
+
+    const [y, m, d] = parsed.isoDate.split('-').map(Number)
+    const [ty, tm, td] = todayStr.split('-').map(Number)
+    const targetUtc = Date.UTC(y, m - 1, d)
+    const todayUtc = Date.UTC(ty, tm - 1, td)
+    const diffDays = Math.floor((targetUtc - todayUtc) / 86400000)
+
+    if (diffDays <= expiryWarningDays.value) {
+      return 'expiring_soon'
+    }
+
+    return 'valid'
+  }
+
+  const getSelectedBatchForRow = (row) => {
+    if (!row?.item_batch_id || !Array.isArray(row.available_batches)) return null
+    return row.available_batches.find((b) => String(b.id) === String(row.item_batch_id)) || null
+  }
+
+  const getRowUnitFactor = (row) => {
+    const matchedUnit = row?.available_units?.find((u) => String(u.id) === String(row.item_unit_id))
+    const factor = matchedUnit ? parseFloat(matchedUnit.conversion_factor) : 1
+    return factor > 0 ? factor : 1
+  }
+
+  const getRowBatchAvailableStock = (row) => {
+    const batch = getSelectedBatchForRow(row)
+    if (!batch) return null
+
+    let availableBase = parseFloat(batch.current_quantity) || 0
+
+    // عند تعديل مرتجع مشتريات مؤكد: نضيف الكمية التي سبق خصمها بنفس المستند لنفس التشغيلة
+    if (
+      isEdit.value &&
+      isConfirmedInvoice.value &&
+      form.value.invoice_type === 'return' &&
+      row._original_batch_id &&
+      Number(row._original_batch_id) === Number(batch.id)
+    ) {
+      availableBase += parseFloat(row._original_base_qty) || 0
+    }
+
+    const factor = getRowUnitFactor(row)
+    return parseFloat((availableBase / factor).toFixed(4))
+  }
+
+  const isRowReturnQtyExceedingBatch = (row) => {
+    if (form.value.invoice_type !== 'return' || !getRowUsesBatchTracking(row)) {
+      return false
+    }
+    if (!row.item_batch_id) return false
+
+    const available = getRowBatchAvailableStock(row)
+    if (available === null) return false
+
+    const qty = parseFloat(row.quantity) || 0
+    return qty - available > 0.0001
+  }
+
+  const getRowBatchSignature = (row) => {
+    if (!getRowUsesBatchTracking(row)) return null
+
+    const itemId = Number(row.item_id)
+    if (!itemId) return null
+
+    if (form.value.invoice_type === 'return' && row.item_batch_id) {
+      const selectedBatch = getSelectedBatchForRow(row)
+      const batchNo = normalizeBatchNumber(selectedBatch?.batch_number ?? row.batch_number)
+      const expiryRaw = selectedBatch?.expiry_date ?? row.expiry_date
+      const parsedExpiry = parseSmartExpiryInput(expiryRaw)
+
+      if (batchNo && parsedExpiry.valid && parsedExpiry.isoDate) {
+        return `${itemId}|${batchNo}|${parsedExpiry.isoDate}`
+      }
+      return `id:${itemId}|${row.item_batch_id}`
+    }
+
+    const normalizedBatch = normalizeBatchNumber(row.batch_number)
+    const parsedExpiry = parseSmartExpiryInput(row.expiry_date)
+
+    if (!normalizedBatch || !parsedExpiry.valid || !parsedExpiry.isoDate) {
+      return null
+    }
+
+    return `${itemId}|${normalizedBatch}|${parsedExpiry.isoDate}`
+  }
+
+  const duplicateBatchRowIndexes = computed(() => {
+    const duplicates = new Set()
+    if (!isBatchesEnabled.value) return duplicates
+
+    const firstIndexBySignature = new Map()
+    items.value.forEach((row, index) => {
+      const sig = getRowBatchSignature(row)
+      if (!sig) return
+
+      if (firstIndexBySignature.has(sig)) {
+        duplicates.add(firstIndexBySignature.get(sig))
+        duplicates.add(index)
+      } else {
+        firstIndexBySignature.set(sig, index)
+      }
+    })
+
+    return duplicates
+  })
+
+  const isRowBatchDuplicate = (index) => duplicateBatchRowIndexes.value.has(index)
+
+  const isRowBatchNumberInvalid = (row) => {
+    if (!getRowUsesBatchTracking(row)) return false
+
+    if (form.value.invoice_type === 'return') {
+      if (row.item_batch_id) return false
+      return normalizeBatchNumber(row.batch_number) === ''
+    }
+
+    return normalizeBatchNumber(row.batch_number) === ''
+  }
+
+  const isRowExpiryInvalid = (row) => {
+    if (!getRowUsesBatchTracking(row)) return false
+
+    if (form.value.invoice_type === 'return' && row.item_batch_id) {
+      return false
+    }
+
+    const text = String(row.expiry_date ?? '').trim()
+    if (!text) return true
+
+    const parsed = parseSmartExpiryInput(text)
+    return !parsed.valid || !parsed.isoDate
+  }
+
+  const handleBatchSelectionChange = (row) => {
+    if (!row) return
+    const selectedBatch = getSelectedBatchForRow(row)
+
+    if (selectedBatch) {
+      row.batch_number = normalizeBatchNumber(selectedBatch.batch_number)
+      row.expiry_date = selectedBatch.expiry_date
+        ? String(selectedBatch.expiry_date).substring(0, 10)
+        : ''
+    } else {
+      row.batch_number = ''
+      row.expiry_date = ''
+    }
+  }
+
   const isRowQuantityInvalid = (row) => {
     if (!row || !row.item_id) return false
     const qty = parseFloat(row.quantity)
@@ -197,6 +479,26 @@ export function usePurchaseFormLogic() {
     {
       key: 'item_id',
       extractFromItem: (item) => item.id,
+    },
+    {
+      key: 'uses_batch_tracking',
+      defaultValue: false,
+      extractFromItem: (item) => resolveItemUsesBatchTracking(item),
+    },
+    {
+      key: 'available_batches',
+      defaultValue: [],
+      extractFromItem: (item) => (Array.isArray(item.batches) ? item.batches : []),
+    },
+    {
+      key: 'item_batch_id',
+      defaultValue: null,
+      extractFromItem: () => null,
+    },
+    {
+      key: 'batch_number',
+      defaultValue: '',
+      extractFromItem: () => '',
     },
     {
       key: 'rounding_rule',
@@ -345,8 +647,13 @@ export function usePurchaseFormLogic() {
       type: 'date',
       defaultValue: '',
       widthClass: 'w-[8%]',
-      extractFromItem: (item) =>
-        item.expiry_date ? String(item.expiry_date).substring(0, 10) : '',
+      extractFromItem: (item) => {
+        // عند تفعيل نظام التشغيلات، نترك الصلاحية فارغة لمنع وراثة تاريخ تشغيلة قديمة بالخطأ
+        if (resolveItemUsesBatchTracking(item)) {
+          return ''
+        }
+        return item.expiry_date ? String(item.expiry_date).substring(0, 10) : ''
+      },
     },
     {
       key: 'grand_total',
@@ -438,6 +745,36 @@ export function usePurchaseFormLogic() {
         form.value.treasury_id = ''
         form.value.bank_id = ''
       }
+    },
+  )
+
+  // تنظيف ارتباط معرف التشغيلة عند التبديل بين فاتورة الشراء ومرتجع المشتريات
+  watch(
+    () => form.value.invoice_type,
+    (newType) => {
+      if (isHydrating.value || !isBatchesEnabled.value) return
+
+      items.value.forEach((row) => {
+        if (!row.item_id || !getRowUsesBatchTracking(row)) return
+
+        if (newType === 'purchase') {
+          row.item_batch_id = null
+        } else if (newType === 'return' && !row.item_batch_id) {
+          // محاولة مطابقة التشغيلة المدخلة يدوياً مع تشغيلات المستودع عند التبديل للمرتجع
+          const normalized = normalizeBatchNumber(row.batch_number)
+          const parsedExpiry = parseSmartExpiryInput(row.expiry_date)
+          const matchedBatch = (row.available_batches || []).find(
+            (b) =>
+              normalizeBatchNumber(b.batch_number) === normalized &&
+              parsedExpiry.valid &&
+              parsedExpiry.isoDate &&
+              String(b.expiry_date || '').substring(0, 10) === parsedExpiry.isoDate,
+          )
+          if (matchedBatch) {
+            row.item_batch_id = matchedBatch.id
+          }
+        }
+      })
     },
   )
 
@@ -573,7 +910,7 @@ export function usePurchaseFormLogic() {
     { deep: true },
   )
 
-  // مراقبة المستودع لتحديث قائمة الأصناف والأرصدة
+  // مراقبة المستودع لتحديث قائمة الأصناف والأرصدة والتشغيلات المتاحة
   watch(
     () => form.value.store_id,
     async (newStoreId) => {
@@ -584,6 +921,29 @@ export function usePurchaseFormLogic() {
       }
 
       await itemStore.fetchItems(1, { is_active: 1, store_id: newStoreId, all: true })
+
+      const itemsById = new Map(itemStore.items.map((i) => [Number(i.id), i]))
+
+      items.value.forEach((row) => {
+        if (!row.item_id) return
+        const matchedItem = itemsById.get(Number(row.item_id))
+        if (!matchedItem) return
+
+        row.uses_batch_tracking = resolveItemUsesBatchTracking(matchedItem)
+        row.available_batches = Array.isArray(matchedItem.batches) ? matchedItem.batches : []
+
+        // منع بقاء تشغيلة تابعة لمستودع سابق عند تغيير المستودع في وضع المرتجع
+        if (form.value.invoice_type === 'return' && row.item_batch_id) {
+          const stillExists = row.available_batches.some(
+            (b) => Number(b.id) === Number(row.item_batch_id),
+          )
+          if (!stillExists) {
+            row.item_batch_id = null
+            row.batch_number = ''
+            row.expiry_date = ''
+          }
+        }
+      })
 
       const activeItemIds = items.value.map((row) => row.item_id).filter((id) => id)
 
@@ -610,24 +970,39 @@ export function usePurchaseFormLogic() {
 
   const handleGlobalItemSelect = (selectedItem) => {
     if (!selectedItem || isReadOnly.value) return
-    handleItemSelected(selectedItem)
+
+    let targetRow = null
+
+    // الأصناف الخاضعة للتشغيلات لا تُدمج تلقائياً لإتاحة إدخال أكثر من تشغيلة لنفس الصنف
+    if (resolveItemUsesBatchTracking(selectedItem)) {
+      const candidate = createEmptyRow(selectedItem)
+      const lastRow = items.value[items.value.length - 1]
+      if (lastRow && !lastRow.item_id) {
+        items.value[items.value.length - 1] = candidate
+        targetRow = items.value[items.value.length - 1]
+      } else {
+        items.value.push(candidate)
+        targetRow = items.value[items.value.length - 1]
+      }
+    } else {
+      handleItemSelected(selectedItem)
+      targetRow = items.value.find((r) => r.item_id === selectedItem.id)
+    }
 
     if (
+      targetRow &&
       globalProfitMargin.value !== null &&
       globalProfitMargin.value !== '' &&
       parseFloat(globalProfitMargin.value) >= 0
     ) {
       const margin = parseFloat(globalProfitMargin.value)
-      const targetRow = items.value.find((r) => r.item_id === selectedItem.id)
-      if (targetRow) {
-        targetRow.profit_margin = margin
-        const cost = parseFloat(targetRow.unit_cost) || 0
-        if (cost > 0) {
-          targetRow.selling_price = applyRoundingRule(
-            cost * (1 + margin / 100),
-            targetRow.rounding_rule || 'none',
-          )
-        }
+      targetRow.profit_margin = margin
+      const cost = parseFloat(targetRow.unit_cost) || 0
+      if (cost > 0) {
+        targetRow.selling_price = applyRoundingRule(
+          cost * (1 + margin / 100),
+          targetRow.rounding_rule || 'none',
+        )
       }
     }
   }
@@ -643,6 +1018,175 @@ export function usePurchaseFormLogic() {
       newRow.profit_margin = parseFloat(globalProfitMargin.value)
     }
     items.value.push(newRow)
+  }
+
+  /**
+   * نسخ بيانات سطر صنف خاضع للتشغيلات في سطر جديد أسفله مباشرة لإدخال تشغيلة ثانية بسرعة
+   */
+  const duplicateRowForNewBatch = (index) => {
+    if (isReadOnly.value) return -1
+    const source = items.value[index]
+    if (!source || !source.item_id || !getRowUsesBatchTracking(source)) return -1
+
+    const cost = parseFloat(source.unit_cost) || 0
+    const clonedRow = {
+      ...createEmptyRow(),
+      item_id_display: source.item_id_display,
+      item_name: source.item_name,
+      item_id: source.item_id,
+      uses_batch_tracking: true,
+      available_batches: Array.isArray(source.available_batches) ? source.available_batches : [],
+      item_batch_id: null,
+      batch_number: '',
+      expiry_date: '',
+      rounding_rule: source.rounding_rule || 'none',
+      available_units: Array.isArray(source.available_units) ? source.available_units : [],
+      item_unit_id: source.item_unit_id,
+      base_stock: source.base_stock,
+      quantity: 1,
+      foreign_unit_cost: source.foreign_unit_cost,
+      unit_cost: cost,
+      profit_margin: source.profit_margin,
+      min_margin_percentage: source.min_margin_percentage,
+      selling_price: source.selling_price,
+      grand_total: parseFloat((1 * cost).toFixed(4)),
+      _flashing: false,
+      _popping: false,
+    }
+
+    const insertIndex = index + 1
+    items.value.splice(insertIndex, 0, clonedRow)
+    return insertIndex
+  }
+
+  /**
+   * جلب أصناف وتشغيلات الفاتورة الأصلية المؤكدة وتعبئتها مباشرة في جدول مرتجع المشتريات
+   */
+  const loadItemsFromParentPurchase = async () => {
+    if (isReadOnly.value || form.value.invoice_type !== 'return' || !form.value.parent_id) {
+      return
+    }
+
+    loadingParentItems.value = true
+    try {
+      const parentPurchase = await purchaseStore.fetchPurchaseById(form.value.parent_id)
+      if (
+        !parentPurchase ||
+        !Array.isArray(parentPurchase.items) ||
+        parentPurchase.items.length === 0
+      ) {
+        toast.warning('لا توجد أصناف متاحة في الفاتورة الأصلية المحددة.')
+        return
+      }
+
+      isHydrating.value = true
+
+      // توحيد المستودع والعملة مع الفاتورة الأصلية لضمان تطابق التشغيلات
+      if (
+        parentPurchase.store_id &&
+        String(form.value.store_id) !== String(parentPurchase.store_id)
+      ) {
+        form.value.store_id = parentPurchase.store_id
+      }
+      if (parentPurchase.currency_id) {
+        form.value.currency_id = parentPurchase.currency_id
+        form.value.exchange_rate = parentPurchase.exchange_rate
+          ? parseFloat(parentPurchase.exchange_rate)
+          : 1
+      }
+
+      const targetStoreId = form.value.store_id || parentPurchase.store_id
+      if (targetStoreId) {
+        await itemStore.fetchItems(1, { is_active: 1, store_id: targetStoreId, all: true })
+      }
+
+      const itemsById = new Map(itemStore.items.map((i) => [Number(i.id), i]))
+
+      items.value = parentPurchase.items.map((it) => {
+        const matchedItem = itemsById.get(Number(it.item_id))
+        const usesBatch = matchedItem
+          ? resolveItemUsesBatchTracking(matchedItem)
+          : Boolean(isBatchesEnabled.value && it.uses_batch_tracking)
+
+        const rawBatches = Array.isArray(matchedItem?.batches) ? matchedItem.batches : []
+        const availableBatches = usesBatch ? mergeFallbackBatch(rawBatches, it) : []
+
+        let resolvedBatchId = it.item_batch_id ? Number(it.item_batch_id) : null
+        if (usesBatch && !resolvedBatchId && it.batch_number && it.expiry_date) {
+          const normBatch = normalizeBatchNumber(it.batch_number)
+          const expStr = String(it.expiry_date).substring(0, 10)
+          const matchedBatch = availableBatches.find(
+            (b) =>
+              normalizeBatchNumber(b.batch_number) === normBatch &&
+              String(b.expiry_date || '').substring(0, 10) === expStr,
+          )
+          if (matchedBatch) {
+            resolvedBatchId = Number(matchedBatch.id)
+          }
+        }
+
+        const cost = parseFloat(it.unit_cost) || 0
+        const qty = parseFloat(it.quantity) || 1
+        const availableUnits =
+          Array.isArray(it.available_units) && it.available_units.length > 0
+            ? it.available_units
+            : matchedItem?.units || []
+        const price =
+          it.selling_price !== null && it.selling_price !== undefined
+            ? parseFloat(it.selling_price)
+            : parseFloat(
+                availableUnits.find((u) => String(u.id) === String(it.item_unit_id))?.price,
+              ) || 0
+
+        const margin =
+          it.profit_margin !== null && it.profit_margin !== undefined
+            ? parseFloat(it.profit_margin)
+            : cost > 0 && price > 0
+              ? parseFloat((((price - cost) / cost) * 100).toFixed(2))
+              : 0
+
+        return {
+          item_id_display: it.item_id ? `PRD-${it.item_id}` : '',
+          item_name: it.item_name || matchedItem?.name || '',
+          item_id: it.item_id,
+          item_unit_id: it.item_unit_id,
+          uses_batch_tracking: usesBatch,
+          available_batches: availableBatches,
+          item_batch_id: usesBatch ? resolvedBatchId : null,
+          batch_number: usesBatch ? normalizeBatchNumber(it.batch_number) : '',
+          rounding_rule: matchedItem?.rounding_rule || it.rounding_rule || 'none',
+          quantity: qty,
+          unit_cost: cost,
+          foreign_unit_cost:
+            it.foreign_unit_cost !== null && it.foreign_unit_cost !== undefined
+              ? parseFloat(it.foreign_unit_cost)
+              : null,
+          profit_margin: margin,
+          min_margin_percentage:
+            it.min_margin_percentage !== null && it.min_margin_percentage !== undefined
+              ? parseFloat(it.min_margin_percentage)
+              : null,
+          selling_price: price,
+          expiry_date: it.expiry_date ? String(it.expiry_date).substring(0, 10) : '',
+          grand_total: parseFloat((qty * cost).toFixed(4)),
+          available_units: availableUnits,
+          base_stock: parseFloat(matchedItem?.current_stock ?? it.current_stock ?? 0),
+          available_stock: 0,
+          _flashing: false,
+          _popping: false,
+        }
+      })
+
+      toast.success(
+        `تم جلب (${items.value.length}) صنفاً من الفاتورة ${parentPurchase.invoice_number || ''} بنجاح؛ يمكنك تعديل الكميات المرتجعة الآن.`,
+      )
+    } catch (err) {
+      console.error('فشل جلب أصناف الفاتورة الأصلية:', err)
+      toast.error('فشل في جلب أصناف الفاتورة الأصلية.')
+    } finally {
+      isHydrating.value = false
+      loadingParentItems.value = false
+    }
   }
 
   const syncUnitCostPrice = (row) => {
@@ -718,6 +1262,9 @@ export function usePurchaseFormLogic() {
     purchaseStore.error = null
     purchaseStore.validationErrors = null
 
+    // ضمان تحميل إعدادات التشغيل العامة قبل تهيئة الفاتورة والسطور
+    await settingStore.fetchRuntimeSettings()
+
     if (isEdit.value) {
       isHydrating.value = true
       await purchaseStore.fetchPurchase(route.params.id)
@@ -727,12 +1274,17 @@ export function usePurchaseFormLogic() {
 
         items.value = cur.items.map((it) => {
           const cost = parseFloat(it.unit_cost) || 0
+          const availableUnits = it.available_units || []
+          const matchedUnit = availableUnits.find((u) => String(u.id) === String(it.item_unit_id))
+          const unitFactor =
+            matchedUnit && parseFloat(matchedUnit.conversion_factor) > 0
+              ? parseFloat(matchedUnit.conversion_factor)
+              : 1
+
           const price =
             it.selling_price !== null && it.selling_price !== undefined
               ? parseFloat(it.selling_price)
-              : parseFloat(
-                  it.available_units?.find((u) => String(u.id) === String(it.item_unit_id))?.price,
-                ) || 0
+              : parseFloat(matchedUnit?.price) || 0
 
           const margin =
             it.profit_margin !== null && it.profit_margin !== undefined
@@ -746,6 +1298,17 @@ export function usePurchaseFormLogic() {
             item_name: it.item_name || '',
             item_id: it.item_id,
             item_unit_id: it.item_unit_id,
+            uses_batch_tracking: Boolean(
+              isBatchesEnabled.value &&
+                (it.uses_batch_tracking ?? Boolean(it.item_batch_id || it.batch_number)),
+            ),
+            available_batches: [],
+            item_batch_id: it.item_batch_id ? Number(it.item_batch_id) : null,
+            batch_number: normalizeBatchNumber(it.batch_number),
+            _original_batch_id: it.item_batch_id ? Number(it.item_batch_id) : null,
+            _original_base_qty: parseFloat(
+              ((parseFloat(it.quantity) || 0) * unitFactor).toFixed(4),
+            ),
             rounding_rule: it.rounding_rule || 'none',
             quantity: it.quantity,
             unit_cost: cost,
@@ -761,10 +1324,11 @@ export function usePurchaseFormLogic() {
             selling_price: price,
             expiry_date: it.expiry_date ? String(it.expiry_date).substring(0, 10) : '',
             grand_total: it.grand_total,
-            available_units: it.available_units || [],
+            available_units: availableUnits,
             base_stock: parseFloat(it.current_stock) || 0,
             available_stock: 0,
             _flashing: false,
+            _popping: false,
           }
         })
 
@@ -791,11 +1355,20 @@ export function usePurchaseFormLogic() {
 
         if (cur.store_id) {
           await itemStore.fetchItems(1, { is_active: 1, store_id: cur.store_id, all: true })
-          // حقن سياسة التقريب لكل صنف من الدليل إن وُجدت
+          const itemsById = new Map(itemStore.items.map((i) => [Number(i.id), i]))
+
+          // حقن سياسة التقريب وحالة التشغيلات والتشغيلات المتاحة لكل صنف من الدليل
           items.value.forEach((row) => {
-            const matchedItem = itemStore.items.find((i) => Number(i.id) === Number(row.item_id))
-            if (matchedItem?.rounding_rule) {
+            const matchedItem = itemsById.get(Number(row.item_id))
+            if (!matchedItem) return
+
+            if (matchedItem.rounding_rule) {
               row.rounding_rule = matchedItem.rounding_rule
+            }
+
+            row.uses_batch_tracking = resolveItemUsesBatchTracking(matchedItem)
+            if (row.uses_batch_tracking) {
+              row.available_batches = mergeFallbackBatch(matchedItem.batches || [], row)
             }
           })
         }
@@ -817,17 +1390,20 @@ export function usePurchaseFormLogic() {
   })
 
   const validateRowsBeforeSubmit = () => {
-    const filledRows = items.value.filter((row) => row.item_id)
+    const filledIndices = []
+    items.value.forEach((row, index) => {
+      if (row.item_id) filledIndices.push(index)
+    })
 
-    if (filledRows.length === 0) {
+    if (filledIndices.length === 0) {
       toast.error('يرجى إضافة صنف واحد على الأقل قبل حفظ الفاتورة.')
       return false
     }
 
-    for (let i = 0; i < filledRows.length; i++) {
-      const row = filledRows[i]
-      const rowNum = i + 1
-      const label = row.item_name || `السطر رقم ${rowNum}`
+    for (let i = 0; i < filledIndices.length; i++) {
+      const idx = filledIndices[i]
+      const row = items.value[idx]
+      const label = row.item_name || `السطر رقم ${idx + 1}`
 
       if (!row.item_unit_id) {
         toast.error(`الصنف "${label}": يرجى اختيار وحدة التعبئة.`)
@@ -844,6 +1420,49 @@ export function usePurchaseFormLogic() {
           `الصنف "${label}": نسبة الربح (${row.profit_margin}%) أقل من الحد الأدنى المسموح به (${row.min_margin_percentage}%).`,
         )
         return false
+      }
+
+      // التحقق المسبق من بيانات التشغيلات وتواريخ الصلاحية عند تفعيل نظام الباتش
+      if (getRowUsesBatchTracking(row)) {
+        row.batch_number = normalizeBatchNumber(row.batch_number)
+
+        if (form.value.invoice_type === 'purchase') {
+          if (!row.batch_number) {
+            toast.error(`الصنف "${label}": رقم التشغيلة (Batch Number) إلزامي.`)
+            return false
+          }
+
+          const parsedExpiry = parseSmartExpiryInput(row.expiry_date)
+          if (!parsedExpiry.valid || !parsedExpiry.isoDate) {
+            toast.error(`الصنف "${label}": يرجى إدخال تاريخ صلاحية صحيح (مثل 08/28 أو 2028-08-31).`)
+            return false
+          }
+          row.expiry_date = parsedExpiry.isoDate
+        } else {
+          if (!row.item_batch_id) {
+            const parsedExpiry = parseSmartExpiryInput(row.expiry_date)
+            if (!row.batch_number || !parsedExpiry.valid || !parsedExpiry.isoDate) {
+              toast.error(`الصنف "${label}": يرجى اختيار التشغيلة المطلوب إرجاعها من القائمة.`)
+              return false
+            }
+            row.expiry_date = parsedExpiry.isoDate
+          }
+
+          if (isRowReturnQtyExceedingBatch(row)) {
+            const available = getRowBatchAvailableStock(row)
+            toast.error(
+              `الصنف "${label}": الكمية المرتجعة (${row.quantity}) تتجاوز الرصيد المتاح في التشغيلة (${available}).`,
+            )
+            return false
+          }
+        }
+
+        if (isRowBatchDuplicate(idx)) {
+          toast.error(
+            `الصنف "${label}": تم تكرار نفس التشغيلة وتاريخ الصلاحية في أكثر من سطر؛ يرجى دمج الكمية في سطر واحد.`,
+          )
+          return false
+        }
       }
     }
 
@@ -875,28 +1494,40 @@ export function usePurchaseFormLogic() {
 
     const dynamicItemsPayload = items.value
       .filter((row) => row.item_id && row.item_unit_id)
-      .map((row) => ({
-        item_id: row.item_id,
-        item_unit_id: row.item_unit_id,
-        quantity: parseFloat(row.quantity) || 0,
-        unit_cost: parseFloat(row.unit_cost) || 0,
-        foreign_unit_cost:
-          row.foreign_unit_cost !== null && row.foreign_unit_cost !== ''
-            ? parseFloat(row.foreign_unit_cost)
-            : null,
-        profit_margin: parseFloat(row.profit_margin) || 0,
-        min_margin_percentage:
-          row.min_margin_percentage !== null &&
-          row.min_margin_percentage !== '' &&
-          row.min_margin_percentage !== undefined
-            ? parseFloat(row.min_margin_percentage)
-            : null,
-        selling_price: parseFloat(row.selling_price) || 0,
-        expiry_date: row.expiry_date ? row.expiry_date : null,
-        subtotal: parseFloat(row.grand_total) || 0,
-        discount_amount: 0,
-        grand_total: parseFloat(row.grand_total) || 0,
-      }))
+      .map((row) => {
+        const usesBatch = getRowUsesBatchTracking(row)
+        const parsedExpiry = usesBatch
+          ? parseSmartExpiryInput(row.expiry_date)
+          : { valid: true, isoDate: row.expiry_date || '' }
+
+        return {
+          item_id: row.item_id,
+          item_unit_id: row.item_unit_id,
+          item_batch_id:
+            usesBatch && form.value.invoice_type === 'return' && row.item_batch_id
+              ? Number(row.item_batch_id)
+              : null,
+          batch_number: usesBatch ? normalizeBatchNumber(row.batch_number) || null : null,
+          quantity: parseFloat(row.quantity) || 0,
+          unit_cost: parseFloat(row.unit_cost) || 0,
+          foreign_unit_cost:
+            row.foreign_unit_cost !== null && row.foreign_unit_cost !== ''
+              ? parseFloat(row.foreign_unit_cost)
+              : null,
+          profit_margin: parseFloat(row.profit_margin) || 0,
+          min_margin_percentage:
+            row.min_margin_percentage !== null &&
+            row.min_margin_percentage !== '' &&
+            row.min_margin_percentage !== undefined
+              ? parseFloat(row.min_margin_percentage)
+              : null,
+          selling_price: parseFloat(row.selling_price) || 0,
+          expiry_date: parsedExpiry.isoDate ? parsedExpiry.isoDate : null,
+          subtotal: parseFloat(row.grand_total) || 0,
+          discount_amount: 0,
+          grand_total: parseFloat(row.grand_total) || 0,
+        }
+      })
 
     const finalPayload = {
       ...form.value,
@@ -958,6 +1589,9 @@ export function usePurchaseFormLogic() {
     isHydrating,
     isFormLoaded,
     submittingMode,
+    loadingParentItems,
+    isBatchesEnabled,
+    expiryWarningDays,
     currentStatus,
     isDraftInvoice,
     isConfirmedInvoice,
@@ -976,8 +1610,21 @@ export function usePurchaseFormLogic() {
     headerSubtotal,
     headerGrandTotal,
     getValidationError,
+    normalizeBatchNumber,
+    parseSmartExpiryInput,
+    getExpiryStatus,
+    getRowUsesBatchTracking,
+    getSelectedBatchForRow,
+    getRowBatchAvailableStock,
     isRowQuantityInvalid,
     isRowMarginInvalid,
+    isRowBatchNumberInvalid,
+    isRowExpiryInvalid,
+    isRowBatchDuplicate,
+    isRowReturnQtyExceedingBatch,
+    handleBatchSelectionChange,
+    duplicateRowForNewBatch,
+    loadItemsFromParentPurchase,
     handleSubmit,
     handleSaveDraft,
     handleConfirmAndSave,
@@ -995,5 +1642,6 @@ export function usePurchaseFormLogic() {
     purchaseStore,
     itemStore,
     authStore,
+    settingStore,
   }
 }

@@ -1,4 +1,4 @@
-<!--src\views\items\components\ItemComponentsSection.vue--->
+<!--src/views/items/components/ItemComponentsSection.vue-->
 <template>
   <Transition
     enter-active-class="transition ease-out duration-200 transform"
@@ -42,16 +42,16 @@
           <div
             v-for="(row, index) in props.formState.components"
             :key="index"
-            class="p-3.5 bg-surface-ground/60 rounded-xl border border-surface-border flex flex-col sm:flex-row items-stretch sm:items-end gap-3.5 transition-colors hover:border-surface-border/90"
+            class="p-3.5 bg-surface-ground/35 rounded-xl border border-surface-border flex flex-col sm:flex-row items-stretch sm:items-end gap-3.5 transition-colors hover:border-surface-border/90"
           >
             <!-- 1. اختيار المكون (المادة الخام) -->
             <div class="flex-1">
               <label
                 :for="'component-dropdown-' + index"
-                class="block text-xs font-bold text-text-secondary mb-1.5"
+                class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
               >
                 المكون / المادة الخام
-                <span class="text-text-muted text-[10px]">#{{ index + 1 }}</span>
+                <span class="text-text-muted/80 text-[10px]">#{{ index + 1 }}</span>
               </label>
               <AppDropdown
                 :id="'component-dropdown-' + index"
@@ -76,7 +76,7 @@
             <div class="w-full sm:w-48">
               <label
                 :for="'component-qty-' + index"
-                class="block text-xs font-bold text-text-secondary mb-1.5 text-center sm:text-right"
+                class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5 text-center sm:text-right"
               >
                 الكمية (بالوحدة الصغرى)
               </label>

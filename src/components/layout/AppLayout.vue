@@ -57,11 +57,17 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { RouterView } from 'vue-router'
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue'
+import { useSettingStore } from '@/stores/settingStore'
 import TheSidebar from './TheSidebar.vue'
 import TheHeader from './TheHeader.vue'
 
 const isSidebarOpen = ref(false)
+const settingStore = useSettingStore()
+
+onMounted(() => {
+  settingStore.fetchRuntimeSettings()
+})
 </script>

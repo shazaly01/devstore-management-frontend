@@ -1,8 +1,11 @@
 <!--src/components/ui/AppCurrencyInput.vue-->
 <template>
   <div class="w-full">
-    <div v-if="label" class="flex justify-between items-center mb-1">
-      <label :for="id" :class="['block text-sm font-medium text-text-secondary', labelClass]">
+    <div v-if="label" class="flex justify-between items-center mb-1.5">
+      <label
+        :for="id"
+        :class="['block text-xs font-semibold text-text-muted tracking-wide', labelClass]"
+      >
         {{ label }}
       </label>
       <slot name="label-append"></slot>
@@ -34,11 +37,11 @@
         inputmode="decimal"
         autocomplete="off"
         :class="[
-          'block w-full rounded-md shadow-sm py-2 text-sm font-bold text-right font-mono transition-all duration-200 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed',
+          'block w-full rounded-md py-2 text-sm font-bold text-right font-mono text-text-primary placeholder:text-text-muted/60 placeholder:font-normal transition-all duration-200 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed',
           hasSymbol ? 'pr-12 pl-3' : 'px-3',
           variant === 'sales'
-            ? 'bg-transparent border-0 text-text-primary placeholder:text-text-muted focus:ring-0 p-0'
-            : 'bg-surface-section border border-surface-border text-text-primary placeholder:text-text-muted focus:border-primary focus:ring-2 focus:ring-primary/20',
+            ? 'bg-transparent border-0 focus:ring-0 p-0'
+            : 'bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 shadow-inner hover:border-primary/50 focus:bg-surface-section focus:border-primary focus:ring-2 focus:ring-primary/20 focus:shadow-sm',
           inputClass,
         ]"
       />

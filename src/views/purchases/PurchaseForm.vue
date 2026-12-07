@@ -11,6 +11,9 @@ import PurchaseItemsTable from './components/PurchaseItemsTable.vue'
 const {
   isEdit,
   submittingMode,
+  loadingParentItems,
+  isBatchesEnabled,
+  expiryWarningDays,
   isDraftInvoice,
   isConfirmedInvoice,
   isReadOnly,
@@ -27,8 +30,21 @@ const {
   headerSubtotal,
   headerGrandTotal,
   getValidationError,
+  normalizeBatchNumber,
+  parseSmartExpiryInput,
+  getExpiryStatus,
+  getRowUsesBatchTracking,
+  getSelectedBatchForRow,
+  getRowBatchAvailableStock,
   isRowQuantityInvalid,
   isRowMarginInvalid,
+  isRowBatchNumberInvalid,
+  isRowExpiryInvalid,
+  isRowBatchDuplicate,
+  isRowReturnQtyExceedingBatch,
+  handleBatchSelectionChange,
+  duplicateRowForNewBatch,
+  loadItemsFromParentPurchase,
   handleSaveDraft,
   handleConfirmAndSave,
   handlePrint,
@@ -76,6 +92,13 @@ const {
         >
           {{ isDraftInvoice ? 'مسودة - غير مرحلة' : 'مؤكدة ومرحّلة' }}
         </span>
+
+        <span
+          v-if="isBatchesEnabled"
+          class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-info/10 text-info border border-info/30"
+        >
+          تتبع التشغيلات (Batches)
+        </span>
       </div>
 
       <div v-if="isEdit && canViewPrint" class="flex items-center gap-2">
@@ -118,6 +141,8 @@ const {
       v-model="form"
       :validation-errors="purchaseStore.validationErrors"
       :is-read-only="isReadOnly"
+      :loading-parent-items="loadingParentItems"
+      @load-parent-items="loadItemsFromParentPurchase"
     />
 
     <!-- 2. منصة جدول إدخال وبحث بنود المشتريات -->
@@ -128,8 +153,22 @@ const {
       v-model:global-profit-margin="globalProfitMargin"
       :apply-global-profit-margin="applyGlobalProfitMargin"
       :get-validation-error="getValidationError"
+      :is-batches-enabled="isBatchesEnabled"
+      :expiry-warning-days="expiryWarningDays"
+      :normalize-batch-number="normalizeBatchNumber"
+      :parse-smart-expiry-input="parseSmartExpiryInput"
+      :get-expiry-status="getExpiryStatus"
+      :get-row-uses-batch-tracking="getRowUsesBatchTracking"
+      :get-selected-batch-for-row="getSelectedBatchForRow"
+      :get-row-batch-available-stock="getRowBatchAvailableStock"
       :is-row-quantity-invalid="isRowQuantityInvalid"
       :is-row-margin-invalid="isRowMarginInvalid"
+      :is-row-batch-number-invalid="isRowBatchNumberInvalid"
+      :is-row-expiry-invalid="isRowExpiryInvalid"
+      :is-row-batch-duplicate="isRowBatchDuplicate"
+      :is-row-return-qty-exceeding-batch="isRowReturnQtyExceedingBatch"
+      :handle-batch-selection-change="handleBatchSelectionChange"
+      :duplicate-row-for-new-batch="duplicateRowForNewBatch"
       :is-read-only="isReadOnly"
       :format-number="formatNumber"
       :unformat-number="unformatNumber"

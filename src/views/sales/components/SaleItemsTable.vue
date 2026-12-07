@@ -16,6 +16,34 @@ const props = defineProps({
   triggerAddNewEmptyLine: { type: Function, required: true },
   handleGlobalItemSelect: { type: Function, default: () => {} },
   isFormLoaded: { type: Boolean, default: false },
+  isHydrating: { type: Boolean, default: false },
+  isBatchesEnabled: { type: Boolean, default: false },
+  expiryWarningDays: { type: Number, default: 90 },
+  blockExpiredSale: { type: Boolean, default: true },
+  normalizeBatchNumber: {
+    type: Function,
+    default: (v) =>
+      String(v ?? '')
+        .trim()
+        .toUpperCase(),
+  },
+  parseSmartExpiryInput: {
+    type: Function,
+    default: (v) => ({ valid: true, isoDate: String(v ?? '').trim() }),
+  },
+  getExpiryStatus: { type: Function, default: () => null },
+  resolveItemUsesBatchTracking: { type: Function, default: () => false },
+  getRowUsesBatchTracking: { type: Function, default: () => false },
+  getRowUnitFactor: { type: Function, default: () => 1 },
+  getRowBatchSimulation: { type: Function, default: () => null },
+  getRowSelectableBatches: { type: Function, default: () => [] },
+  getRowEffectiveStock: { type: Function, default: () => 0 },
+  isRowBatchShortage: { type: Function, default: () => false },
+  isRowReturnBatchInvalid: { type: Function, default: () => false },
+  isRowReturnQtyExceedingParentBatch: { type: Function, default: () => false },
+  hydrateRowBatchesFromStore: { type: Function, default: () => {} },
+  handleBatchSelectionChange: { type: Function, default: () => {} },
+  duplicateRowForNewBatch: { type: Function, default: () => -1 },
 })
 
 const itemStore = useItemStore()
@@ -23,6 +51,8 @@ const customerStore = useCustomerStore()
 const authStore = useAuthStore()
 
 const tableWrapperRef = ref(null)
+
+const isReturnMode = computed(() => props.form?.invoice_type === 'return')
 
 // تفعيل إخفاء الأصناف الصفرية حصراً في فواتير البيع عند تفعيل ضبط المخزون للمستخدم الحالي
 const shouldHideOutOfStock = computed(() => {
@@ -38,6 +68,10 @@ const searchableItems = computed(() => {
   const filteredItems = shouldHideOutOfStock.value
     ? itemStore.items.filter((item) => {
         if (item.is_composite) return true
+        if (props.isBatchesEnabled && props.resolveItemUsesBatchTracking(item)) {
+          const sellable = Number(item.sellable_stock ?? 0)
+          return sellable > 0.0001
+        }
         const availableStock = Number(item.current_stock ?? item.stock ?? 0)
         return availableStock > 0
       })
@@ -58,18 +92,28 @@ const searchableItems = computed(() => {
 
     const allBarcodes = [...new Set([...directBarcodes, ...unitBarcodes])].filter(Boolean)
 
+    const usesBatch = props.isBatchesEnabled && props.resolveItemUsesBatchTracking(item)
+    const batchesList = usesBatch && Array.isArray(item.batches) ? item.batches : []
+    const nearestBatch = batchesList[0] || null
+    const sellableStock = usesBatch
+      ? Number(item.sellable_stock ?? 0)
+      : Number(item.current_stock ?? item.stock ?? 0)
+    const expiredStock = usesBatch ? Number(item.expired_stock ?? 0) : 0
+
     return {
       ...item,
       id_display: `PRD-${item.id}`,
       name: item.name || '',
       price_display: item.units?.[0] ? `${parseFloat(item.units[0].price).toFixed(2)}` : '0.00',
-      stock_display:
-        item.current_stock !== undefined
-          ? `${item.current_stock}`
-          : item.stock !== undefined
-            ? `${item.stock}`
-            : '0',
+      stock_display: `${sellableStock}`,
       all_barcodes: allBarcodes,
+      _uses_batch: usesBatch,
+      _sellable_stock: sellableStock,
+      _expired_stock: expiredStock,
+      _batches_count: batchesList.length,
+      _nearest_expiry: nearestBatch?.expiry_date
+        ? String(nearestBatch.expiry_date).substring(0, 10)
+        : null,
     }
   })
 })
@@ -84,10 +128,12 @@ const formatSmartNumber = (value) => {
   }).format(num)
 }
 
-// مزامنة المخزون والأصناف المتاحة عند تغير المستودع أو نوع الفاتورة (بيع / مردود)
+// مزامنة المخزون والأصناف والتشغيلات المتاحة عند تغير المستودع أو نوع الفاتورة (بيع / مردود)
 watch(
   () => [props.form.store_id, props.form.invoice_type],
   async ([newStoreId, newInvoiceType], [oldStoreId] = []) => {
+    if (props.isHydrating) return
+
     if (!newStoreId) {
       itemStore.items = []
       return
@@ -100,20 +146,50 @@ watch(
       for_sale: newInvoiceType === 'sale' ? 1 : 0,
     })
 
-    if (newStoreId !== oldStoreId) {
-      const activeItemIds = props.items.map((row) => row.item_id).filter((id) => id)
+    const storeChanged = oldStoreId !== undefined && String(newStoreId) !== String(oldStoreId)
+    const itemsById = new Map((itemStore.items || []).map((i) => [Number(i.id), i]))
 
-      if (activeItemIds.length > 0) {
+    // تحديث تشغيلات وأرصدة الأصناف الخاضعة للباتش مباشرة من استجابة المستودع المحدثة
+    if (props.isBatchesEnabled) {
+      props.items.forEach((row) => {
+        if (!row.item_id) return
+        const matchedItem = itemsById.get(Number(row.item_id))
+        if (matchedItem) {
+          props.hydrateRowBatchesFromStore(row, matchedItem, storeChanged && props.isFormLoaded)
+        } else if (storeChanged && props.getRowUsesBatchTracking(row)) {
+          row.available_batches = []
+          row.sellable_stock = 0
+          row.base_stock = 0
+          if (newInvoiceType === 'sale' || !row.parent_has_batch_allocations) {
+            row.item_batch_id = null
+            row.batch_number = ''
+            row.expiry_date = ''
+          }
+        }
+      })
+    }
+
+    // للعملاء القدامى والأصناف غير الخاضعة للتشغيلات: الإبقاء التام على مسار تحديث الرصيد المعتاد
+    if (storeChanged) {
+      const nonBatchItemIds = props.items
+        .filter(
+          (row) => row.item_id && (!props.isBatchesEnabled || !props.getRowUsesBatchTracking(row)),
+        )
+        .map((row) => row.item_id)
+
+      if (nonBatchItemIds.length > 0) {
         try {
           const stockMap = await itemStore.refreshItemsStock({
             store_id: newStoreId,
-            item_ids: activeItemIds,
+            item_ids: nonBatchItemIds,
           })
 
           props.items.forEach((row) => {
-            if (row.item_id && stockMap[row.item_id] !== undefined) {
+            if (!row.item_id) return
+            if (props.isBatchesEnabled && props.getRowUsesBatchTracking(row)) return
+            if (stockMap[row.item_id] !== undefined) {
               row.base_stock = parseFloat(stockMap[row.item_id]) || 0
-            } else if (row.item_id) {
+            } else {
               row.base_stock = 0
             }
           })
@@ -130,7 +206,7 @@ watch(
 watch(
   () => props.form.customer_id,
   () => {
-    if (!props.isFormLoaded) return
+    if (!props.isFormLoaded || props.isHydrating) return
 
     props.items?.forEach((row) => {
       if (row.item_id && row.item_unit_id) {
@@ -198,7 +274,11 @@ const isPriceBelowMin = (row) => {
   return currentPrice < minPrice
 }
 
-const getRowAvailableStock = (row) => {
+const getRowAvailableStock = (row, index) => {
+  if (props.isBatchesEnabled && props.getRowUsesBatchTracking(row)) {
+    return props.getRowEffectiveStock(row, index)
+  }
+
   if (row.base_stock === null || row.base_stock === undefined) return 0
   const matchedUnit = row.available_units?.find((u) => u.id === row.item_unit_id)
   const factor = matchedUnit ? parseFloat(matchedUnit.conversion_factor) || 1 : 1
@@ -206,11 +286,141 @@ const getRowAvailableStock = (row) => {
 }
 
 // ----------------------------------------------------
-// 2. دوال وإجراءات البحث السطري والباركود السريع
+// 1.5. دوال عرض وتنسيق التشغيلات ومعاينة الصرف التلقائي (FEFO)
+// ----------------------------------------------------
+const isLegacyManualReturnRow = (row) => {
+  return (
+    props.isBatchesEnabled &&
+    isReturnMode.value &&
+    props.getRowUsesBatchTracking(row) &&
+    !row.parent_has_batch_allocations &&
+    !row.item_batch_id
+  )
+}
+
+const getBatchQtyInRowUnit = (batch, row) => {
+  const baseQty = isReturnMode.value
+    ? row.parent_has_batch_allocations
+      ? parseFloat(batch?.sold_base_quantity) || 0
+      : parseFloat(batch?.current_quantity) || 0
+    : parseFloat(batch?.effective_base_quantity ?? batch?.current_quantity) || 0
+
+  const factor = props.getRowUnitFactor(row) || 1
+  return parseFloat((baseQty / factor).toFixed(4))
+}
+
+const formatBatchOptionLabel = (batch, row) => {
+  const expiryStr = batch?.expiry_date ? String(batch.expiry_date).substring(0, 10) : '-'
+  const qtyInUnit = getBatchQtyInRowUnit(batch, row)
+  const status = props.getExpiryStatus(batch?.expiry_date)
+  const statusTag =
+    status === 'expired' ? ' [منتهية]' : status === 'expiring_soon' ? ' [قريبة]' : ''
+
+  const qtyPrefix = isReturnMode.value
+    ? row.parent_has_batch_allocations
+      ? 'مباع'
+      : 'بالمخزن'
+    : 'متاح'
+
+  return `${batch.batch_number} | ${expiryStr} | ${qtyPrefix}: ${formatSmartNumber(qtyInUnit)}${statusTag}`
+}
+
+const getRowAutoFefoSummary = (row, index) => {
+  if (!props.isBatchesEnabled || isReturnMode.value || !props.getRowUsesBatchTracking(row)) {
+    return null
+  }
+
+  const sim = props.getRowBatchSimulation(index)
+  if (!sim) return null
+
+  if (sim.errorMessage) {
+    return {
+      text: sim.errorMessage,
+      tooltip: sim.errorMessage,
+      tone: 'danger',
+    }
+  }
+
+  if (sim.mode === 'manual') {
+    const alloc = sim.allocations[0] || sim.nextBatch
+    if (!alloc) return null
+    const expStatus = props.getExpiryStatus(alloc.expiry_date)
+    return {
+      text: `يدوي: ${alloc.batch_number}${alloc.expiry_date ? ` • ${alloc.expiry_date}` : ''}`,
+      tooltip: `سيتم الصرف يدوياً من التشغيلة ${alloc.batch_number} (صلاحية: ${alloc.expiry_date || '-'})`,
+      tone: expStatus === 'expired' ? 'danger' : expStatus === 'expiring_soon' ? 'warning' : 'info',
+    }
+  }
+
+  if (sim.allocations.length === 1) {
+    const a = sim.allocations[0]
+    const expStatus = props.getExpiryStatus(a.expiry_date)
+    return {
+      text: `FEFO: ${a.batch_number}${a.expiry_date ? ` • ${a.expiry_date}` : ''}`,
+      tooltip: `صرف تلقائي (الأقرب انتهاءً): ${a.batch_number} | الصلاحية: ${a.expiry_date || '-'} | الكمية: ${formatSmartNumber(a.unit_quantity)}`,
+      tone: expStatus === 'expiring_soon' ? 'warning' : 'success',
+    }
+  }
+
+  if (sim.allocations.length > 1) {
+    const nearestDate = sim.allocations[0]?.expiry_date || '-'
+    const details = sim.allocations
+      .map(
+        (a) =>
+          `${a.batch_number} (${a.expiry_date || '-'}) ← ${formatSmartNumber(a.unit_quantity)}`,
+      )
+      .join('\n')
+    const hasSoon = sim.allocations.some(
+      (a) => props.getExpiryStatus(a.expiry_date) === 'expiring_soon',
+    )
+
+    return {
+      text: `FEFO: ${sim.allocations.length} تشغيلات • الأقرب ${nearestDate}`,
+      tooltip: `توزيع تلقائي متعدد التشغيلات:\n${details}`,
+      tone: hasSoon ? 'warning' : 'info',
+    }
+  }
+
+  if (sim.nextBatch) {
+    return {
+      text: `التالي: ${sim.nextBatch.batch_number}${sim.nextBatch.expiry_date ? ` • ${sim.nextBatch.expiry_date}` : ''}`,
+      tooltip: `أقرب تشغيلة جاهزة للصرف: ${sim.nextBatch.batch_number} (${sim.nextBatch.expiry_date || '-'})`,
+      tone: 'muted',
+    }
+  }
+
+  return null
+}
+
+const onLegacyBatchNumberBlur = (row) => {
+  row._batchTouched = true
+  row.batch_number = props.normalizeBatchNumber(row.batch_number)
+}
+
+const commitLegacySmartExpiry = (row) => {
+  row._expiryTouched = true
+  const raw = String(row.expiry_date ?? '').trim()
+  if (!raw) {
+    row.expiry_date = ''
+    return true
+  }
+  const parsed = props.parseSmartExpiryInput(raw)
+  if (parsed.valid && parsed.isoDate) {
+    row.expiry_date = parsed.isoDate
+    return true
+  }
+  return false
+}
+
+const onLegacySmartExpiryBlur = (row) => {
+  commitLegacySmartExpiry(row)
+}
+
+// ----------------------------------------------------
+// 2. دوال وإجراءات البحث السطري والباركود السريع والتنقل
 // ----------------------------------------------------
 const cellRefs = ref({})
 const dropdownItemRefs = ref([])
-const modernColumnsOrder = ['name', 'unit', 'qty', 'price']
 const activeTargetInput = ref(null)
 
 const activePriceIndex = ref(null)
@@ -218,6 +428,23 @@ const activeQtyIndex = ref(null)
 const activeMultiplier = ref(1)
 
 const isDropdownManuallyNavigated = ref(false)
+
+/**
+ * ترتيب أعمدة التنقل الأفقي بالأسهم:
+ * - عند تعطيل التشغيلات أو للأصناف المستثناة: نفس الترتيب الأصلي ['name', 'unit', 'qty', 'price'] حرفياً.
+ * - عند تفعيل التشغيلات: يتيح الوصول للخلية بالأسهم مع الحفاظ على سرعة Enter المباشرة للكاشير.
+ */
+const getRowColumnsOrder = (row) => {
+  if (!props.isBatchesEnabled || !row || !props.getRowUsesBatchTracking(row)) {
+    return ['name', 'unit', 'qty', 'price']
+  }
+
+  if (isLegacyManualReturnRow(row)) {
+    return ['name', 'unit', 'qty', 'batch_select', 'batch_number', 'expiry', 'price']
+  }
+
+  return ['name', 'unit', 'qty', 'batch_select', 'price']
+}
 
 const parseMultiplierQuery = (input) => {
   if (!input) return { multiplier: 1, cleanQuery: '' }
@@ -361,12 +588,13 @@ const navigateModernHorizontal = (rowIndex, currentColKey, direction) => {
     return
   }
 
-  const currentIdx = modernColumnsOrder.indexOf(currentColKey)
+  const order = getRowColumnsOrder(currentRow)
+  const currentIdx = order.indexOf(currentColKey)
   const targetIdx = currentIdx + direction
 
-  if (targetIdx >= 0 && targetIdx < modernColumnsOrder.length) {
-    focusModernCell(rowIndex, modernColumnsOrder[targetIdx], true)
-  } else if (targetIdx >= modernColumnsOrder.length) {
+  if (targetIdx >= 0 && targetIdx < order.length) {
+    focusModernCell(rowIndex, order[targetIdx], true)
+  } else if (targetIdx >= order.length) {
     if (rowIndex === props.items.length - 1) {
       handleAddNewLineWithFocus()
     } else {
@@ -392,10 +620,36 @@ const handleRemoveRowWithFocus = async (index) => {
   focusModernCell(targetIndex, 'name', true)
 }
 
+const handleDuplicateBatchRow = async (index) => {
+  if (!props.isBatchesEnabled) return
+  const insertedIndex = props.duplicateRowForNewBatch(index)
+  if (insertedIndex < 0) return
+
+  await nextTick()
+  const newRow = props.items[insertedIndex]
+  if (newRow) {
+    triggerRowFeedback(newRow, false)
+  }
+  focusModernCell(insertedIndex, 'batch_select', true)
+}
+
 const checkModernShortcuts = (event, index) => {
   if (event.ctrlKey && event.key === 'Enter') {
     event.preventDefault()
     handleAddNewLineWithFocus()
+    return true
+  }
+
+  // اختصار Alt + B لتقسيم الصنف على تشغيلة أخرى (يعمل على اللوحتين العربية والإنجليزية)
+  if (
+    props.isBatchesEnabled &&
+    event.altKey &&
+    event.code === 'KeyB' &&
+    props.items[index]?.item_id &&
+    props.getRowUsesBatchTracking(props.items[index])
+  ) {
+    event.preventDefault()
+    handleDuplicateBatchRow(index)
     return true
   }
 
@@ -528,6 +782,18 @@ const onItemNameInput = (row, index, event) => {
     row.item_id = null
     row.item_unit_id = null
     row.available_units = []
+    row.uses_batch_tracking = false
+    row.available_batches = []
+    row.parent_return_batches = []
+    row.parent_has_batch_allocations = false
+    row.item_batch_id = null
+    row.batch_number = ''
+    row.expiry_date = ''
+    row.sellable_stock = null
+    row.expired_stock = 0
+    row._original_allocations = []
+    row._batchTouched = false
+    row._expiryTouched = false
     row.unit_price = 0
     updateRowTotal(row)
   }
@@ -566,7 +832,9 @@ const triggerRowFeedback = (targetRow, withFlash = true) => {
 }
 
 /**
- * تسكين واختيار الصنف مع دمج التكرار التلقائي والتوجيه الذكي للمؤشر
+ * تسكين واختيار الصنف مع دمج التكرار الذكي والتوجيه السريع للمؤشر
+ * - للعملاء القدامى والأصناف غير الخاضعة للتشغيلات: نفس الدمج التلقائي تماماً.
+ * - لأصناف التشغيلات: يُدمج فقط مع السطر المماثل الذي يعمل بالصرف التلقائي (FEFO) ولا يُمس السطر ذو التشغيلة اليدوية.
  */
 const onSelectModernProduct = async (row, product, index, initialQty = 1, isBarcode = false) => {
   if (!row || props.items[index] !== row) return
@@ -574,11 +842,15 @@ const onSelectModernProduct = async (row, product, index, initialQty = 1, isBarc
   const defaultUnit = product.units?.[0] || null
   const defaultUnitId = defaultUnit?.id || ''
   const addQty = Number(initialQty) > 0 ? Number(initialQty) : 1
+  const itemUsesBatch = props.isBatchesEnabled && props.resolveItemUsesBatchTracking(product)
 
   // 1. فحص التكرار التلقائي والدمج الفوري للكمية
-  const existingIndex = props.items.findIndex(
-    (it, idx) => idx !== index && it.item_id === product.id && it.item_unit_id === defaultUnitId,
-  )
+  const existingIndex = props.items.findIndex((it, idx) => {
+    if (idx === index) return false
+    if (it.item_id !== product.id || it.item_unit_id !== defaultUnitId) return false
+    if (itemUsesBatch && it.item_batch_id) return false
+    return true
+  })
 
   if (existingIndex !== -1) {
     const existingRow = props.items[existingIndex]
@@ -592,6 +864,18 @@ const onSelectModernProduct = async (row, product, index, initialQty = 1, isBarc
     row.item_name = ''
     row.available_units = []
     row.item_unit_id = null
+    row.uses_batch_tracking = false
+    row.available_batches = []
+    row.parent_return_batches = []
+    row.parent_has_batch_allocations = false
+    row.item_batch_id = null
+    row.batch_number = ''
+    row.expiry_date = ''
+    row.sellable_stock = null
+    row.expired_stock = 0
+    row._original_allocations = []
+    row._batchTouched = false
+    row._expiryTouched = false
     row.unit_price = 0
     row.quantity = 1
     row.grand_total = 0
@@ -609,18 +893,35 @@ const onSelectModernProduct = async (row, product, index, initialQty = 1, isBarc
   }
 
   // 2. تسكين صنف جديد في السطر
-  row.item_id = product.id
-  row.item_id_display = `PRD-${product.id}`
-  row.item_name = product.name || ''
-  row.available_units = product.units || []
-  row.item_unit_id = defaultUnitId
-  row.base_stock = parseFloat(
+  const rawBaseStock = parseFloat(
     product.current_stock !== undefined
       ? product.current_stock
       : product.stock !== undefined
         ? product.stock
         : 0,
   )
+
+  row.item_id = product.id
+  row.item_id_display = `PRD-${product.id}`
+  row.item_name = product.name || ''
+  row.available_units = product.units || []
+  row.item_unit_id = defaultUnitId
+  row.base_stock = rawBaseStock
+  row.sellable_stock =
+    product.sellable_stock !== undefined && product.sellable_stock !== null
+      ? parseFloat(product.sellable_stock)
+      : rawBaseStock
+  row.expired_stock = parseFloat(product.expired_stock) || 0
+  row.uses_batch_tracking = itemUsesBatch
+  row.available_batches = itemUsesBatch && Array.isArray(product.batches) ? product.batches : []
+  row.parent_return_batches = []
+  row.parent_has_batch_allocations = false
+  row.item_batch_id = null
+  row.batch_number = ''
+  row.expiry_date = ''
+  row._original_allocations = []
+  row._batchTouched = false
+  row._expiryTouched = false
   row.is_price_overridden = false
 
   if (defaultUnitId) {
@@ -642,7 +943,7 @@ const onSelectModernProduct = async (row, product, index, initialQty = 1, isBarc
 
   // 3. توجيه المؤشر حسب نوع العملية
   if (isBarcode) {
-    // عند المسح بالباركود: الانتقال مباشرة لسطر جديد فارغ
+    // عند المسح بالباركود: الانتقال مباشرة لسطر جديد فارغ (التشغيلة تلقائية FEFO)
     const nextEmptyIndex = props.items.findIndex((r, idx) => idx > index && !r.item_id)
     if (nextEmptyIndex !== -1) {
       focusModernCell(nextEmptyIndex, 'name', true)
@@ -789,7 +1090,12 @@ const handleModernQtyKeydown = (event, row, index) => {
 
   if (event.key === 'Enter') {
     event.preventDefault()
-    focusModernCell(index, 'price', true)
+    // في مرتجع فاتورة قديمة تحتاج تشغيلة يدوية نوجّه للتشغيلة؛ وفي البيع السريع نقفز للسعر مباشرة
+    if (isLegacyManualReturnRow(row) && props.isRowReturnBatchInvalid(row)) {
+      focusModernCell(index, 'batch_select', true)
+    } else {
+      focusModernCell(index, 'price', true)
+    }
     return
   }
 
@@ -826,6 +1132,90 @@ const handleModernQtyKeydown = (event, row, index) => {
     if (isTextFullySelected(el) || isCursorAtStart(el)) {
       event.preventDefault()
       navigateModernHorizontal(index, 'qty', -1)
+    }
+  }
+}
+
+const handleModernBatchKeydown = (event, row, index, colKey) => {
+  if (checkModernShortcuts(event, index)) return
+
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    if (colKey === 'batch_number') {
+      row._batchTouched = true
+      row.batch_number = props.normalizeBatchNumber(row.batch_number)
+      focusModernCell(index, 'expiry', true)
+      return
+    }
+    if (colKey === 'expiry') {
+      const ok = commitLegacySmartExpiry(row)
+      if (!ok && String(row.expiry_date ?? '').trim() !== '') {
+        return
+      }
+      focusModernCell(index, 'price', true)
+      return
+    }
+    if (isLegacyManualReturnRow(row)) {
+      focusModernCell(index, 'batch_number', true)
+    } else {
+      focusModernCell(index, 'price', true)
+    }
+    return
+  }
+
+  if (event.key === 'ArrowDown' && event.target?.tagName !== 'SELECT') {
+    event.preventDefault()
+    if (index < props.items.length - 1) {
+      const nextRow = props.items[index + 1]
+      focusModernCell(
+        index + 1,
+        nextRow?.item_id && props.getRowUsesBatchTracking(nextRow) ? 'batch_select' : 'name',
+        true,
+      )
+    } else {
+      handleAddNewLineWithFocus()
+    }
+    return
+  }
+
+  if (event.key === 'ArrowUp' && event.target?.tagName !== 'SELECT') {
+    if (index > 0) {
+      event.preventDefault()
+      const prevRow = props.items[index - 1]
+      focusModernCell(
+        index - 1,
+        prevRow?.item_id && props.getRowUsesBatchTracking(prevRow) ? 'batch_select' : 'name',
+        true,
+      )
+    }
+    return
+  }
+
+  const el = event.target
+  if (event.key === 'ArrowLeft') {
+    if (el.tagName === 'SELECT' || isTextFullySelected(el) || isCursorAtEnd(el)) {
+      event.preventDefault()
+      if (colKey === 'batch_number') {
+        row._batchTouched = true
+        row.batch_number = props.normalizeBatchNumber(row.batch_number)
+      } else if (colKey === 'expiry') {
+        commitLegacySmartExpiry(row)
+      }
+      navigateModernHorizontal(index, colKey, 1)
+    }
+    return
+  }
+
+  if (event.key === 'ArrowRight') {
+    if (el.tagName === 'SELECT' || isTextFullySelected(el) || isCursorAtStart(el)) {
+      event.preventDefault()
+      if (colKey === 'batch_number') {
+        row._batchTouched = true
+        row.batch_number = props.normalizeBatchNumber(row.batch_number)
+      } else if (colKey === 'expiry') {
+        commitLegacySmartExpiry(row)
+      }
+      navigateModernHorizontal(index, colKey, -1)
     }
   }
 }
@@ -932,7 +1322,8 @@ onBeforeUnmount(() => {
                 #
               </th>
               <th
-                class="px-3 py-2.5 min-w-[290px] text-right font-black text-white dark:text-slate-900 text-[13px]"
+                class="px-3 py-2.5 text-right font-black text-white dark:text-slate-900 text-[13px]"
+                :class="isBatchesEnabled ? 'min-w-[235px]' : 'min-w-[290px]'"
               >
                 <span class="inline-flex items-center gap-2">
                   <span
@@ -942,31 +1333,45 @@ onBeforeUnmount(() => {
                 </span>
               </th>
               <th
-                class="px-3 py-2.5 min-w-[130px] w-36 text-center font-bold text-slate-200 dark:text-slate-800"
+                class="px-3 py-2.5 min-w-[120px] w-32 text-center font-bold text-slate-200 dark:text-slate-800"
               >
                 وحدة البيع
               </th>
               <th
-                class="px-3 py-2.5 min-w-[110px] w-32 text-center font-bold text-slate-200 dark:text-slate-800"
+                class="px-3 py-2.5 min-w-[105px] w-28 text-center font-bold text-slate-200 dark:text-slate-800"
               >
                 الكمية المباعة
               </th>
+
+              <!-- عمود التشغيلات الذكي (يظهر حصراً عند تفعيل نظام الباتشات) -->
               <th
-                class="px-3 py-2.5 min-w-[130px] w-36 text-center font-bold text-slate-200 dark:text-slate-800"
+                v-if="isBatchesEnabled"
+                class="px-3 py-2.5 min-w-[220px] w-56 text-center font-black text-sky-300 dark:text-sky-700"
+              >
+                {{ isReturnMode ? 'التشغيلة المرتجعة' : 'التشغيلة (FEFO)' }}
+              </th>
+
+              <th
+                class="px-3 py-2.5 min-w-[120px] w-32 text-center font-bold text-slate-200 dark:text-slate-800"
               >
                 سعر الوحدة
               </th>
               <th
-                class="px-3 py-2.5 min-w-[130px] w-36 text-center font-black text-primary-light dark:text-primary-dark text-[13px]"
+                class="px-3 py-2.5 min-w-[120px] w-32 text-center font-black text-primary-light dark:text-primary-dark text-[13px]"
               >
                 الإجمالي
               </th>
               <th
-                class="px-3 py-2.5 min-w-[100px] w-28 text-center font-bold text-slate-300 dark:text-slate-700"
+                class="px-3 py-2.5 min-w-[95px] w-24 text-center font-bold text-slate-300 dark:text-slate-700"
               >
-                المخزون
+                {{
+                  isBatchesEnabled ? (isReturnMode ? 'المتاح/مباع' : 'المتاح الصالح') : 'المخزون'
+                }}
               </th>
-              <th class="px-3 py-2.5 w-14 text-center font-bold text-slate-400 dark:text-slate-600">
+              <th
+                class="px-3 py-2.5 text-center font-bold text-slate-400 dark:text-slate-600"
+                :class="isBatchesEnabled ? 'w-20' : 'w-14'"
+              >
                 إجراء
               </th>
             </tr>
@@ -1112,16 +1517,216 @@ onBeforeUnmount(() => {
                       :class="[
                         'invoice-pill-editable w-full h-9 px-2 text-center font-mono font-black text-sm border rounded-xl text-text-primary outline-none transition-all',
                         { 'animate-qty-pop !border-primary !text-primary': row._popping },
+                        isRowBatchShortage(row, index) || isRowReturnQtyExceedingParentBatch(row)
+                          ? '!border-danger !bg-danger/10 !text-danger'
+                          : '',
                       ]"
                     />
                   </div>
 
                   <p
-                    v-if="getValidationError(`items.${index}.quantity`)"
-                    class="text-danger text-[10px] font-bold mt-1 text-center"
+                    v-if="
+                      getValidationError(`items.${index}.quantity`) ||
+                      isRowBatchShortage(row, index) ||
+                      isRowReturnQtyExceedingParentBatch(row)
+                    "
+                    class="text-danger text-[10px] font-bold mt-1 text-center leading-tight"
                   >
-                    {{ getValidationError(`items.${index}.quantity`) }}
+                    {{
+                      getValidationError(`items.${index}.quantity`) ||
+                      (isRowReturnQtyExceedingParentBatch(row)
+                        ? 'تتجاوز المباع من التشغيلة'
+                        : getRowBatchSimulation(index)?.errorMessage || 'الرصيد الصالح غير كافٍ')
+                    }}
                   </p>
+                </template>
+                <div
+                  v-else
+                  class="h-9 flex items-center justify-center text-text-muted/35 font-mono select-none"
+                >
+                  —
+                </div>
+              </td>
+
+              <!-- 4.5. عمود التشغيلات الذكي (يظهر حصراً عند تفعيل نظام الباتشات) -->
+              <td v-if="isBatchesEnabled" class="px-2.5 py-2 align-middle">
+                <template v-if="row.item_id">
+                  <!-- حالة الصنف المستثنى من التتبع -->
+                  <div
+                    v-if="!getRowUsesBatchTracking(row)"
+                    class="h-9 flex items-center justify-center"
+                    title="هذا الصنف مستثنى من نظام التشغيلات وتواريخ الصلاحية"
+                  >
+                    <span
+                      class="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-surface-ground/80 text-text-muted border border-dashed border-surface-border select-none"
+                    >
+                      بدون تشغيلة
+                    </span>
+                  </div>
+
+                  <!-- حالة البيع: صرف تلقائي (FEFO) افتراضياً أو اختيار تشغيلة يدوياً -->
+                  <div v-else-if="!isReturnMode" class="space-y-1">
+                    <div class="relative w-full h-9 flex items-center">
+                      <select
+                        :ref="(el) => setCellRef(el, index, 'batch_select')"
+                        v-model="row.item_batch_id"
+                        @focus="handleFieldFocus($event)"
+                        @change="handleBatchSelectionChange(row)"
+                        @keydown="handleModernBatchKeydown($event, row, index, 'batch_select')"
+                        :class="[
+                          'invoice-pill-editable w-full h-9 pr-2.5 pl-6 border rounded-xl text-[11px] font-mono font-bold text-text-primary outline-none appearance-none cursor-pointer transition-all',
+                          getValidationError(`items.${index}.item_batch_id`) ||
+                          isRowBatchShortage(row, index)
+                            ? '!border-danger !bg-danger/10 !text-danger'
+                            : row.item_batch_id
+                              ? '!border-info/60 !bg-info/5'
+                              : '',
+                        ]"
+                      >
+                        <option
+                          :value="null"
+                          class="bg-surface-section text-primary font-sans font-bold"
+                        >
+                          تلقائي (الأقرب انتهاءً FEFO)
+                        </option>
+                        <option
+                          v-for="batch in getRowSelectableBatches(row)"
+                          :key="batch.id"
+                          :value="Number(batch.id)"
+                          class="bg-surface-section text-text-primary font-mono"
+                        >
+                          {{ formatBatchOptionLabel(batch, row) }}
+                        </option>
+                      </select>
+                      <span
+                        class="absolute left-2 inset-y-0 flex items-center text-text-muted pointer-events-none text-[8px]"
+                      >
+                        ▼
+                      </span>
+                    </div>
+
+                    <p
+                      v-if="getValidationError(`items.${index}.item_batch_id`)"
+                      class="text-danger text-[10px] font-bold text-center leading-tight"
+                    >
+                      {{ getValidationError(`items.${index}.item_batch_id`) }}
+                    </p>
+
+                    <div
+                      v-else-if="getRowAutoFefoSummary(row, index)"
+                      :title="getRowAutoFefoSummary(row, index).tooltip"
+                      class="text-[10px] font-mono font-bold text-center truncate px-1.5 py-0.5 rounded-md cursor-help"
+                      :class="{
+                        'bg-danger/10 text-danger':
+                          getRowAutoFefoSummary(row, index).tone === 'danger',
+                        'bg-warning/15 text-warning':
+                          getRowAutoFefoSummary(row, index).tone === 'warning',
+                        'bg-success/10 text-success':
+                          getRowAutoFefoSummary(row, index).tone === 'success',
+                        'bg-info/10 text-info': getRowAutoFefoSummary(row, index).tone === 'info',
+                        'text-text-muted': getRowAutoFefoSummary(row, index).tone === 'muted',
+                      }"
+                    >
+                      {{ getRowAutoFefoSummary(row, index).text }}
+                    </div>
+                  </div>
+
+                  <!-- حالة المرتجع: تشغيلات الفاتورة الأصلية أو إدخال لمرتجع فاتورة قديمة -->
+                  <div v-else class="space-y-1">
+                    <div class="relative w-full h-9 flex items-center">
+                      <select
+                        :ref="(el) => setCellRef(el, index, 'batch_select')"
+                        v-model="row.item_batch_id"
+                        @focus="handleFieldFocus($event)"
+                        @change="handleBatchSelectionChange(row)"
+                        @keydown="handleModernBatchKeydown($event, row, index, 'batch_select')"
+                        :class="[
+                          'invoice-pill-editable w-full h-9 pr-2.5 pl-6 border rounded-xl text-[11px] font-mono font-bold text-text-primary outline-none appearance-none cursor-pointer transition-all',
+                          getValidationError(`items.${index}.item_batch_id`) ||
+                          isRowReturnQtyExceedingParentBatch(row)
+                            ? '!border-danger !bg-danger/10 !text-danger'
+                            : '',
+                        ]"
+                      >
+                        <option
+                          :value="null"
+                          class="bg-surface-section text-primary font-sans font-bold"
+                        >
+                          {{
+                            row.parent_has_batch_allocations
+                              ? 'تلقائي (حسب الفاتورة الأصلية)'
+                              : 'إدخال يدوي (تشغيلة جديدة)'
+                          }}
+                        </option>
+                        <option
+                          v-for="batch in getRowSelectableBatches(row)"
+                          :key="batch.id"
+                          :value="Number(batch.id)"
+                          class="bg-surface-section text-text-primary font-mono"
+                        >
+                          {{ formatBatchOptionLabel(batch, row) }}
+                        </option>
+                      </select>
+                      <span
+                        class="absolute left-2 inset-y-0 flex items-center text-text-muted pointer-events-none text-[8px]"
+                      >
+                        ▼
+                      </span>
+                    </div>
+
+                    <!-- حقول الإدخال الذكي لمرتجع فاتورة قديمة لم تكن تحتوي تشغيلات -->
+                    <div v-if="isLegacyManualReturnRow(row)" class="flex items-center gap-1">
+                      <input
+                        :ref="(el) => setCellRef(el, index, 'batch_number')"
+                        type="text"
+                        dir="ltr"
+                        v-model="row.batch_number"
+                        @focus="handleFieldFocus($event)"
+                        @blur="onLegacyBatchNumberBlur(row)"
+                        @keydown="handleModernBatchKeydown($event, row, index, 'batch_number')"
+                        placeholder="LOT / التشغيلة"
+                        :class="[
+                          'invoice-pill-editable w-[52%] h-7 px-1.5 text-center font-mono font-bold text-[10px] uppercase border rounded-lg text-text-primary outline-none transition-all',
+                          row._batchTouched && !normalizeBatchNumber(row.batch_number)
+                            ? '!border-danger !bg-danger/10 !text-danger'
+                            : '',
+                        ]"
+                      />
+                      <input
+                        :ref="(el) => setCellRef(el, index, 'expiry')"
+                        type="text"
+                        dir="ltr"
+                        inputmode="numeric"
+                        v-model="row.expiry_date"
+                        @focus="handleFieldFocus($event)"
+                        @blur="onLegacySmartExpiryBlur(row)"
+                        @keydown="handleModernBatchKeydown($event, row, index, 'expiry')"
+                        placeholder="MM/YY"
+                        title="صيغة سريعة مثل 08/28 أو 2028-08-31"
+                        :class="[
+                          'invoice-pill-editable w-[48%] h-7 px-1 text-center font-mono font-bold text-[10px] border rounded-lg text-text-primary outline-none transition-all',
+                          row._expiryTouched && !parseSmartExpiryInput(row.expiry_date).isoDate
+                            ? '!border-danger !bg-danger/10 !text-danger'
+                            : '',
+                        ]"
+                      />
+                    </div>
+
+                    <p
+                      v-if="
+                        getValidationError(`items.${index}.item_batch_id`) ||
+                        getValidationError(`items.${index}.batch_number`) ||
+                        getValidationError(`items.${index}.expiry_date`)
+                      "
+                      class="text-danger text-[10px] font-bold text-center leading-tight"
+                    >
+                      {{
+                        getValidationError(`items.${index}.item_batch_id`) ||
+                        getValidationError(`items.${index}.batch_number`) ||
+                        getValidationError(`items.${index}.expiry_date`)
+                      }}
+                    </p>
+                  </div>
                 </template>
                 <div
                   v-else
@@ -1189,22 +1794,54 @@ onBeforeUnmount(() => {
                 </div>
               </td>
 
-              <!-- 7. المخزون المتاح -->
+              <!-- 7. المخزون المتاح (أو المتاح الصالح / متاح التشغيلة عند تفعيل الباتش) -->
               <td class="px-3 py-2 text-center align-middle select-none">
                 <div class="h-9 flex items-center justify-center">
                   <span
                     v-if="row.item_id"
-                    class="font-mono font-bold text-xs px-2.5 py-1 rounded-lg text-text-secondary bg-surface-ground/80"
+                    :title="
+                      isBatchesEnabled && getRowUsesBatchTracking(row)
+                        ? row.item_batch_id
+                          ? 'الرصيد المتاح في التشغيلة المختارة بوحدة السطر'
+                          : 'إجمالي الرصيد الصالح للبيع في التشغيلات بوحدة السطر'
+                        : 'المخزون المتاح بوحدة السطر'
+                    "
+                    :class="[
+                      'font-mono font-bold text-xs px-2.5 py-1 rounded-lg',
+                      isRowBatchShortage(row, index) || isRowReturnQtyExceedingParentBatch(row)
+                        ? 'bg-danger/15 text-danger border border-danger/30'
+                        : isBatchesEnabled && getRowUsesBatchTracking(row) && row.item_batch_id
+                          ? 'bg-info/10 text-info border border-info/25'
+                          : 'text-text-secondary bg-surface-ground/80',
+                    ]"
                   >
-                    {{ formatSmartNumber(getRowAvailableStock(row)) }}
+                    {{ formatSmartNumber(getRowAvailableStock(row, index)) }}
                   </span>
                   <span v-else class="text-text-muted/35 font-mono">—</span>
                 </div>
               </td>
 
-              <!-- 8. زر الحذف -->
-              <td class="px-3 py-2 text-center align-middle">
-                <div class="h-9 flex items-center justify-center">
+              <!-- 8. إجراءات السطر (تكرار لتشغيلة أخرى عند تفعيل الباتش + زر الحذف) -->
+              <td class="px-2 py-2 text-center align-middle">
+                <div class="h-9 flex items-center justify-center gap-1">
+                  <button
+                    v-if="isBatchesEnabled && row.item_id && getRowUsesBatchTracking(row)"
+                    type="button"
+                    tabindex="-1"
+                    @click="handleDuplicateBatchRow(index)"
+                    class="p-1.5 text-info hover:text-white hover:bg-info rounded-xl transition-colors cursor-pointer"
+                    title="إضافة سطر بتشغيلة أخرى لنفس الصنف (Alt + B)"
+                  >
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"
+                      />
+                    </svg>
+                  </button>
+
                   <button
                     type="button"
                     tabindex="-1"
@@ -1227,7 +1864,10 @@ onBeforeUnmount(() => {
 
             <!-- الحالة الافتراضية إذا فرغ الجدول -->
             <tr v-if="items.length === 0">
-              <td colspan="8" class="py-10 text-center text-text-muted font-medium text-xs">
+              <td
+                :colspan="isBatchesEnabled ? 9 : 8"
+                class="py-10 text-center text-text-muted font-medium text-xs"
+              >
                 لا توجد أصناف مضافة حالياً. انقر على الزر أدناه لإضافة سطر صنف جديد.
               </td>
             </tr>
@@ -1264,6 +1904,14 @@ onBeforeUnmount(() => {
               >2*</kbd
             >
             قبل الباركود لمضاعفة الكمية تلقائياً
+            <template v-if="isBatchesEnabled">
+              • و
+              <kbd
+                class="px-1.5 py-0.5 bg-surface-card border border-surface-border rounded text-[10px] font-mono"
+                >Alt+B</kbd
+              >
+              لتقسيم الصنف على تشغيلة أخرى
+            </template>
           </span>
           <span
             class="px-2.5 py-1 rounded-lg bg-surface-card border border-surface-border font-mono shadow-2xs"
@@ -1309,7 +1957,7 @@ onBeforeUnmount(() => {
           "
         >
           <div class="flex flex-col gap-1 pr-1">
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <span class="text-xs font-bold text-text-primary">{{ product.name }}</span>
               <span
                 v-if="product.matched_barcode"
@@ -1323,6 +1971,40 @@ onBeforeUnmount(() => {
               >
                 × {{ activeMultiplier }}
               </span>
+
+              <!-- شارات التشغيلات في البحث (تظهر حصراً عند تفعيل الباتشات) -->
+              <template v-if="isBatchesEnabled && product._uses_batch">
+                <span
+                  v-if="product._sellable_stock <= 0.0001 && product._expired_stock > 0.0001"
+                  class="text-[9px] bg-danger/15 text-danger px-1.5 py-0.5 rounded font-sans font-bold border border-danger/30"
+                >
+                  منتهي الصلاحية فقط
+                </span>
+                <span
+                  v-else-if="product._sellable_stock <= 0.0001 && !isReturnMode"
+                  class="text-[9px] bg-danger/15 text-danger px-1.5 py-0.5 rounded font-sans font-bold border border-danger/30"
+                >
+                  لا يوجد رصيد صالح
+                </span>
+                <template v-else-if="product._batches_count > 0">
+                  <span
+                    class="text-[9px] bg-info/15 text-info px-1.5 py-0.5 rounded font-mono font-bold border border-info/25"
+                  >
+                    تشغيلات: {{ product._batches_count }}
+                  </span>
+                  <span
+                    v-if="product._nearest_expiry"
+                    class="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold border"
+                    :class="
+                      getExpiryStatus(product._nearest_expiry) === 'expiring_soon'
+                        ? 'bg-warning/15 text-warning border-warning/30'
+                        : 'bg-surface-ground text-text-secondary border-surface-border'
+                    "
+                  >
+                    أقرب صلاحية: {{ product._nearest_expiry }}
+                  </span>
+                </template>
+              </template>
             </div>
 
             <div class="flex items-center gap-3 text-[10px] text-text-muted font-mono">
@@ -1334,8 +2016,22 @@ onBeforeUnmount(() => {
                 الوحدة:
                 {{ product.units[0].unit_name || product.units[0].unit?.name }}
               </span>
-              <span class="font-sans font-bold text-info">
-                الرصيد: {{ formatSmartNumber(product.current_stock ?? product.stock ?? 0) }}
+              <span
+                class="font-sans font-bold"
+                :class="
+                  isBatchesEnabled && product._uses_batch && product._sellable_stock <= 0.0001
+                    ? 'text-danger'
+                    : 'text-info'
+                "
+              >
+                {{ isBatchesEnabled && product._uses_batch ? 'المتاح الصالح:' : 'الرصيد:' }}
+                {{
+                  formatSmartNumber(
+                    isBatchesEnabled && product._uses_batch
+                      ? product._sellable_stock
+                      : (product.current_stock ?? product.stock ?? 0),
+                  )
+                }}
               </span>
             </div>
           </div>

@@ -54,6 +54,15 @@ export const usePurchaseStore = defineStore('purchase', () => {
     }
   }
 
+  /**
+   * جلب تفاصيل فاتورة مشتريات محددة وإرجاعها مباشرة دون تعديل currentPurchase
+   * (تُستخدم عند جلب أصناف الفاتورة الأصلية في مرتجع المشتريات)
+   */
+  async function fetchPurchaseById(id) {
+    const response = await purchaseService.find(id)
+    return response.data?.data || null
+  }
+
   async function createPurchase(payload) {
     loading.value = true
     error.value = null
@@ -150,6 +159,7 @@ export const usePurchaseStore = defineStore('purchase', () => {
     validationErrors,
     fetchPurchases,
     fetchPurchase,
+    fetchPurchaseById,
     createPurchase,
     updatePurchase,
     confirmPurchase,

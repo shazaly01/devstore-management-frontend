@@ -10,12 +10,36 @@ import StockAdjustmentItemsTable from './components/StockAdjustmentItemsTable.vu
 
 const {
   isEdit,
+  isBatchesEnabled,
+  expiryWarningDays,
   form,
   items,
   visibleTableSchema,
   totalShortageValue,
   totalSurplusValue,
   getValidationError,
+  normalizeBatchNumber,
+  parseSmartExpiryInput,
+  getExpiryStatus,
+  resolveItemUsesBatchTracking,
+  getRowUsesBatchTracking,
+  getRowUnitFactor,
+  getSelectedBatchForRow,
+  getBatchPreAdjustmentBaseQty,
+  buildMergedBatchesForItem,
+  computeRowBookQty,
+  recalculateRowQuantities,
+  pickNextUnusedBatchForItem,
+  isRowBatchDuplicate,
+  isRowBatchMissing,
+  isRowPhysicalInvalid,
+  handleBatchSelectChange,
+  tryAutoLinkExistingBatch,
+  stepPhysicalQuantity,
+  applyRowDifference,
+  matchBookQuantityRow,
+  zeroOutBatchRow,
+  duplicateRowForNewBatch,
   handleSubmit,
   handleCancel,
   removeRow,
@@ -30,7 +54,7 @@ const {
   <div class="space-y-3 text-right font-sans pb-24 transition-all duration-200" dir="rtl">
     <!-- شريط العنوان الرئيسي -->
     <div class="flex justify-between items-center py-1 border-b border-surface-border/60">
-      <div class="flex items-center gap-2.5">
+      <div class="flex items-center gap-2.5 flex-wrap">
         <h1 class="text-sm font-black text-text-primary flex items-center gap-2">
           <span class="inline-block w-1.5 h-3 bg-primary rounded-full"></span>
           {{ isEdit ? 'تعديل مستند التسوية الجردية' : 'مستند تسوية جردية جديد' }}
@@ -40,6 +64,12 @@ const {
           class="px-2 py-0.5 text-[11px] font-mono font-bold rounded-md bg-primary/10 text-primary border border-primary/25"
         >
           {{ stockAdjustmentStore.currentStockAdjustment.reference_number }}
+        </span>
+        <span
+          v-if="isBatchesEnabled"
+          class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-info/10 text-info border border-info/30"
+        >
+          جرد التشغيلات (Batches)
         </span>
       </div>
     </div>
@@ -65,6 +95,30 @@ const {
       :form="form"
       :visible-table-schema="visibleTableSchema"
       :get-validation-error="getValidationError"
+      :is-batches-enabled="isBatchesEnabled"
+      :expiry-warning-days="expiryWarningDays"
+      :normalize-batch-number="normalizeBatchNumber"
+      :parse-smart-expiry-input="parseSmartExpiryInput"
+      :get-expiry-status="getExpiryStatus"
+      :resolve-item-uses-batch-tracking="resolveItemUsesBatchTracking"
+      :get-row-uses-batch-tracking="getRowUsesBatchTracking"
+      :get-row-unit-factor="getRowUnitFactor"
+      :get-selected-batch-for-row="getSelectedBatchForRow"
+      :get-batch-pre-adjustment-base-qty="getBatchPreAdjustmentBaseQty"
+      :build-merged-batches-for-item="buildMergedBatchesForItem"
+      :compute-row-book-qty="computeRowBookQty"
+      :recalculate-row-quantities="recalculateRowQuantities"
+      :pick-next-unused-batch-for-item="pickNextUnusedBatchForItem"
+      :is-row-batch-duplicate="isRowBatchDuplicate"
+      :is-row-batch-missing="isRowBatchMissing"
+      :is-row-physical-invalid="isRowPhysicalInvalid"
+      :handle-batch-select-change="handleBatchSelectChange"
+      :try-auto-link-existing-batch="tryAutoLinkExistingBatch"
+      :step-physical-quantity="stepPhysicalQuantity"
+      :apply-row-difference="applyRowDifference"
+      :match-book-quantity-row="matchBookQuantityRow"
+      :zero-out-batch-row="zeroOutBatchRow"
+      :duplicate-row-for-new-batch="duplicateRowForNewBatch"
       :remove-row="removeRow"
       :trigger-add-new-empty-line="triggerAddNewEmptyLine"
       :handle-global-item-select="handleGlobalItemSelect"

@@ -85,6 +85,15 @@ export const useSaleStore = defineStore('sale', () => {
     }
   }
 
+  /**
+   * جلب تفاصيل فاتورة مبيعات محددة وإرجاعها مباشرة دون تعديل currentSale
+   * (تُستخدم عند جلب أصناف وتشغيلات الفاتورة الأصلية في مرتجع المبيعات أو تعديل المرتجع)
+   */
+  async function fetchSaleById(id) {
+    const response = await saleService.find(id)
+    return response.data?.data || null
+  }
+
   async function createSale(payload) {
     loading.value = true
     error.value = null
@@ -169,6 +178,7 @@ export const useSaleStore = defineStore('sale', () => {
     fetchSales,
     fetchDailySummary,
     fetchSale,
+    fetchSaleById,
     createSale,
     updateSale,
     deleteSale,

@@ -1,12 +1,12 @@
-<!--src\views\items\components\ItemUnitBarcodes.vue---->
+<!--src/views/items/components/ItemUnitBarcodes.vue-->
 <template>
   <div class="space-y-4">
     <!-- إرشادات وحقل المسح السريع الفسيح -->
-    <div class="p-4 bg-surface-ground/50 rounded-xl border border-surface-border space-y-3">
+    <div class="p-4 bg-surface-ground/35 rounded-xl border border-surface-border space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <label
           for="barcode-scanner-input"
-          class="text-xs font-black text-text-primary flex items-center gap-2 cursor-pointer"
+          class="text-xs font-semibold text-text-muted tracking-wide flex items-center gap-2 cursor-pointer"
         >
           <span class="text-sm">🏷️</span>
           <span>مسح الباركودات أو إدخالها يدوياً</span>
@@ -29,7 +29,7 @@
             @keydown.enter.prevent="addBarcodeTag"
             type="text"
             placeholder="امسح الباركود هنا مباشرة بالإسكانر أو اكتب الرقم..."
-            class="block w-full h-11 pr-10 pl-24 border border-surface-border rounded-lg bg-surface-section text-text-primary text-xs font-mono font-bold outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all shadow-xs"
+            class="block w-full h-11 pr-10 pl-24 border border-surface-border/90 rounded-lg bg-surface-ground/75 dark:bg-surface-ground/90 text-text-primary placeholder:text-text-muted/60 placeholder:font-normal text-sm font-mono font-bold shadow-inner outline-none hover:border-primary/50 focus:bg-surface-section focus:ring-2 focus:ring-primary/20 focus:border-primary focus:shadow-sm transition-all"
           />
           <!-- أيقونة الباركود التوضيحية يمين الحقل -->
           <span
@@ -39,7 +39,7 @@
           </span>
           <!-- تلميح الـ Enter يسار الحقل -->
           <span
-            class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-text-muted bg-surface-ground px-2 py-1 rounded border border-surface-border pointer-events-none select-none"
+            class="absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-text-muted bg-surface-section px-2 py-1 rounded border border-surface-border pointer-events-none select-none"
           >
             Enter ↩
           </span>
@@ -59,10 +59,12 @@
 
     <!-- قائمة وسوم الباركودات المسجلة للوحدة -->
     <div class="space-y-2.5">
-      <div class="flex items-center justify-between text-xs font-bold text-text-secondary px-1">
+      <div
+        class="flex items-center justify-between text-xs font-semibold text-text-muted tracking-wide px-1"
+      >
         <span>الباركودات المرتبطة بهذه الوحدة:</span>
         <span
-          class="font-mono text-primary bg-primary/10 px-2 py-0.5 rounded border border-primary/20 text-[11px]"
+          class="font-mono text-primary bg-primary/10 px-2 py-0.5 rounded border border-primary/20 text-[11px] font-bold"
         >
           الإجمالي: {{ props.modelValue ? props.modelValue.length : 0 }}
         </span>

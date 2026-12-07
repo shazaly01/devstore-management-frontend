@@ -13,6 +13,13 @@ export default {
   },
 
   /**
+   * جلب إعدادات التشغيل العامة غير الحساسة (متاحة لجميع المستخدمين المسجلين)
+   */
+  getRuntimeSettings() {
+    return apiClient.get(`${resource}/runtime`)
+  },
+
+  /**
    * جلب إعداد محدد بواسطة المفتاح
    */
   getSettingByKey(key) {

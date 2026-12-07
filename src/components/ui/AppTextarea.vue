@@ -1,11 +1,14 @@
+<!--src/components/ui/AppTextarea.vue-->
 <template>
   <div>
     <label
       v-if="label"
       :for="id"
       :class="[
-        'block text-sm font-medium mb-1',
-        variant === 'sales' ? 'text-gray-300' : 'text-gray-700 dark:text-text-secondary',
+        'block mb-1.5',
+        variant === 'sales'
+          ? 'text-sm font-medium text-gray-300'
+          : 'text-xs font-semibold text-text-muted tracking-wide',
       ]"
     >
       {{ label }}
@@ -19,13 +22,13 @@
       :required="required"
       :rows="rows"
       :class="[
-        'block w-full rounded-md shadow-sm transition-all duration-200 p-3 focus:outline-none text-sm',
+        'block w-full rounded-md transition-all duration-200 p-3 focus:outline-none text-sm font-bold',
         variant === 'sales'
-          ? 'bg-[#25272e] border border-[#383b45] text-white placeholder:text-gray-500 focus:border-[#e05e2b] focus:ring-1 focus:ring-[#e05e2b] focus:shadow-[0_0_10px_rgba(224,94,43,0.3)]'
-          : 'bg-gray-50 border-2 border-gray-300 text-gray-900 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:bg-surface-ground dark:border-surface-border dark:text-text-primary dark:focus:ring-primary dark:focus:border-primary',
+          ? 'bg-[#25272e] border border-[#383b45] text-white placeholder:text-gray-500 placeholder:font-normal shadow-sm focus:border-[#e05e2b] focus:ring-1 focus:ring-[#e05e2b] focus:shadow-[0_0_10px_rgba(224,94,43,0.3)]'
+          : 'bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 text-text-primary placeholder:text-text-muted/60 placeholder:font-normal shadow-inner hover:border-primary/50 focus:bg-surface-section focus:border-primary focus:ring-2 focus:ring-primary/20 focus:shadow-sm',
       ]"
     ></textarea>
-    <p v-if="error" class="mt-1 text-sm text-danger">{{ error }}</p>
+    <p v-if="error" class="mt-1 text-xs font-bold text-danger">{{ error }}</p>
   </div>
 </template>
 

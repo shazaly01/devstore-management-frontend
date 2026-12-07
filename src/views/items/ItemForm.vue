@@ -8,7 +8,10 @@
           <!-- أ. حقل اسم الصنف التجاري الكامل -->
           <div class="flex-1">
             <div class="flex items-center justify-between mb-1.5">
-              <label for="item-name" class="block text-xs font-bold text-text-secondary">
+              <label
+                for="item-name"
+                class="block text-xs font-semibold text-text-muted tracking-wide"
+              >
                 اسم الصنف التجاري <span class="text-danger">*</span>
               </label>
 
@@ -39,7 +42,7 @@
                 :model-value="form.name"
                 @update:model-value="(val) => updateHeaderField('name', val)"
                 placeholder="اكتب الاسم التجاري الكامل للصنف..."
-                input-class="h-11 text-xs font-bold"
+                input-class="h-11"
                 required
               />
             </div>
@@ -47,7 +50,9 @@
 
           <!-- ب. نوع الصنف (مخزني / خدمة) وزر التجميعي -->
           <div class="shrink-0 flex flex-col justify-end">
-            <span class="block text-xs font-bold text-text-secondary mb-1.5 sm:text-center">
+            <span
+              class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5 sm:text-center"
+            >
               طبيعة الصنف
             </span>
             <div class="flex items-center gap-2 h-11">
@@ -218,6 +223,7 @@ import { useItemStore } from '@/stores/itemStore'
 import { useUnitStore } from '@/stores/unitStore'
 import { useCategoryStore } from '@/stores/categoryStore'
 import { useCurrencyStore } from '@/stores/currencyStore'
+import { useSettingStore } from '@/stores/settingStore'
 import { useToast } from 'vue-toastification'
 
 import AppCard from '@/components/ui/AppCard.vue'
@@ -236,6 +242,7 @@ const itemStore = useItemStore()
 const unitStore = useUnitStore()
 const categoryStore = useCategoryStore()
 const currencyStore = useCurrencyStore()
+const settingStore = useSettingStore()
 const toast = useToast()
 
 const isEditMode = computed(() => !!route.params.id)
@@ -269,7 +276,9 @@ const hasTabErrors = (tabId) => {
 
   switch (tabId) {
     case 'general':
-      return Boolean(errors.category_id || errors.base_unit_id || errors.expiry_date)
+      return Boolean(
+        errors.category_id || errors.base_unit_id || errors.expiry_date || errors.track_batches,
+      )
     case 'units':
       return Boolean(errors.units)
     case 'components':
@@ -294,6 +303,7 @@ const getInitialFormState = () => ({
   base_unit_id: null,
   is_active: true,
   is_composite: false,
+  track_batches: true,
   expiry_date: null,
   components: [],
   units: [],
@@ -305,6 +315,7 @@ onMounted(async () => {
   itemStore.validationErrors = null
 
   await Promise.all([
+    settingStore.fetchRuntimeSettings(),
     unitStore.fetchUnits(1, { is_active: 1 }),
     itemStore.fetchPriceLists(),
     currencyStore.fetchCurrencies(),
@@ -334,6 +345,14 @@ onMounted(async () => {
       form.base_unit_id = rawItem.base_unit_id
       form.is_active = !!rawItem.is_active
       form.is_composite = !!rawItem.is_composite
+
+      const canTrackBatches = form.item_type === 'product' && !form.is_composite
+      form.track_batches = canTrackBatches
+        ? rawItem.track_batches !== undefined && rawItem.track_batches !== null
+          ? Boolean(rawItem.track_batches)
+          : true
+        : false
+
       form.expiry_date = rawItem.expiry_date || null
 
       form.components = (rawItem.components || []).map((comp) => ({
@@ -378,10 +397,13 @@ const setItemType = (type) => {
   form.item_type = type
   if (type !== 'product') {
     form.is_composite = false
+    form.track_batches = false
     form.components = []
     if (activeTab.value === 'components') {
       activeTab.value = 'general'
     }
+  } else if (!form.is_composite && !isEditMode.value) {
+    form.track_batches = true
   }
 }
 
@@ -389,10 +411,14 @@ const toggleComposite = () => {
   form.is_composite = !form.is_composite
   if (!form.is_composite) {
     form.components = []
+    if (form.item_type === 'product' && !isEditMode.value) {
+      form.track_batches = true
+    }
     if (activeTab.value === 'components') {
       activeTab.value = 'general'
     }
   } else {
+    form.track_batches = false
     activeTab.value = 'components'
   }
 }
@@ -415,6 +441,7 @@ const resetForm = () => {
   const preservedCategoryPath = form.category_path
   const preservedBaseUnitId = form.base_unit_id
   const preservedCurrencyId = form.purchase_currency_id
+  const preservedTrackBatches = form.track_batches
 
   const defaultPrices = itemStore.priceLists.map((pl) => ({
     price_list_id: pl.id,
@@ -428,6 +455,7 @@ const resetForm = () => {
   freshState.category_path = preservedCategoryPath
   freshState.base_unit_id = preservedBaseUnitId
   freshState.purchase_currency_id = preservedCurrencyId
+  freshState.track_batches = Boolean(preservedTrackBatches)
 
   if (preservedBaseUnitId) {
     freshState.units = [
@@ -465,6 +493,11 @@ const resetForm = () => {
 }
 
 const preparePayload = () => {
+  const isTrackBatchesEligible = form.item_type === 'product' && !form.is_composite
+  const effectiveTrackBatches = isTrackBatchesEligible ? Boolean(form.track_batches) : false
+  const isNewBatchTrackedItem =
+    !isEditMode.value && settingStore.isBatchesEnabled && effectiveTrackBatches
+
   return {
     name: form.name,
     item_type: form.item_type,
@@ -478,7 +511,8 @@ const preparePayload = () => {
     base_unit_id: form.base_unit_id,
     is_active: form.is_active ? 1 : 0,
     is_composite: form.is_composite ? 1 : 0,
-    expiry_date: form.expiry_date || null,
+    track_batches: effectiveTrackBatches ? 1 : 0,
+    expiry_date: isNewBatchTrackedItem ? null : form.expiry_date || null,
 
     components: form.is_composite
       ? form.components.map((comp) => ({
@@ -539,9 +573,17 @@ const submitForm = async () => {
   } catch (err) {
     if (err.response?.status === 422) {
       const nameError = itemStore.validationErrors?.name?.[0]
+      const batchTrackError = itemStore.validationErrors?.track_batches?.[0]
       const errorMessage =
-        nameError || itemStore.error || 'عفواً، يرجى مراجعة وتصحيح أخطاء التحقق بالبيانات المدخلة.'
+        nameError ||
+        batchTrackError ||
+        itemStore.error ||
+        'عفواً، يرجى مراجعة وتصحيح أخطاء التحقق بالبيانات المدخلة.'
       toast.error(errorMessage)
+
+      if (batchTrackError && !nameError) {
+        activeTab.value = 'general'
+      }
 
       // في حال كان الخطأ متعلقاً باسم الصنف، يتم نقل التركيز والتمرير السلس لحقل الاسم مباشرة
       if (nameError) {

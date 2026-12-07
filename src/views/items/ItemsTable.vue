@@ -1,3 +1,4 @@
+<!--src/views/items/ItemsTable.vue-->
 <template>
   <AppCard>
     <AppTable
@@ -7,19 +8,37 @@
       :row-clickable="true"
       @row-click="$emit('row-clicked', $event)"
     >
-      <!-- 1. عمود اسم الصنف والقسم التابع له مع شارة الصنف التجميعي -->
+      <!-- 1. عمود اسم الصنف والقسم التابع له مع شارة التجميع وحالة التشغيلات -->
       <template #cell-item_info="{ item }">
         <div class="flex flex-col gap-0.5 py-1">
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
             <span class="font-bold text-text-primary text-base leading-tight">
               {{ item.name }}
             </span>
+
             <span
               v-if="item.is_composite"
               class="px-1.5 py-0.5 text-[10px] font-black bg-fuchsia-500/10 text-fuchsia-400 border border-fuchsia-500/20 rounded"
             >
               تجميعي
             </span>
+
+            <template v-if="isBatchesEnabled && item.item_type === 'product' && !item.is_composite">
+              <span
+                v-if="!itemUsesBatchTracking(item)"
+                class="px-1.5 py-0.5 text-[10px] font-bold bg-surface-ground text-text-muted border border-dashed border-surface-border rounded"
+                title="هذا الصنف مستثنى من تتبع التشغيلات وتواريخ الصلاحية"
+              >
+                بدون تشغيلة
+              </span>
+              <span
+                v-else-if="getBatchesCount(item) > 0"
+                class="px-1.5 py-0.5 text-[10px] font-mono font-bold bg-info/10 text-info border border-info/25 rounded"
+                title="عدد التشغيلات النشطة المتوفرة في المستودع المحدد"
+              >
+                {{ getBatchesCount(item) }} تشغيلة
+              </span>
+            </template>
           </div>
           <span v-if="item.category_name" class="text-xs text-text-muted">
             قسم: {{ item.category_name }}
@@ -63,11 +82,34 @@
         </span>
       </template>
 
-      <!-- 6. عمود تاريخ الصلاحية -->
+      <!-- 6. عمود تاريخ الصلاحية (أو أقرب صلاحية نشطة عند تفعيل نظام التشغيلات) -->
       <template #cell-expiry_date_info="{ item }">
-        <span class="text-xs font-bold text-text-secondary font-mono tracking-wider">
-          {{ item.expiry_date || '-' }}
-        </span>
+        <template v-if="!isBatchesEnabled">
+          <span class="text-xs font-bold text-text-secondary font-mono tracking-wider">
+            {{ item.expiry_date || '-' }}
+          </span>
+        </template>
+
+        <template v-else>
+          <span
+            v-if="!itemUsesBatchTracking(item)"
+            class="text-[11px] text-text-muted/70 font-medium select-none"
+          >
+            —
+          </span>
+          <div
+            v-else-if="formatExpiryDate(item.expiry_date)"
+            class="inline-flex items-center gap-1"
+          >
+            <span
+              :class="getExpiryBadgeClass(item.expiry_date)"
+              :title="getExpiryTooltip(item.expiry_date)"
+            >
+              {{ formatExpiryDate(item.expiry_date) }}
+            </span>
+          </div>
+          <span v-else class="text-xs text-text-muted font-mono">-</span>
+        </template>
       </template>
 
       <!-- 7. عمود مصفوفة الوحدات -->
@@ -174,8 +216,9 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/authStore'
+import { useSettingStore } from '@/stores/settingStore'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppTable from '@/components/ui/AppTable.vue'
 import AppPagination from '@/components/ui/AppPagination.vue'
@@ -190,6 +233,77 @@ defineProps({
 defineEmits(['page-change', 'edit-item', 'delete-item', 'row-clicked', 'edit-reorder-level'])
 
 const authStore = useAuthStore()
+const settingStore = useSettingStore()
+
+const isBatchesEnabled = computed(() => settingStore.isBatchesEnabled)
+const expiryWarningDays = computed(() => settingStore.expiryWarningDays)
+
+onMounted(() => {
+  settingStore.fetchRuntimeSettings()
+})
+
+const itemUsesBatchTracking = (item) => {
+  if (!isBatchesEnabled.value || !item) return false
+  if (typeof item.uses_batch_tracking === 'boolean') return item.uses_batch_tracking
+  if (item.item_type === 'service' || item.is_composite) return false
+  if (item.track_batches === false || item.track_batches === 0) return false
+  return true
+}
+
+const getBatchesCount = (item) => {
+  if (Array.isArray(item?.batches)) {
+    return item.batches.length
+  }
+  return 0
+}
+
+const formatExpiryDate = (dateVal) => {
+  if (!dateVal) return ''
+  return String(dateVal).substring(0, 10)
+}
+
+const getLocalTodayDate = () => {
+  const now = new Date()
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+const getExpiryState = (dateVal) => {
+  const iso = formatExpiryDate(dateVal)
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null
+
+  const todayStr = getLocalTodayDate()
+  if (iso < todayStr) return 'expired'
+
+  const [y, m, d] = iso.split('-').map(Number)
+  const [ty, tm, td] = todayStr.split('-').map(Number)
+  const diffDays = Math.floor((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86400000)
+
+  if (diffDays <= expiryWarningDays.value) return 'expiring_soon'
+  return 'valid'
+}
+
+const getExpiryBadgeClass = (dateVal) => {
+  const state = getExpiryState(dateVal)
+  if (state === 'expired') {
+    return 'px-2 py-0.5 text-[11px] font-mono font-bold rounded-md bg-danger/10 text-danger border border-danger/30'
+  }
+  if (state === 'expiring_soon') {
+    return 'px-2 py-0.5 text-[11px] font-mono font-bold rounded-md bg-warning/10 text-warning border border-warning/30'
+  }
+  return 'text-xs font-bold text-text-secondary font-mono tracking-wider'
+}
+
+const getExpiryTooltip = (dateVal) => {
+  const state = getExpiryState(dateVal)
+  if (state === 'expired') return 'أقرب تشغيلة منتهية الصلاحية'
+  if (state === 'expiring_soon') {
+    return `أقرب تشغيلة تنتهي خلال ${expiryWarningDays.value} يوماً`
+  }
+  return 'أقرب تاريخ صلاحية نشط في المستودع'
+}
 
 const tableHeaders = computed(() => {
   const headers = [
@@ -199,7 +313,10 @@ const tableHeaders = computed(() => {
     { key: 'base_unit_info', label: 'الوحدة الصغرى' },
     { key: 'current_stock_info', label: 'الرصيد المتاح', class: 'font-bold' },
     { key: 'reorder_level_info', label: 'حد الطلب', class: 'font-bold' },
-    { key: 'expiry_date_info', label: 'تاريخ الصلاحية' },
+    {
+      key: 'expiry_date_info',
+      label: isBatchesEnabled.value ? 'أقرب صلاحية' : 'تاريخ الصلاحية',
+    },
     { key: 'matrix_units', label: 'مصفوفة الوحدات', class: 'max-w-md' },
     { key: 'status', label: 'الحالة' },
   ]

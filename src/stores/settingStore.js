@@ -1,26 +1,138 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import settingService from '@/services/settingService'
+
+function toBoolean(value, fallback = false) {
+  if (typeof value === 'boolean') return value
+  if (value === 1 || value === '1' || value === 'true') return true
+  if (value === 0 || value === '0' || value === 'false') return false
+  return fallback
+}
+
+function toPositiveInteger(value, fallback = 90) {
+  const num = Number(value)
+  return Number.isFinite(num) && num >= 0 ? Math.trunc(num) : fallback
+}
 
 export const useSettingStore = defineStore('setting', () => {
   // --- State ---
   const settings = ref([])
   const groupedSettings = ref({})
+  const runtimeSettings = ref({
+    inventory_enable_batches: false,
+    inventory_expiry_warning_days: 90,
+    inventory_block_expired_sale: true,
+  })
+  const runtimeLoaded = ref(false)
+  const runtimeLoading = ref(false)
   const loading = ref(false)
   const saving = ref(false)
   const error = ref(null)
   const validationErrors = ref(null)
 
+  let runtimePromise = null
+
+  // --- Computed Runtime Getters ---
+  const isBatchesEnabled = computed(() => Boolean(runtimeSettings.value.inventory_enable_batches))
+  const expiryWarningDays = computed(() =>
+    toPositiveInteger(runtimeSettings.value.inventory_expiry_warning_days, 90),
+  )
+  const blockExpiredSale = computed(() =>
+    Boolean(runtimeSettings.value.inventory_block_expired_sale),
+  )
+
+  // --- Internal Helpers ---
+  function syncRuntimeFromSettings(settingsList) {
+    if (!Array.isArray(settingsList) || settingsList.length === 0) return
+
+    const map = new Map(settingsList.map((item) => [item.key, item.value]))
+
+    if (map.has('inventory_enable_batches')) {
+      runtimeSettings.value.inventory_enable_batches = toBoolean(
+        map.get('inventory_enable_batches'),
+        false,
+      )
+      runtimeLoaded.value = true
+    }
+
+    if (map.has('inventory_expiry_warning_days')) {
+      runtimeSettings.value.inventory_expiry_warning_days = toPositiveInteger(
+        map.get('inventory_expiry_warning_days'),
+        90,
+      )
+    }
+
+    if (map.has('inventory_block_expired_sale')) {
+      runtimeSettings.value.inventory_block_expired_sale = toBoolean(
+        map.get('inventory_block_expired_sale'),
+        true,
+      )
+    }
+  }
+
   // --- Getters / Helper ---
   /**
    * استرجاع قيمة إعداد محدد مباشرة بواسطة المفتاح مع دعم قيمة افتراضية
+   * يبحث أولاً في الإعدادات الكاملة ثم في إعدادات التشغيل العامة
    */
   function get(key, defaultValue = null) {
     const item = settings.value.find((s) => s.key === key)
-    return item && item.value !== null && item.value !== undefined ? item.value : defaultValue
+    if (item && item.value !== null && item.value !== undefined) {
+      return item.value
+    }
+
+    if (Object.prototype.hasOwnProperty.call(runtimeSettings.value, key)) {
+      const runtimeVal = runtimeSettings.value[key]
+      if (runtimeVal !== null && runtimeVal !== undefined) {
+        return runtimeVal
+      }
+    }
+
+    return defaultValue
   }
 
   // --- Actions ---
+  /**
+   * جلب إعدادات التشغيل العامة غير الحساسة مرة واحدة وتخزينها لجميع الشاشات
+   */
+  async function fetchRuntimeSettings(force = false) {
+    if (runtimeLoaded.value && !force) {
+      return runtimeSettings.value
+    }
+
+    if (runtimePromise && !force) {
+      return runtimePromise
+    }
+
+    runtimeLoading.value = true
+
+    const request = settingService
+      .getRuntimeSettings()
+      .then((response) => {
+        const data = response.data?.data || {}
+        runtimeSettings.value = {
+          inventory_enable_batches: toBoolean(data.inventory_enable_batches, false),
+          inventory_expiry_warning_days: toPositiveInteger(data.inventory_expiry_warning_days, 90),
+          inventory_block_expired_sale: toBoolean(data.inventory_block_expired_sale, true),
+        }
+        runtimeLoaded.value = true
+        return runtimeSettings.value
+      })
+      .catch((err) => {
+        console.error('فشل في جلب إعدادات التشغيل العامة:', err)
+        return runtimeSettings.value
+      })
+      .finally(() => {
+        if (runtimePromise === request) {
+          runtimeLoading.value = false
+          runtimePromise = null
+        }
+      })
+
+    runtimePromise = request
+    return request
+  }
+
   /**
    * جلب الإعدادات من الخادم وتخزينها بالشكل المسطح والمبوب
    */
@@ -31,6 +143,7 @@ export const useSettingStore = defineStore('setting', () => {
       const response = await settingService.getSettings(group)
       settings.value = response.data.data || []
       groupedSettings.value = response.data.grouped || {}
+      syncRuntimeFromSettings(settings.value)
       return response.data
     } catch (err) {
       error.value = 'فشل في جلب إعدادات النظام.'
@@ -54,6 +167,7 @@ export const useSettingStore = defineStore('setting', () => {
       })
       settings.value = response.data.data || []
       groupedSettings.value = response.data.grouped || {}
+      syncRuntimeFromSettings(settings.value)
       return response.data
     } catch (err) {
       if (err.response?.status === 422) {
@@ -70,11 +184,18 @@ export const useSettingStore = defineStore('setting', () => {
   return {
     settings,
     groupedSettings,
+    runtimeSettings,
+    runtimeLoaded,
+    runtimeLoading,
+    isBatchesEnabled,
+    expiryWarningDays,
+    blockExpiredSale,
     loading,
     saving,
     error,
     validationErrors,
     get,
+    fetchRuntimeSettings,
     fetchSettings,
     updateSettings,
   }

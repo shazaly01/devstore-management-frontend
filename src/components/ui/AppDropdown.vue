@@ -1,7 +1,11 @@
 <!--src/components/ui/AppDropdown.vue-->
 <template>
   <div class="relative w-full">
-    <label v-if="label" :for="id" class="block text-sm font-medium mb-1 text-text-secondary">
+    <label
+      v-if="label"
+      :for="id"
+      :class="['block text-xs font-semibold text-text-muted tracking-wide mb-1.5', labelClass]"
+    >
       {{ label }}
     </label>
 
@@ -26,23 +30,24 @@
             'w-full inline-flex relative cursor-pointer select-none items-center h-full',
             props.variant === 'sales'
               ? 'bg-transparent border-0 shadow-none outline-none ring-0'
-              : 'bg-surface-section border border-surface-border transition-colors duration-200 rounded-md shadow-sm hover:border-primary',
+              : 'bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 shadow-inner transition-all duration-200 rounded-md hover:border-primary/50',
             state.focused && props.variant !== 'sales'
-              ? 'border-primary ring-2 ring-primary/20 outline-none'
+              ? 'bg-surface-section border-primary ring-2 ring-primary/20 shadow-sm outline-none'
               : '',
             disabled ? 'opacity-60 cursor-not-allowed pointer-events-none bg-surface-ground' : '',
           ],
         }),
         input: {
           class: [
-            'w-full bg-transparent border-0 focus:outline-none text-xs font-bold text-text-primary placeholder:text-text-muted',
-            props.variant === 'sales' ? 'p-0 pr-1' : 'p-2',
+            'w-full bg-transparent border-0 focus:outline-none transition-colors',
+            hasValue ? 'font-bold text-text-primary' : 'font-normal text-text-muted/60',
+            props.variant === 'sales' ? 'p-0 pr-1 text-xs' : 'py-2 px-3 text-sm',
           ],
         },
         trigger: {
           class: [
             'flex items-center justify-center shrink-0 text-text-muted',
-            props.variant === 'sales' ? 'w-6 h-full' : 'w-12',
+            props.variant === 'sales' ? 'w-6 h-full' : 'w-10',
           ],
         },
         clearIcon: {
@@ -61,7 +66,7 @@
         },
         filterInput: {
           class: [
-            'w-full p-2 border border-surface-border rounded-md bg-surface-section text-text-primary placeholder:text-text-muted focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary text-xs font-medium',
+            'w-full p-2 border border-surface-border rounded-md bg-surface-section text-text-primary placeholder:text-text-muted/60 placeholder:font-normal focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary text-sm font-semibold',
           ],
         },
         list: {
@@ -86,6 +91,7 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import Dropdown from 'primevue/dropdown'
 
 const props = defineProps({
@@ -100,10 +106,15 @@ const props = defineProps({
   required: { type: Boolean, default: false },
   showClear: { type: Boolean, default: true },
   disabled: { type: Boolean, default: false },
+  labelClass: { type: String, default: '' },
   variant: { type: String, default: 'default' },
 })
 
 defineEmits(['update:modelValue'])
+
+const hasValue = computed(() => {
+  return props.modelValue !== null && props.modelValue !== undefined && props.modelValue !== ''
+})
 </script>
 
 <style scoped>

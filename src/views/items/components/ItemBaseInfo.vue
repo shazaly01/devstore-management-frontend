@@ -5,7 +5,10 @@
     <div class="max-w-2xl mx-auto space-y-4 py-1">
       <!-- 1. التصنيف الشجري للصنف -->
       <div>
-        <label for="item-category" class="block text-xs font-bold text-text-secondary mb-1.5">
+        <label
+          for="item-category"
+          class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
+        >
           التصنيف الشجري للصنف
         </label>
         <AppDropdown
@@ -28,7 +31,10 @@
 
       <!-- 2. الوحدة الأساسية الصغرى (قاعدة الجرد) -->
       <div>
-        <label for="item-base-unit" class="block text-xs font-bold text-text-secondary mb-1.5">
+        <label
+          for="item-base-unit"
+          class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
+        >
           الوحدة الأساسية الصغرى (قاعدة الجرد) <span class="text-danger">*</span>
         </label>
         <AppDropdown
@@ -54,10 +60,13 @@
       </div>
 
       <!-- 3. شريط العملة المرجعية وسعر صرف اليوم للصنف -->
-      <div class="p-3 bg-surface-ground/50 rounded-xl border border-surface-border space-y-3">
+      <div class="p-3 bg-surface-ground/35 rounded-xl border border-surface-border space-y-3">
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
           <div class="flex-1">
-            <label for="purchase-currency" class="block text-xs font-bold text-text-secondary mb-1">
+            <label
+              for="purchase-currency"
+              class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
+            >
               العملة المرجعية للتكلفة
             </label>
             <AppDropdown
@@ -71,7 +80,10 @@
 
           <!-- سعر صرف اليوم للصنف (يظهر فور اختيار عملة أجنبية ويظل ثابتاً بين الأصناف) -->
           <div v-if="isForeignCurrency" class="w-full sm:w-44">
-            <label for="custom-rate" class="block text-xs font-bold text-primary mb-1">
+            <label
+              for="custom-rate"
+              class="block text-xs font-semibold text-primary tracking-wide mb-1.5"
+            >
               سعر الصرف للصنف
             </label>
             <AppInput
@@ -80,7 +92,7 @@
               step="0.01"
               :model-value="activeExchangeRate"
               @update:model-value="handleRateAdjustment"
-              input-class="h-10 text-xs font-bold font-mono text-center"
+              input-class="h-10 font-mono text-center"
             />
           </div>
         </div>
@@ -89,15 +101,15 @@
       <!-- 4. كبسولة التسعير التبادلي المزدوج (أجنبي ⇄ محلي) وهامش وسعر البيع -->
       <div
         v-if="props.formState.base_unit_id"
-        class="p-4 bg-surface-ground/30 rounded-xl border border-primary/20 space-y-3.5"
+        class="pricing-focus-card p-4 rounded-xl space-y-3.5"
       >
-        <div class="flex items-center justify-between border-b border-surface-border/60 pb-2">
+        <div class="flex items-center justify-between border-b border-primary/20 pb-2.5">
           <span class="text-xs font-black text-text-primary flex items-center gap-1.5">
             <span>⚡</span>
             <span>تسعير الوحدة الأساسية [{{ baseUnitName }}]</span>
           </span>
           <span
-            class="text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded select-none"
+            class="text-[10px] font-bold text-primary bg-primary/15 border border-primary/25 px-2.5 py-0.5 rounded-md select-none"
           >
             احتساب تبادلي فوري
           </span>
@@ -110,8 +122,8 @@
             :label="`تكلفة الشراء بـ (${selectedCurrencyInfo?.name || 'العملة المرجعية'})`"
             :model-value="baseUnitForeignCost"
             :precision="4"
-            label-class="!text-xs !font-bold !text-primary !mb-1"
-            input-class="!h-10 !px-3 !text-xs !font-mono !font-bold !text-right !bg-surface-section !border-surface-border focus:!border-primary"
+            label-class="!text-xs !font-semibold !text-primary !mb-1.5"
+            input-class="!h-10 !font-mono !text-right"
             @update:model-value="handleForeignCostInput"
           />
         </div>
@@ -123,8 +135,8 @@
             label="تكلفة الشراء بالعملة المحلية"
             :model-value="baseUnitCost"
             :precision="2"
-            label-class="!text-xs !font-bold !text-text-secondary !mb-1"
-            input-class="!h-10 !px-3 !text-xs !font-mono !font-bold !text-right !bg-surface-section !border-surface-border focus:!border-primary"
+            label-class="!text-xs !font-semibold !text-text-muted !mb-1.5"
+            input-class="!h-10 !font-mono !text-right"
             @update:model-value="handleLocalCostInput"
           />
         </div>
@@ -133,24 +145,25 @@
         <div>
           <label
             for="direct-profit-margin"
-            class="block text-xs font-bold text-text-secondary mb-1"
+            class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
           >
             هامش الربح المستهدف (%)
           </label>
-          <div class="relative">
+          <div class="relative w-32">
             <AppInput
               id="direct-profit-margin"
               :model-value="props.formState.profit_margin"
               @update:model-value="(val) => updateProfitMargin(val ? Number(val) : 0)"
               type="number"
+              dir="ltr"
               min="0"
               max="1000"
               step="0.01"
               placeholder="0.00"
-              input-class="h-10 text-xs font-bold font-mono text-center pr-3 pl-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              input-class="h-10 font-mono text-right pr-3 pl-7 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             />
             <span
-              class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-text-muted pointer-events-none select-none"
+              class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-text-muted pointer-events-none select-none"
             >
               %
             </span>
@@ -164,19 +177,19 @@
             label="سعر بيع الجمهور المعتمد"
             :model-value="baseUnitPrice"
             :precision="2"
-            label-class="!text-xs !font-bold !text-primary !mb-1"
-            input-class="!h-10 !px-3 !text-xs !font-mono !font-bold !text-right !bg-surface-section !border-primary/50 focus:!border-primary ring-1 ring-primary/20"
+            label-class="!text-xs !font-semibold !text-primary !mb-1.5"
+            input-class="!h-10 !font-mono !text-right !border-primary/50 focus:!border-primary ring-1 ring-primary/20"
             @update:model-value="handleDirectPriceInput"
           />
         </div>
       </div>
 
       <!-- 5. الباركود السريع المباشر للوحدة الأساسية -->
-      <div class="p-3.5 bg-surface-ground/40 rounded-xl border border-surface-border space-y-2">
+      <div class="p-3.5 bg-surface-ground/30 rounded-xl border border-surface-border space-y-2">
         <div class="flex items-center justify-between">
           <label
             for="quick-barcode-input"
-            class="text-xs font-bold text-text-secondary flex items-center gap-1.5"
+            class="text-xs font-semibold text-text-muted tracking-wide flex items-center gap-1.5"
           >
             <span>🏷️</span>
             <span>الباركود السريع (يدعم الإسكانر مباشرة)</span>
@@ -198,10 +211,10 @@
               type="text"
               :disabled="!props.formState.base_unit_id"
               placeholder="امسح الباركود بالإسكانر أو اكتب الرقم واضغط Enter..."
-              class="block w-full h-10 pr-3 pl-16 border border-surface-border rounded-lg bg-surface-section text-text-primary text-xs font-mono font-bold outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all disabled:opacity-50 disabled:bg-surface-ground"
+              class="block w-full h-10 pr-3 pl-16 border border-surface-border/90 rounded-lg bg-surface-ground/75 dark:bg-surface-ground/90 text-text-primary placeholder:text-text-muted/60 placeholder:font-normal text-sm font-mono font-bold shadow-inner outline-none hover:border-primary/50 focus:bg-surface-section focus:ring-2 focus:ring-primary/20 focus:border-primary focus:shadow-sm transition-all disabled:opacity-50 disabled:bg-surface-ground"
             />
             <span
-              class="absolute left-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-text-muted bg-surface-ground px-1.5 py-0.5 rounded border border-surface-border pointer-events-none select-none"
+              class="absolute left-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-text-muted bg-surface-section px-1.5 py-0.5 rounded border border-surface-border pointer-events-none select-none"
             >
               Enter ↩
             </span>
@@ -239,9 +252,99 @@
         </div>
       </div>
 
-      <!-- 6. تاريخ انتهاء الصلاحية (اختياري) -->
-      <div>
-        <label for="expiry-date" class="block text-xs font-bold text-text-secondary mb-1.5">
+      <!-- 6. التحكم في التشغيلات وتاريخ الصلاحية -->
+      <!-- أ. مفتاح تتبع التشغيلات (يظهر فقط عند تفعيل نظام الباتشات وللأصناف المخزنية غير التجميعية) -->
+      <div v-if="canConfigureBatches" class="space-y-2">
+        <div
+          class="flex items-center justify-between gap-3 p-3.5 bg-surface-ground/40 border rounded-xl transition-all"
+          :class="
+            props.formState.track_batches
+              ? 'border-info/40 bg-info/5'
+              : 'border-surface-border hover:border-primary/40'
+          "
+        >
+          <div class="space-y-1 flex-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <label
+                @click="toggleTrackBatches"
+                class="text-xs font-bold text-text-primary cursor-pointer select-none"
+              >
+                تتبع التشغيلات وتواريخ الصلاحية (Batches)
+              </label>
+              <span
+                class="text-[10px] font-bold px-2 py-0.5 rounded-full border transition-colors"
+                :class="
+                  props.formState.track_batches
+                    ? 'bg-info/15 text-info border-info/30'
+                    : 'bg-surface-section text-text-muted border-surface-border'
+                "
+              >
+                {{
+                  props.formState.track_batches ? 'مفعّل — خاضع للتشغيلات' : 'معطّل — بدون تشغيلة'
+                }}
+              </span>
+            </div>
+            <p class="text-[11px] text-text-muted leading-relaxed">
+              اتركه مفعّلاً للأدوية والمستلزمات ذات الصلاحية، وعطّله للأجهزة الطبية والأصناف المعمرة
+              التي لا تتطلب رقم تشغيلة.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            dir="ltr"
+            role="switch"
+            :aria-checked="!!props.formState.track_batches"
+            @click="toggleTrackBatches"
+            :class="
+              props.formState.track_batches ? 'bg-primary' : 'bg-surface-border dark:bg-slate-700'
+            "
+            class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-2xs"
+          >
+            <span
+              :class="props.formState.track_batches ? 'translate-x-5' : 'translate-x-0'"
+              class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+            />
+          </button>
+        </div>
+
+        <div v-if="validationErrors && validationErrors.track_batches" class="space-y-0.5 pr-1">
+          <p
+            v-for="(err, i) in validationErrors.track_batches"
+            :key="i"
+            class="text-danger text-xs font-bold"
+          >
+            {{ err }}
+          </p>
+        </div>
+
+        <!-- مؤشر معلوماتي للقراءة فقط بدل الإدخال اليدوي للصلاحية عندما يكون الصنف خاضعاً للتشغيلات -->
+        <div
+          v-if="isBatchTrackedItem"
+          class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-surface-ground/50 border border-dashed border-surface-border text-xs"
+        >
+          <span class="text-text-secondary font-medium">
+            {{
+              isEditMode && formattedReadOnlyExpiry
+                ? 'أقرب تاريخ صلاحية نشط في المخزون (يُحدّث تلقائياً من التشغيلات):'
+                : 'تُدار أرقام التشغيلات وتواريخ الصلاحية لهذا الصنف تلقائياً عبر فواتير المشتريات وحركات المخزون.'
+            }}
+          </span>
+          <span
+            v-if="isEditMode && formattedReadOnlyExpiry"
+            class="px-2.5 py-0.5 rounded-md bg-info/10 text-info border border-info/25 font-mono font-bold"
+          >
+            {{ formattedReadOnlyExpiry }}
+          </span>
+        </div>
+      </div>
+
+      <!-- ب. تاريخ انتهاء الصلاحية اليدوي (للعملاء القدامى أو للأصناف غير الخاضعة للتشغيلات) -->
+      <div v-if="!isBatchTrackedItem">
+        <label
+          for="expiry-date"
+          class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
+        >
           تاريخ انتهاء الصلاحية (اختياري)
         </label>
         <AppInput
@@ -249,7 +352,7 @@
           :model-value="props.formState.expiry_date"
           @update:model-value="(val) => updateField('expiry_date', val)"
           type="date"
-          input-class="h-10 text-xs font-bold"
+          input-class="h-10"
         />
         <div v-if="validationErrors && validationErrors.expiry_date" class="mt-1 space-y-0.5">
           <p
@@ -272,6 +375,7 @@ import { useItemStore } from '@/stores/itemStore'
 import { useUnitStore } from '@/stores/unitStore'
 import { useCategoryStore } from '@/stores/categoryStore'
 import { useCurrencyStore } from '@/stores/currencyStore'
+import { useSettingStore } from '@/stores/settingStore'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
 
@@ -292,10 +396,25 @@ const itemStore = useItemStore()
 const unitStore = useUnitStore()
 const categoryStore = useCategoryStore()
 const currencyStore = useCurrencyStore()
+const settingStore = useSettingStore()
 const toast = useToast()
 
 const { validationErrors } = storeToRefs(itemStore)
 const isEditMode = computed(() => !!route.params.id)
+const isBatchesEnabled = computed(() => settingStore.isBatchesEnabled)
+const canConfigureBatches = computed(
+  () =>
+    isBatchesEnabled.value &&
+    props.formState.item_type === 'product' &&
+    !props.formState.is_composite,
+)
+const isBatchTrackedItem = computed(
+  () => canConfigureBatches.value && Boolean(props.formState.track_batches),
+)
+const formattedReadOnlyExpiry = computed(() =>
+  props.formState.expiry_date ? String(props.formState.expiry_date).substring(0, 10) : '',
+)
+
 const quickBarcode = ref('')
 const customExchangeRate = ref(null)
 
@@ -688,6 +807,25 @@ const removeQuickBarcode = (index) => {
     ...props.formState,
     units: clonedUnits,
   })
+}
+
+/**
+ * 9. تبديل حالة تتبع التشغيلات للصنف مع تصفير الصلاحية اليدوية عند التفعيل في وضع الإنشاء
+ */
+const toggleTrackBatches = () => {
+  const nextVal = !props.formState.track_batches
+  emit('clear-error', 'track_batches')
+
+  const nextState = {
+    ...props.formState,
+    track_batches: nextVal,
+  }
+
+  if (nextVal && !isEditMode.value) {
+    nextState.expiry_date = null
+  }
+
+  emit('update:formState', nextState)
 }
 
 const updateField = (field, value) => {

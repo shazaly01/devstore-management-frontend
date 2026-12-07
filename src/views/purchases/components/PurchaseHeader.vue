@@ -431,53 +431,94 @@
       </div>
     </div>
 
-    <!-- الصف الرابع الشرطي: اختيار الفاتورة الأصلية في حال المرتجع -->
+    <!-- الصف الرابع الشرطي: اختيار الفاتورة الأصلية وجلب أصنافها في حال المرتجع -->
     <div
       v-if="formData.invoice_type === 'return'"
       key="purchase-parent-invoice-container"
       class="relative w-full animate-fade-in"
     >
-      <div
-        class="relative w-full h-9 bg-primary/10 border border-dashed border-primary/40 rounded-lg flex items-center"
-        :class="{ 'opacity-65 pointer-events-none': isReadOnly }"
-      >
-        <span
-          class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <div
+          class="relative flex-1 h-9 bg-primary/10 border border-dashed border-primary/40 rounded-lg flex items-center"
+          :class="{ 'opacity-65 pointer-events-none': isReadOnly }"
         >
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <span
+            class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+              />
+            </svg>
+          </span>
+
+          <select
+            v-model="formData.parent_id"
+            :disabled="!formData.supplier_id || isReadOnly"
+            class="block w-full h-full pr-8 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <option :value="null" class="bg-surface-section text-text-muted">
+              {{
+                formData.supplier_id ? 'اختر مستند الشراء المؤكد الأم...' : 'حدد المورد أولاً...'
+              }}
+            </option>
+            <option
+              v-for="invoice in originalInvoices"
+              :key="invoice.id"
+              :value="invoice.id"
+              class="bg-surface-section text-text-primary"
+            >
+              {{ invoice.invoice_number || `#${invoice.id}` }} -
+              {{ String(invoice.invoice_date || '').split(' ')[0] }}
+            </option>
+          </select>
+
+          <span
+            class="absolute left-3 inset-y-0 flex items-center text-text-muted pointer-events-none text-[9px]"
+          >
+            ▼
+          </span>
+        </div>
+
+        <button
+          v-if="!isReadOnly && formData.parent_id"
+          type="button"
+          :disabled="loadingParentItems"
+          @click="emit('load-parent-items')"
+          class="h-9 px-3.5 rounded-lg bg-primary hover:bg-primary-dark text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-2xs transition-all active:scale-95 whitespace-nowrap cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+          title="تعبئة جدول المرتجع بأصناف وتشغيلات الفاتورة الأصلية بضغطة واحدة"
+        >
+          <svg
+            v-if="loadingParentItems"
+            class="w-3.5 h-3.5 animate-spin"
+            fill="none"
+            viewBox="0 0 24 24"
+          >
+            <circle
+              class="opacity-25"
+              cx="12"
+              cy="12"
+              r="10"
+              stroke="currentColor"
+              stroke-width="4"
+            />
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z" />
+          </svg>
+          <svg v-else class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path
               stroke-linecap="round"
               stroke-linejoin="round"
               stroke-width="2"
-              d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
             />
           </svg>
-        </span>
-
-        <select
-          v-model="formData.parent_id"
-          :disabled="!formData.supplier_id || isReadOnly"
-          class="block w-full h-full pr-8 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-        >
-          <option :value="null" class="bg-surface-section text-text-muted">
-            {{ formData.supplier_id ? 'اختر مستند الشراء المؤكد الأم...' : 'حدد المورد أولاً...' }}
-          </option>
-          <option
-            v-for="invoice in originalInvoices"
-            :key="invoice.id"
-            :value="invoice.id"
-            class="bg-surface-section text-text-primary"
-          >
-            {{ invoice.invoice_number || `#${invoice.id}` }} -
-            {{ String(invoice.invoice_date || '').split(' ')[0] }}
-          </option>
-        </select>
-
-        <span
-          class="absolute left-3 inset-y-0 flex items-center text-text-muted pointer-events-none text-[9px]"
-        >
-          ▼
-        </span>
+          <span>{{
+            loadingParentItems ? 'جاري جلب الأصناف...' : 'جلب أصناف الفاتورة الأصلية'
+          }}</span>
+        </button>
       </div>
       <p v-if="getFieldError('parent_id')" class="text-danger text-[10px] font-bold mt-0.5 pr-1">
         {{ getFieldError('parent_id') }}
@@ -502,7 +543,10 @@ const formData = defineModel({ type: Object, required: true })
 const props = defineProps({
   validationErrors: { type: Object, default: () => null },
   isReadOnly: { type: Boolean, default: false },
+  loadingParentItems: { type: Boolean, default: false },
 })
+
+const emit = defineEmits(['load-parent-items'])
 
 const storeStore = useStoreStore()
 const supplierStore = useSupplierStore()
