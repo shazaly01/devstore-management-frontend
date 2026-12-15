@@ -14,9 +14,60 @@
     <JournalEntryFilters
       v-model:searchQuery="searchQuery"
       v-model:typeFilter="typeFilter"
+      v-model:fromDate="fromDate"
+      v-model:toDate="toDate"
+      v-model:fiscalYearFilter="fiscalYearFilter"
+      v-model:costCenterFilter="costCenterFilter"
+      :fiscal-years="fiscalYears"
       @update:searchQuery="onSearch"
       @update:typeFilter="handlePageChange(1)"
+      @update:fromDate="handlePageChange(1)"
+      @update:toDate="handlePageChange(1)"
+      @update:fiscalYearFilter="handlePageChange(1)"
+      @update:costCenterFilter="handlePageChange(1)"
     />
+
+    <!-- بطاقات مجاميع دفتر اليومية للفترة المحددة -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-right" dir="rtl">
+      <AppCard class="p-4 border-r-4 border-r-primary bg-surface-section shadow-sm">
+        <div class="text-[10px] text-text-muted font-bold uppercase mb-1">عدد القيود المطابقة</div>
+        <div class="text-xl font-black text-text-primary font-mono">
+          {{ totals.entries_count ?? 0 }}
+        </div>
+      </AppCard>
+
+      <AppCard class="p-4 border-r-4 border-r-success bg-surface-section shadow-sm">
+        <div class="text-[10px] text-success font-bold uppercase mb-1">إجمالي المدين للفترة</div>
+        <div class="text-xl font-black text-success font-mono">
+          {{ formatCurrency(totals.total_debit ?? 0) }}
+        </div>
+      </AppCard>
+
+      <AppCard class="p-4 border-r-4 border-r-danger bg-surface-section shadow-sm">
+        <div class="text-[10px] text-danger font-bold uppercase mb-1">إجمالي الدائن للفترة</div>
+        <div class="text-xl font-black text-danger font-mono">
+          {{ formatCurrency(totals.total_credit ?? 0) }}
+        </div>
+      </AppCard>
+
+      <AppCard
+        class="p-4 border-r-4 bg-surface-section shadow-sm"
+        :class="totals.is_balanced ? 'border-r-success' : 'border-r-danger'"
+      >
+        <div
+          class="text-[10px] font-bold uppercase mb-1"
+          :class="totals.is_balanced ? 'text-success' : 'text-danger'"
+        >
+          توازن دفتر اليومية
+        </div>
+        <div
+          class="text-lg font-black"
+          :class="totals.is_balanced ? 'text-success' : 'text-danger'"
+        >
+          {{ totals.is_balanced ? 'متوازن تماماً ✓' : 'يوجد فارق' }}
+        </div>
+      </AppCard>
+    </div>
 
     <JournalEntryTable
       :journal-entries="journalEntries"
@@ -41,11 +92,15 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useJournalEntryStore } from '@/stores/journalEntryStore'
+import { useFiscalYearStore } from '@/stores/fiscalYearStore'
+import { useAuthStore } from '@/stores/authStore'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
 
 // استيراد المكونات الفرعية التخصصية وأدوات الـ UI المحايدة
+import { formatCurrency } from '@/utils/formatters'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppCard from '@/components/ui/AppCard.vue'
 import JournalEntryFilters from './components/JournalEntryFilters.vue'
 import JournalEntryTable from './components/JournalEntryTable.vue'
 import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
@@ -54,11 +109,18 @@ const router = useRouter()
 const toast = useToast()
 
 const journalEntryStore = useJournalEntryStore()
-const { journalEntries, loading, pagination } = storeToRefs(journalEntryStore)
+const fiscalYearStore = useFiscalYearStore()
+const authStore = useAuthStore()
+const { journalEntries, loading, pagination, totals } = storeToRefs(journalEntryStore)
+const { fiscalYears } = storeToRefs(fiscalYearStore)
 
 // متغيرات الفلترة والبحث المحلية
 const searchQuery = ref('')
 const typeFilter = ref('')
+const fromDate = ref('')
+const toDate = ref('')
+const fiscalYearFilter = ref('')
+const costCenterFilter = ref('')
 let searchTimeout = null
 
 // محرك الفلترة النصية مع آلية الـ Debounce لنصف ثانية لحماية الخادم
@@ -71,10 +133,13 @@ const onSearch = () => {
 
 // دالة تجميع الفلاتر وطلب جلب البيانات المحدثة من السيرفر بالتوافق مع الستور
 const handlePageChange = (page = 1) => {
-  const filters = {
-    search: searchQuery.value,
-    type: typeFilter.value,
-  }
+  const filters = {}
+  if (searchQuery.value) filters.search = searchQuery.value
+  if (typeFilter.value) filters.type = typeFilter.value
+  if (fromDate.value) filters.from_date = fromDate.value
+  if (toDate.value) filters.to_date = toDate.value
+  if (fiscalYearFilter.value) filters.fiscal_year_id = fiscalYearFilter.value
+  if (costCenterFilter.value) filters.cost_center_id = costCenterFilter.value
 
   journalEntryStore.fetchJournalEntries(page, filters).catch(() => {
     toast.error('فشل النظام في جلب مستندات القيود المالية المحدثة من الخادم.')
@@ -84,6 +149,9 @@ const handlePageChange = (page = 1) => {
 // تحميل الصفحة الأولى فور شحن وتغذية المكون برمجياً
 onMounted(() => {
   handlePageChange(1)
+  if (authStore.can('fiscal_year.view')) {
+    fiscalYearStore.fetchFiscalYears().catch(() => {})
+  }
 })
 
 // --- محرك التوجيه البرمجي للشاشات الكاملة ---
@@ -92,6 +160,10 @@ const goToCreatePage = () => {
 }
 
 const goToEditPage = (entry) => {
+  if (entry?.type === 'closing') {
+    toast.info('قيد الإقفال السنوي تلقائي ولا يُعدّل يدوياً؛ لإلغائه أعد فتح السنة المالية.')
+    return
+  }
   router.push(`/app/journal-entries/${entry.id}/edit`)
 }
 
@@ -120,7 +192,9 @@ const deleteSelectedEntry = async () => {
       }
     } catch (error) {
       const errorMessage =
-        journalEntryStore.error || 'فشلت عملية إلغاء وحذف السند المالي من النظام.'
+        journalEntryStore.error ||
+        error.response?.data?.message ||
+        'فشلت عملية إلغاء وحذف السند المالي من النظام.'
       toast.error(errorMessage)
     } finally {
       isDeleteDialogOpen.value = false

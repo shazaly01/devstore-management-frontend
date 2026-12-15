@@ -76,18 +76,33 @@ export const useReportStore = defineStore('report', () => {
 
   const trialBalanceList = ref([])
   const trialBalanceSummary = ref({
+    total_opening_debit: 0,
+    total_opening_credit: 0,
     total_period_debit: 0,
     total_period_credit: 0,
+    total_closing_debit: 0,
+    total_closing_credit: 0,
     is_balanced: true,
+    is_balances_balanced: true,
   })
+
+  const subLedgerSummaryList = ref([])
+  const subLedgerSummaryMeta = ref(null)
 
   const incomeStatementData = ref({
     revenues: [],
     expenses: [],
   })
+  const incomeStatementSections = ref(null)
   const incomeStatementSummary = ref({
     from_date: '',
     to_date: '',
+    operating_revenues: 0,
+    cost_of_goods_sold: 0,
+    gross_profit: 0,
+    operating_expenses: 0,
+    operating_profit: 0,
+    other_revenues: 0,
     total_revenues: 0,
     total_expenses: 0,
     net_profit: 0,
@@ -95,17 +110,34 @@ export const useReportStore = defineStore('report', () => {
     outcome_lbl: '',
   })
 
+  const profitAndLossData = ref({
+    debit_side: [],
+    credit_side: [],
+  })
+  const profitAndLossSummary = ref(null)
+
   const balanceSheetData = ref({
     assets: [],
     liabilities_and_equity: [],
   })
+  const balanceSheetSections = ref(null)
   const balanceSheetSummary = ref({
     as_of_date: '',
+    total_current_assets: 0,
+    total_fixed_assets: 0,
     total_assets: 0,
+    total_current_liabilities: 0,
+    total_equity: 0,
     current_period_net_profit: 0,
     total_liabilities_and_equity: 0,
     is_perfectly_balanced: true,
   })
+
+  const cashFlowData = ref({
+    inflows: [],
+    outflows: [],
+  })
+  const cashFlowSummary = ref(null)
 
   // ==========================================
   // 4. حالات تقارير المبيعات وتحليل الأصناف والخدمات (Sales)
@@ -128,6 +160,21 @@ export const useReportStore = defineStore('report', () => {
   const salesReportItemSearchError = ref(null)
   let salesReportItemSearchRequestId = 0
 
+  const representativesPerformanceList = ref([])
+  const representativesPerformanceSummary = ref({
+    total_representatives: 0,
+    total_sales_invoices: 0,
+    total_returns_invoices: 0,
+    total_receipt_vouchers: 0,
+    total_sales_amount: 0,
+    total_returns_amount: 0,
+    total_net_sales: 0,
+    total_net_collections: 0,
+    total_earned_commission: 0,
+    total_paid_out_amount: 0,
+    total_current_balance: 0,
+  })
+
   // ==========================================
   // 5. قوائم المساعدة والتصفية (Lookups)
   // ==========================================
@@ -137,6 +184,7 @@ export const useReportStore = defineStore('report', () => {
   const lookupsCustomers = ref([])
   const lookupsSuppliers = ref([])
   const lookupsBanks = ref([])
+  const fiscalYearsList = ref([])
 
   // ==========================================
   // 6. التوابع المساعدة (Helpers)
@@ -274,6 +322,26 @@ export const useReportStore = defineStore('report', () => {
     }
   }
 
+  async function fetchSubLedgerSummary(filters = {}) {
+    loading.value = true
+    error.value = null
+    const cleaned = cleanFilters(filters)
+    try {
+      const response = await reportsService.getSubLedgerSummary(cleaned)
+      if (response.data && response.data.success) {
+        subLedgerSummaryList.value = response.data.data || []
+        subLedgerSummaryMeta.value = response.data.grandSummary || response.data.meta || null
+      }
+    } catch (err) {
+      error.value = 'فشل في جلب ملخص أرصدة الأستاذ المساعد.'
+      console.error(err)
+      subLedgerSummaryList.value = []
+      subLedgerSummaryMeta.value = null
+    } finally {
+      loading.value = false
+    }
+  }
+
   async function fetchTrialBalance(filters = {}) {
     loading.value = true
     error.value = null
@@ -308,6 +376,7 @@ export const useReportStore = defineStore('report', () => {
           revenues: Array.isArray(revenues) ? revenues : [],
           expenses: Array.isArray(expenses) ? expenses : [],
         }
+        incomeStatementSections.value = response.data.sections || null
 
         incomeStatementSummary.value = response.data.grandSummary || {
           from_date: response.data.meta?.from || '',
@@ -323,6 +392,31 @@ export const useReportStore = defineStore('report', () => {
       error.value = 'فشل في جلب قائمة الدخل الختامية.'
       console.error(err)
       incomeStatementData.value = { revenues: [], expenses: [] }
+      incomeStatementSections.value = null
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function fetchProfitAndLoss(filters = {}) {
+    loading.value = true
+    error.value = null
+    const cleaned = cleanFilters(filters)
+    try {
+      const response = await reportsService.getProfitAndLoss(cleaned)
+      if (response.data && response.data.success) {
+        const rawData = response.data.data || {}
+        profitAndLossData.value = {
+          debit_side: Array.isArray(rawData.debit_side) ? rawData.debit_side : [],
+          credit_side: Array.isArray(rawData.credit_side) ? rawData.credit_side : [],
+        }
+        profitAndLossSummary.value = response.data.grandSummary || null
+      }
+    } catch (err) {
+      error.value = 'فشل في جلب حساب الأرباح والخسائر.'
+      console.error(err)
+      profitAndLossData.value = { debit_side: [], credit_side: [] }
+      profitAndLossSummary.value = null
     } finally {
       loading.value = false
     }
@@ -347,6 +441,7 @@ export const useReportStore = defineStore('report', () => {
           assets: Array.isArray(assets) ? assets : [],
           liabilities_and_equity: Array.isArray(liabilities) ? liabilities : [],
         }
+        balanceSheetSections.value = response.data.sections || null
 
         balanceSheetSummary.value = response.data.grandSummary || {
           as_of_date: response.data.as_of_date || '',
@@ -362,6 +457,31 @@ export const useReportStore = defineStore('report', () => {
       error.value = 'فشل في جلب تقرير الميزانية العمومية.'
       console.error(err)
       balanceSheetData.value = { assets: [], liabilities_and_equity: [] }
+      balanceSheetSections.value = null
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function fetchCashFlow(filters = {}) {
+    loading.value = true
+    error.value = null
+    const cleaned = cleanFilters(filters)
+    try {
+      const response = await reportsService.getCashFlow(cleaned)
+      if (response.data && response.data.success) {
+        const rawData = response.data.data || {}
+        cashFlowData.value = {
+          inflows: Array.isArray(rawData.inflows) ? rawData.inflows : [],
+          outflows: Array.isArray(rawData.outflows) ? rawData.outflows : [],
+        }
+        cashFlowSummary.value = response.data.grandSummary || null
+      }
+    } catch (err) {
+      error.value = 'فشل في جلب قائمة التدفقات النقدية.'
+      console.error(err)
+      cashFlowData.value = { inflows: [], outflows: [] }
+      cashFlowSummary.value = null
     } finally {
       loading.value = false
     }
@@ -438,6 +558,38 @@ export const useReportStore = defineStore('report', () => {
     }
   }
 
+  async function fetchSalesRepresentativesPerformance(filters = {}) {
+    loading.value = true
+    error.value = null
+    const cleaned = cleanFilters(filters)
+    try {
+      const response = await reportsService.getSalesRepresentativesPerformance(cleaned)
+      if (response.data && response.data.success) {
+        representativesPerformanceList.value = response.data.data || []
+        representativesPerformanceSummary.value = response.data.summary ||
+          response.data.grandSummary || {
+            total_representatives: 0,
+            total_sales_invoices: 0,
+            total_returns_invoices: 0,
+            total_receipt_vouchers: 0,
+            total_sales_amount: 0,
+            total_returns_amount: 0,
+            total_net_sales: 0,
+            total_net_collections: 0,
+            total_earned_commission: 0,
+            total_paid_out_amount: 0,
+            total_current_balance: 0,
+          }
+      }
+    } catch (err) {
+      error.value = 'فشل في جلب تقرير أداء مناديب المبيعات.'
+      console.error(err)
+      representativesPerformanceList.value = []
+    } finally {
+      loading.value = false
+    }
+  }
+
   // ==========================================
   // 10. إجراءات جلب الفلاتر المساعدة عبر الـ Service
   // ==========================================
@@ -501,20 +653,34 @@ export const useReportStore = defineStore('report', () => {
     }
   }
 
+  async function fetchFiscalYearsLookup() {
+    try {
+      const res = await reportsService.getFiscalYears()
+      fiscalYearsList.value = Array.isArray(res.data?.data) ? res.data.data : []
+    } catch {
+      fiscalYearsList.value = []
+    }
+  }
+
   async function fetchFinancialLookups() {
     try {
-      const [accountsRes, customersRes, suppliersRes, banksRes, storesRes] = await Promise.all([
-        reportsService.getAccounts(),
-        reportsService.getCustomers(),
-        reportsService.getSuppliers(),
-        reportsService.getBanks(),
-        reportsService.getStores(),
-      ])
+      const [accountsRes, customersRes, suppliersRes, banksRes, storesRes, fiscalYearsRes] =
+        await Promise.all([
+          reportsService.getAccounts({ flat: 1 }),
+          reportsService.getCustomers(),
+          reportsService.getSuppliers(),
+          reportsService.getBanks(),
+          reportsService.getStores(),
+          reportsService.getFiscalYears().catch(() => ({ data: { data: [] } })),
+        ])
       accountsList.value = accountsRes.data.data || accountsRes.data || []
       lookupsCustomers.value = customersRes.data.data || customersRes.data || []
       lookupsSuppliers.value = suppliersRes.data.data || suppliersRes.data || []
       lookupsBanks.value = banksRes.data.data || banksRes.data || []
       storesList.value = storesRes.data.data || storesRes.data || []
+      fiscalYearsList.value = Array.isArray(fiscalYearsRes.data?.data)
+        ? fiscalYearsRes.data.data
+        : []
     } catch (err) {
       console.error(err)
     }
@@ -538,23 +704,34 @@ export const useReportStore = defineStore('report', () => {
     accountLedgerSummary,
     subLedgerList,
     subLedgerSummary,
+    subLedgerSummaryList,
+    subLedgerSummaryMeta,
     trialBalanceList,
     trialBalanceSummary,
     incomeStatementData,
+    incomeStatementSections,
     incomeStatementSummary,
+    profitAndLossData,
+    profitAndLossSummary,
     balanceSheetData,
+    balanceSheetSections,
     balanceSheetSummary,
+    cashFlowData,
+    cashFlowSummary,
     itemSalesList,
     itemSalesSummary,
     salesReportItemSearchResults,
     salesReportItemSearchLoading,
     salesReportItemSearchError,
+    representativesPerformanceList,
+    representativesPerformanceSummary,
     itemsList,
     storesList,
     accountsList,
     lookupsCustomers,
     lookupsSuppliers,
     lookupsBanks,
+    fiscalYearsList,
     fetchCurrentStock,
     fetchStockCard,
     searchStockCardItems,
@@ -563,12 +740,17 @@ export const useReportStore = defineStore('report', () => {
     fetchAdjustmentsSummary,
     fetchAccountLedger,
     fetchSubLedgerStatement,
+    fetchSubLedgerSummary,
     fetchTrialBalance,
     fetchIncomeStatement,
+    fetchProfitAndLoss,
     fetchBalanceSheet,
+    fetchCashFlow,
     fetchItemSalesReport,
     searchSalesReportItems,
+    fetchSalesRepresentativesPerformance,
     fetchLookups,
     fetchFinancialLookups,
+    fetchFiscalYearsLookup,
   }
 })

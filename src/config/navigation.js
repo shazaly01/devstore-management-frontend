@@ -12,6 +12,7 @@ import {
   AdjustmentsHorizontalIcon,
   ScissorsIcon,
   CalendarDaysIcon,
+  ArchiveBoxIcon,
 } from '@heroicons/vue/24/outline'
 
 /**
@@ -78,6 +79,13 @@ export const navigationConfig = [
     theme: 'primary',
   },
   {
+    name: 'بضاعة أول المدة',
+    routeName: 'OpeningStocksList',
+    icon: ArchiveBoxIcon,
+    permission: 'opening_stock.view',
+    theme: 'primary',
+  },
+  {
     name: 'التسويات الجردية',
     routeName: 'StockAdjustmentsList',
     icon: AdjustmentsHorizontalIcon,
@@ -136,6 +144,12 @@ export const navigationConfig = [
         permission: 'customer.view',
       },
       {
+        name: 'إدارة المناديب',
+        routeName: 'SalesRepresentativesList',
+        permission: 'sales_representative.view',
+        requiresSetting: 'sales_enable_representatives',
+      },
+      {
         name: 'إدارة الموردين',
         routeName: 'SuppliersList',
         permission: 'supplier.view',
@@ -163,6 +177,21 @@ export const navigationConfig = [
         routeName: 'ExpensesList',
         permission: 'expense.view',
       },
+      {
+        name: 'دفتر القيود اليومية',
+        routeName: 'JournalEntriesList',
+        permission: 'journal_entry.view',
+      },
+      {
+        name: 'السنوات المالية',
+        routeName: 'FiscalYearsList',
+        permission: 'fiscal_year.view',
+      },
+      {
+        name: 'مراكز التكلفة',
+        routeName: 'CostCentersList',
+        permission: 'cost_center.view',
+      },
     ],
   },
 
@@ -187,6 +216,12 @@ export const navigationConfig = [
         name: 'مبيعات الأصناف',
         routeName: 'ItemSalesReport',
         permission: 'report.financial',
+      },
+      {
+        name: 'أداء المناديب والعمولات',
+        routeName: 'SalesRepresentativesReport',
+        permission: 'report.financial',
+        requiresSetting: 'sales_enable_representatives',
       },
       {
         type: 'header',
@@ -217,18 +252,38 @@ export const navigationConfig = [
         name: 'التقارير المالية والختامية',
       },
       {
-        name: 'ميزان المراجعة',
+        name: 'دفتر الأستاذ العام',
+        routeName: 'AccountLedgerReport',
+        permission: 'report.financial',
+      },
+      {
+        name: 'ملخص أرصدة الأستاذ المساعد',
+        routeName: 'SubLedgerSummaryReport',
+        permission: 'report.financial',
+      },
+      {
+        name: 'ميزان المراجعة بالأرصدة',
         routeName: 'TrialBalanceReport',
         permission: 'report.financial',
       },
       {
-        name: 'قائمة الدخل الختامية',
+        name: 'قائمة الدخل المالي',
         routeName: 'IncomeStatementReport',
         permission: 'report.financial',
       },
       {
-        name: 'الميزانية العمومية',
+        name: 'حساب الأرباح والخسائر',
+        routeName: 'ProfitAndLossReport',
+        permission: 'report.financial',
+      },
+      {
+        name: 'قائمة المركز المالي',
         routeName: 'BalanceSheetReport',
+        permission: 'report.financial',
+      },
+      {
+        name: 'قائمة التدفقات النقدية',
+        routeName: 'CashFlowReport',
         permission: 'report.financial',
       },
     ],

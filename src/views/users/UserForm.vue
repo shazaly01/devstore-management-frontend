@@ -38,7 +38,7 @@
         <h4 class="font-bold text-xs text-text-secondary mb-3">
           إعدادات الربط الافتراضي ونظام العمل (اختياري)
         </h4>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <StoresDropdown id="user-store" label="المخزن الافتراضي" v-model="form.store_id" />
 
           <TreasuriesDropdown
@@ -48,6 +48,13 @@
           />
 
           <BanksDropdown id="user-bank" label="البنك الافتراضي" v-model="form.bank_id" />
+
+          <CostCentersDropdown
+            id="user-cost-center"
+            label="مركز التكلفة / الفرع (اتركه فارغاً للمدير العام)"
+            v-model="form.cost_center_id"
+            placeholder="عام / كل الفروع (مدير أو محاسب عام)"
+          />
         </div>
 
         <!-- خيار تفعيل الرقابة المخزنية والتحقق من الكميات -->
@@ -121,6 +128,7 @@ import RolesDropdown from '@/components/forms/RolesDropdown.vue'
 import StoresDropdown from '@/components/forms/StoresDropdown.vue'
 import TreasuriesDropdown from '@/components/forms/TreasuriesDropdown.vue'
 import BanksDropdown from '@/components/forms/BanksDropdown.vue'
+import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
 
 const props = defineProps({
   initialData: {
@@ -152,6 +160,7 @@ const form = ref({
   store_id: null,
   treasury_id: null,
   bank_id: null,
+  cost_center_id: null,
   stock_control: false,
 })
 
@@ -170,6 +179,7 @@ watch(
         store_id: newData.store_id || null,
         treasury_id: newData.treasury_id || null,
         bank_id: newData.bank_id || null,
+        cost_center_id: newData.cost_center_id ? Number(newData.cost_center_id) : null,
         stock_control: Boolean(newData.stock_control),
       }
     } else {
@@ -184,6 +194,7 @@ watch(
         store_id: null,
         treasury_id: null,
         bank_id: null,
+        cost_center_id: null,
         stock_control: false,
       }
     }
@@ -192,7 +203,10 @@ watch(
 )
 
 const handleSubmit = () => {
-  const payload = { ...form.value }
+  const payload = {
+    ...form.value,
+    cost_center_id: form.value.cost_center_id ? Number(form.value.cost_center_id) : null,
+  }
 
   if (payload.id && !payload.password) {
     delete payload.password

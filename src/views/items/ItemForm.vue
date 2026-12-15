@@ -277,7 +277,11 @@ const hasTabErrors = (tabId) => {
   switch (tabId) {
     case 'general':
       return Boolean(
-        errors.category_id || errors.base_unit_id || errors.expiry_date || errors.track_batches,
+        errors.category_id ||
+          errors.base_unit_id ||
+          errors.profit_margin ||
+          errors.expiry_date ||
+          errors.track_batches,
       )
     case 'units':
       return Boolean(errors.units)

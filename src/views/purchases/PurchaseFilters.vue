@@ -4,7 +4,10 @@
     class="p-5 bg-surface-header rounded-xl border border-surface-border border-t-4 border-t-primary shadow-sm space-y-4 text-right font-sans transition-colors duration-200 mb-6"
     dir="rtl"
   >
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+    <div
+      class="grid grid-cols-1 sm:grid-cols-2 gap-4"
+      :class="showCostCenterFilter ? 'lg:grid-cols-6' : 'lg:grid-cols-5'"
+    >
       <!-- 1. البحث السريع -->
       <div class="flex flex-col space-y-1">
         <label class="text-[11px] font-bold text-text-secondary pr-1">بحث سريع</label>
@@ -166,17 +169,41 @@
           <span class="absolute left-3 text-text-muted pointer-events-none text-[10px]">▼</span>
         </div>
       </div>
+
+      <!-- 6. مركز التكلفة (للمدير فقط عند وجود مراكز نشطة) -->
+      <div v-if="showCostCenterFilter" class="flex flex-col space-y-1">
+        <label class="text-[11px] font-bold text-text-secondary pr-1">مركز التكلفة / الفرع</label>
+        <div
+          class="relative w-full h-11 bg-surface-card border border-surface-border rounded-lg flex items-center transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 shadow-xs px-2"
+        >
+          <CostCentersDropdown
+            id="purchase-filter-cost-center"
+            :model-value="costCenterFilter"
+            @update:model-value="$emit('update:costCenterFilter', $event)"
+            variant="sales"
+            label=""
+            placeholder="كل مراكز التكلفة"
+            :show-clear="true"
+          />
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
+import { computed, onMounted } from 'vue'
+import { useAuthStore } from '@/stores/authStore'
+import { useCostCenterStore } from '@/stores/costCenterStore'
+import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
+
 defineProps({
   searchQuery: { type: String, default: '' },
   statusFilter: { type: String, default: '' },
   invoiceTypeFilter: { type: String, default: '' },
   storeFilter: { type: [String, Number], default: '' },
   supplierFilter: { type: [String, Number], default: '' },
+  costCenterFilter: { type: [String, Number, null], default: null },
   stores: { type: Array, default: () => [] },
   suppliers: { type: Array, default: () => [] },
 })
@@ -187,5 +214,19 @@ defineEmits([
   'update:invoiceTypeFilter',
   'update:storeFilter',
   'update:supplierFilter',
+  'update:costCenterFilter',
 ])
+
+const authStore = useAuthStore()
+const costCenterStore = useCostCenterStore()
+
+const showCostCenterFilter = computed(
+  () => !authStore.isBranchLocked && costCenterStore.hasActiveLeafCenters,
+)
+
+onMounted(() => {
+  if (!authStore.isBranchLocked) {
+    costCenterStore.fetchLeafCostCenters().catch(() => [])
+  }
+})
 </script>

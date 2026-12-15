@@ -34,15 +34,14 @@
       <div>
         <AppInput
           id="opening-balance"
-          label="الرصيد الافتتاحي"
+          label="الرصيد الافتتاحي (موجب: رصيد / سالب: سحب على المكشوف)"
           type="number"
           step="0.01"
-          min="0"
           v-model="form.opening_balance"
           placeholder="ادخل الرصيد الافتتاحي (اختياري)"
         />
         <p v-if="errors.opening_balance" class="text-danger text-xs mt-1 font-bold">
-          لا يمكن أن يكون الرصيد الافتتاحي بالسالب.
+          يجب أن يكون الرصيد الافتتاحي قيمة رقمية صالحة.
         </p>
       </div>
     </div>
@@ -120,12 +119,22 @@ const handleSubmit = () => {
     return
   }
 
-  if (form.value.opening_balance !== '' && form.value.opening_balance < 0) {
+  if (
+    form.value.opening_balance !== '' &&
+    form.value.opening_balance !== null &&
+    !Number.isFinite(Number(form.value.opening_balance))
+  ) {
     errors.opening_balance = true
     return
   }
 
-  emit('submit', { ...form.value })
+  emit('submit', {
+    ...form.value,
+    opening_balance:
+      form.value.opening_balance !== '' && form.value.opening_balance !== null
+        ? Number(form.value.opening_balance)
+        : null,
+  })
 }
 
 const handleCancel = () => {

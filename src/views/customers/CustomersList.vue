@@ -25,8 +25,10 @@
     <CustomersFilter
       v-model:searchQuery="searchQuery"
       v-model:statusFilter="statusFilter"
+      v-model:salesRepFilter="salesRepFilter"
       @update:searchQuery="onSearch"
       @update:statusFilter="handlePageChange(1)"
+      @update:salesRepFilter="handlePageChange(1)"
     />
 
     <CustomersTable
@@ -69,6 +71,7 @@
 import { ref, onMounted } from 'vue'
 import { useCustomerStore } from '@/stores/customerStore'
 import { useAuthStore } from '@/stores/authStore'
+import { useSettingStore } from '@/stores/settingStore'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
 import { ArrowUpTrayIcon } from '@heroicons/vue/24/outline'
@@ -84,12 +87,14 @@ import ExcelImportModal from '@/components/ui/ExcelImportModal.vue'
 // تهيئة الستور المستنتج وإدارة الحالات المشتركة للعملاء
 const customerStore = useCustomerStore()
 const authStore = useAuthStore()
+const settingStore = useSettingStore()
 const { customers, loading, pagination } = storeToRefs(customerStore)
 const toast = useToast()
 
 // متغيرات التصفية والبحث المحلي للعملاء
 const searchQuery = ref('')
 const statusFilter = ref('')
+const salesRepFilter = ref(null)
 let searchTimeout = null
 
 // آلية البحث الذكي Debouncing لمنع تكرار ضربات الـ API أثناء الكتابة السريعة
@@ -105,6 +110,7 @@ const handlePageChange = (page = 1) => {
   const filters = {
     search: searchQuery.value,
     is_active: statusFilter.value,
+    sales_representative_id: salesRepFilter.value || '',
   }
 
   customerStore.fetchCustomers(page, filters).catch(() => {
@@ -114,6 +120,7 @@ const handlePageChange = (page = 1) => {
 
 // إطلاق الجلب الأولي فور تركيب الشاشة
 onMounted(() => {
+  settingStore.fetchRuntimeSettings()
   handlePageChange()
 })
 

@@ -82,10 +82,10 @@
           </span>
         </div>
         <p
-          v-if="validationErrors?.voucher_date"
+          v-if="validationErrors?.voucher_date || validationErrors?.entry_date"
           class="text-danger text-[10px] font-bold mt-0.5 pr-1"
         >
-          {{ validationErrors.voucher_date[0] }}
+          {{ validationErrors.voucher_date?.[0] || validationErrors.entry_date?.[0] }}
         </p>
       </div>
     </div>
@@ -150,6 +150,72 @@
         :accounts="accounts"
         :validationErrors="validationErrors"
       />
+
+      <!-- مركز التكلفة (مقفول لموظف الفرع، وإلزامي للمدير عند وجود مراكز نشطة) -->
+      <div
+        v-if="authStore.isBranchLocked || costCenterStore.hasActiveLeafCenters || form.cost_center_id"
+        class="relative w-full"
+      >
+        <label class="block text-[11px] font-bold text-text-secondary mb-1 pr-1">
+          مركز التكلفة / الفرع
+          <span
+            v-if="!authStore.isBranchLocked && costCenterStore.hasActiveLeafCenters"
+            class="text-danger"
+            >*</span
+          >
+        </label>
+        <div
+          v-if="authStore.isBranchLocked"
+          class="relative w-full h-9 px-3 bg-surface-ground/70 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none"
+        >
+          <span>{{ authStore.userCostCenter?.name || 'مركز التكلفة المحدد للمستخدم' }}</span>
+          <span class="text-[10px] text-text-muted font-medium">مثبت تلقائياً</span>
+        </div>
+        <div
+          v-else
+          class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
+        >
+          <div class="w-full h-full px-2 flex items-center">
+            <CostCentersDropdown
+              id="voucher-cost-center-id"
+              v-model="form.cost_center_id"
+              variant="sales"
+              label=""
+              :required="costCenterStore.hasActiveLeafCenters"
+              :show-clear="!costCenterStore.hasActiveLeafCenters"
+              placeholder="اختر مركز التكلفة..."
+              class="w-full bg-transparent header-embedded-dropdown"
+            />
+          </div>
+        </div>
+        <p
+          v-if="validationErrors?.cost_center_id"
+          class="text-danger text-[10px] font-bold mt-0.5 pr-1"
+        >
+          {{ validationErrors.cost_center_id[0] }}
+        </p>
+      </div>
+
+      <!-- مندوب التحصيل (يظهر فقط في سند قبض العميل عند تفعيل نظام المناديب) -->
+      <div
+        v-if="settingStore.isRepresentativesEnabled && form.voucher_type === 'receipt' && isCustomerTarget"
+        class="relative w-full"
+      >
+        <label class="block text-[11px] font-bold text-text-secondary mb-1 pr-1">
+          مندوب التحصيل (اختياري)
+        </label>
+        <SalesRepresentativesDropdown
+          id="voucher-sales-rep-id"
+          v-model="form.sales_representative_id"
+          placeholder="اختر المندوب المحصّل (اختياري)..."
+        />
+        <p
+          v-if="validationErrors?.sales_representative_id"
+          class="text-danger text-[10px] font-bold mt-0.5 pr-1"
+        >
+          {{ validationErrors.sales_representative_id[0] }}
+        </p>
+      </div>
 
       <!-- خيار التسوية التلقائية للأقساط (يظهر حصراً في سند القبض عند تفعيل نظام الأقساط ووجود أقساط قائمة على العميل) -->
       <div
@@ -300,10 +366,15 @@ import { useTreasuryStore } from '@/stores/treasuryStore'
 import { useBankStore } from '@/stores/bankStore'
 import { useSettingStore } from '@/stores/settingStore'
 import { useInstallmentStore } from '@/stores/installmentStore'
+import { useAuthStore } from '@/stores/authStore'
+import { useCostCenterStore } from '@/stores/costCenterStore'
+import { useCustomerStore } from '@/stores/customerStore'
 import { formatCurrency } from '@/utils/formatters'
 
 import TreasuriesDropdown from '@/components/forms/TreasuriesDropdown.vue'
 import BanksDropdown from '@/components/forms/BanksDropdown.vue'
+import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
+import SalesRepresentativesDropdown from '@/components/forms/SalesRepresentativesDropdown.vue'
 import VoucherSubLedgerDropdown from '@/components/forms/VoucherSubLedgerDropdown.vue'
 import AppCurrencyInput from '@/components/ui/AppCurrencyInput.vue'
 import AppButton from '@/components/ui/AppButton.vue'
@@ -337,6 +408,9 @@ const treasuryStore = useTreasuryStore()
 const bankStore = useBankStore()
 const settingStore = useSettingStore()
 const installmentStore = useInstallmentStore()
+const authStore = useAuthStore()
+const costCenterStore = useCostCenterStore()
+const customerStore = useCustomerStore()
 
 const { banks } = storeToRefs(bankStore)
 const { treasuries } = storeToRefs(treasuryStore)
@@ -363,6 +437,8 @@ const createFreshForm = () => {
     id: null,
     voucher_type: 'payment',
     account_id: '',
+    cost_center_id: authStore.isBranchLocked ? authStore.userCostCenterId : null,
+    sales_representative_id: null,
     sub_ledger_type: '',
     sub_ledger_id: null,
     payment_method: 'cash',
@@ -400,7 +476,10 @@ const totalCustomerOpenInstallments = computed(() => {
 
 onMounted(async () => {
   try {
-    const promises = [settingStore.fetchRuntimeSettings()]
+    const promises = [
+      settingStore.fetchRuntimeSettings(),
+      costCenterStore.fetchLeafCostCenters().catch(() => []),
+    ]
     if (treasuries.value.length === 0)
       promises.push(treasuryStore.fetchTreasuries(1, { per_page: 1000 }))
     if (banks.value.length === 0) promises.push(bankStore.fetchBanks(1, { per_page: 1000 }))
@@ -410,6 +489,28 @@ onMounted(async () => {
     console.error('Failed to load fund account data for voucher form:', err)
   }
 })
+
+watch(
+  () => [
+    form.value.voucher_type,
+    settingStore.isRepresentativesEnabled,
+    isCustomerTarget.value,
+    form.value.sub_ledger_id,
+  ],
+  ([voucherType, repsEnabled, isCustomer, subLedgerId]) => {
+    if (!repsEnabled || voucherType !== 'receipt' || !isCustomer || !subLedgerId) {
+      if (!form.value.id) {
+        form.value.sales_representative_id = null
+      }
+      return
+    }
+
+    if (!form.value.id) {
+      const cust = customerStore.customers?.find((c) => Number(c.id) === Number(subLedgerId))
+      form.value.sales_representative_id = cust?.sales_representative_id || null
+    }
+  },
+)
 
 watch(
   () => [
@@ -488,6 +589,12 @@ watch(
         id: newData.id,
         voucher_type: newData.voucher_type || 'payment',
         account_id: newData.account_id || '',
+        cost_center_id: authStore.isBranchLocked
+          ? authStore.userCostCenterId
+          : newData.cost_center_id
+            ? Number(newData.cost_center_id)
+            : null,
+        sales_representative_id: newData.sales_representative_id || null,
         sub_ledger_type: newData.sub_ledger_type || '',
         sub_ledger_id: newData.sub_ledger_id || null,
         payment_method: newData.payment_method || 'cash',
@@ -513,7 +620,14 @@ const handlePaymentMethodChange = () => {
 }
 
 const handleSubmit = () => {
-  const submissionData = { ...form.value }
+  const submissionData = {
+    ...form.value,
+    cost_center_id: authStore.isBranchLocked
+      ? authStore.userCostCenterId
+      : form.value.cost_center_id
+        ? Number(form.value.cost_center_id)
+        : null,
+  }
 
   if (form.value.payment_method === 'cash') {
     const target = treasuries.value.find(
@@ -531,6 +645,14 @@ const handleSubmit = () => {
     submissionData.auto_settle_installments = Boolean(form.value.auto_settle_installments)
   } else {
     delete submissionData.auto_settle_installments
+  }
+
+  if (
+    !settingStore.isRepresentativesEnabled ||
+    form.value.voucher_type !== 'receipt' ||
+    !isCustomerTarget.value
+  ) {
+    delete submissionData.sales_representative_id
   }
 
   emit('submit', submissionData)

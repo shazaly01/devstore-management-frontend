@@ -1,7 +1,11 @@
 <!--src/views/customers/CustomersFilter.vue-->
 <template>
   <AppCard class="mb-6">
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-end" dir="rtl">
+    <div
+      class="grid grid-cols-1 gap-4 items-end"
+      :class="settingStore.isRepresentativesEnabled ? 'md:grid-cols-3' : 'md:grid-cols-2'"
+      dir="rtl"
+    >
       <!-- بحث سريع -->
       <div class="w-full">
         <label class="block font-semibold text-xs mb-2 text-text-secondary">بحث سريع</label>
@@ -48,12 +52,28 @@
           </div>
         </div>
       </div>
+
+      <!-- مندوب المبيعات (عند التفعيل فقط) -->
+      <div v-if="settingStore.isRepresentativesEnabled" class="w-full">
+        <label class="block font-semibold text-xs mb-2 text-text-secondary">مندوب المبيعات</label>
+        <SalesRepresentativesDropdown
+          id="filter-customer-sales-rep"
+          :model-value="salesRepFilter"
+          @update:model-value="$emit('update:salesRepFilter', $event)"
+          :active-only="false"
+          placeholder="كل المناديب..."
+        />
+      </div>
     </div>
   </AppCard>
 </template>
 
 <script setup>
 import AppCard from '@/components/ui/AppCard.vue'
+import SalesRepresentativesDropdown from '@/components/forms/SalesRepresentativesDropdown.vue'
+import { useSettingStore } from '@/stores/settingStore'
+
+const settingStore = useSettingStore()
 
 defineProps({
   searchQuery: {
@@ -64,7 +84,11 @@ defineProps({
     type: String,
     default: '',
   },
+  salesRepFilter: {
+    type: [String, Number],
+    default: null,
+  },
 })
 
-defineEmits(['update:searchQuery', 'update:statusFilter'])
+defineEmits(['update:searchQuery', 'update:statusFilter', 'update:salesRepFilter'])
 </script>

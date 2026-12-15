@@ -44,6 +44,16 @@
           <span v-else class="text-text-muted text-sm">—</span>
         </template>
 
+        <template #cell-cost_center="{ item }">
+          <span
+            v-if="item.cost_center"
+            class="px-2 py-0.5 text-xs font-bold rounded-full bg-primary/10 text-primary border border-primary/25"
+          >
+            {{ item.cost_center.name }}
+          </span>
+          <span v-else class="text-text-muted text-xs">عام / كل الفروع</span>
+        </template>
+
         <template #cell-stock_control="{ item }">
           <span
             v-if="item.stock_control"
@@ -125,6 +135,7 @@ const tableHeaders = [
   { key: 'store', label: 'المخزن الافتراضي' },
   { key: 'treasury', label: 'الخزنة الافتراضية' },
   { key: 'bank', label: 'البنك الافتراضي' },
+  { key: 'cost_center', label: 'مركز التكلفة' },
   { key: 'stock_control', label: 'التحكم بالمخزون' },
   { key: 'created_at', label: 'تاريخ الإنشاء' },
   { key: 'actions', label: 'إجراءات', class: 'text-left' },

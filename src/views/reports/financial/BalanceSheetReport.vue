@@ -15,8 +15,13 @@
 
     <!-- بطاقة الفلاتر -->
     <AppCard>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-        <div class="md:col-span-2">
+      <div
+        :class="[
+          'grid grid-cols-1 gap-4 items-end',
+          fiscalYearsList.length > 0 ? 'md:grid-cols-4' : 'md:grid-cols-3',
+        ]"
+      >
+        <div :class="fiscalYearsList.length > 0 ? 'md:col-span-2' : 'md:col-span-2'">
           <label class="block text-xs font-bold text-text-secondary uppercase mb-2">
             الميزانية موقوفة حتى تاريخ
           </label>
@@ -25,6 +30,26 @@
             v-model="filters.to_date"
             class="block w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground text-text-primary focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 text-xs font-bold font-mono outline-none transition-all cursor-pointer shadow-sm"
           />
+        </div>
+
+        <div v-if="fiscalYearsList.length > 0">
+          <label class="block text-xs font-bold text-text-secondary uppercase mb-2">
+            السنة المالية (اختياري)
+          </label>
+          <select
+            v-model="filters.fiscal_year_id"
+            class="block w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground text-text-primary focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 text-xs font-bold outline-none transition-all cursor-pointer shadow-sm"
+          >
+            <option value="" class="bg-surface-section text-text-primary">كل السنوات</option>
+            <option
+              v-for="fy in fiscalYearsList"
+              :key="fy.id"
+              :value="fy.id"
+              class="bg-surface-section text-text-primary"
+            >
+              {{ fy.name }} ({{ fy.status === 'open' ? 'مفتوحة' : 'مغلقة' }})
+            </option>
+          </select>
         </div>
 
         <div>
@@ -88,20 +113,76 @@
       </AppCard>
     </div>
 
-    <!-- جداول المقارنة الثنائية (الأصول مقابل الخصوم) -->
+    <!-- جداول المقارنة الثنائية المصنفة (الأصول مقابل الالتزامات وحقوق الملكية) -->
     <div v-if="balanceSheetData" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
       <!-- جانب الأصول -->
-      <AppCard class="p-4">
-        <div class="flex justify-between items-center mb-3 border-b border-surface-border pb-2">
+      <AppCard class="p-4 space-y-4">
+        <div class="flex justify-between items-center border-b border-surface-border pb-2">
           <h3 class="text-sm font-bold text-primary flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
             الأصــــول / الـمـوجــودات (1)
           </h3>
           <span class="text-xs font-mono font-bold text-text-muted" v-if="balanceSheetSummary">
-            الكامل: {{ formatCurrency(balanceSheetSummary.total_assets || 0) }}
+            الإجمالي: {{ formatCurrency(balanceSheetSummary.total_assets || 0) }}
           </span>
         </div>
+
+        <template v-if="balanceSheetSections">
+          <div>
+            <div class="flex justify-between items-center mb-2 text-xs font-black text-text-secondary">
+              <span>الأصول المتداولة (11)</span>
+              <span class="font-mono text-primary">
+                {{ formatCurrency(balanceSheetSections.current_assets?.total || 0) }}
+              </span>
+            </div>
+            <AppTable
+              :headers="tableHeaders"
+              :items="balanceSheetSections.current_assets?.items || []"
+              :is-loading="loading"
+            >
+              <template #cell-code="{ item }">
+                <span class="font-mono text-xs text-text-muted">#{{ item.code }}</span>
+              </template>
+              <template #cell-name="{ item }">
+                <span class="font-bold text-text-primary text-xs">{{ item.name }}</span>
+              </template>
+              <template #cell-balance="{ item }">
+                <span class="font-mono text-xs font-bold text-primary">
+                  {{ formatCurrency(item.balance) }}
+                </span>
+              </template>
+            </AppTable>
+          </div>
+
+          <div v-if="(balanceSheetSections.fixed_assets?.items || []).length > 0">
+            <div class="flex justify-between items-center mb-2 text-xs font-black text-text-secondary">
+              <span>الأصول الثابتة وغير المتداولة (12)</span>
+              <span class="font-mono text-primary">
+                {{ formatCurrency(balanceSheetSections.fixed_assets?.total || 0) }}
+              </span>
+            </div>
+            <AppTable
+              :headers="tableHeaders"
+              :items="balanceSheetSections.fixed_assets?.items || []"
+              :is-loading="loading"
+            >
+              <template #cell-code="{ item }">
+                <span class="font-mono text-xs text-text-muted">#{{ item.code }}</span>
+              </template>
+              <template #cell-name="{ item }">
+                <span class="font-bold text-text-primary text-xs">{{ item.name }}</span>
+              </template>
+              <template #cell-balance="{ item }">
+                <span class="font-mono text-xs font-bold text-primary">
+                  {{ formatCurrency(item.balance) }}
+                </span>
+              </template>
+            </AppTable>
+          </div>
+        </template>
+
         <AppTable
+          v-else
           :headers="tableHeaders"
           :items="balanceSheetData.assets || []"
           :is-loading="loading"
@@ -120,18 +201,74 @@
         </AppTable>
       </AppCard>
 
-      <!-- جانب الخصوم وحقوق الملكية -->
-      <AppCard class="p-4">
-        <div class="flex justify-between items-center mb-3 border-b border-surface-border pb-2">
+      <!-- جانب الالتزامات وحقوق الملكية -->
+      <AppCard class="p-4 space-y-4">
+        <div class="flex justify-between items-center border-b border-surface-border pb-2">
           <h3 class="text-sm font-bold text-warning flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-warning animate-pulse"></span>
-            الخصوم والالتزامات ورأس المال (2)
+            الالتزامات وحقوق الملكية (2)
           </h3>
           <span class="text-xs font-mono font-bold text-text-muted" v-if="balanceSheetSummary">
-            الكامل: {{ formatCurrency(balanceSheetSummary.total_liabilities_and_equity || 0) }}
+            الإجمالي: {{ formatCurrency(balanceSheetSummary.total_liabilities_and_equity || 0) }}
           </span>
         </div>
+
+        <template v-if="balanceSheetSections">
+          <div>
+            <div class="flex justify-between items-center mb-2 text-xs font-black text-text-secondary">
+              <span>الالتزامات المتداولة (21)</span>
+              <span class="font-mono text-warning">
+                {{ formatCurrency(balanceSheetSections.current_liabilities?.total || 0) }}
+              </span>
+            </div>
+            <AppTable
+              :headers="tableHeaders"
+              :items="balanceSheetSections.current_liabilities?.items || []"
+              :is-loading="loading"
+            >
+              <template #cell-code="{ item }">
+                <span class="font-mono text-xs text-text-muted">#{{ item.code }}</span>
+              </template>
+              <template #cell-name="{ item }">
+                <span class="font-bold text-text-primary text-xs">{{ item.name }}</span>
+              </template>
+              <template #cell-balance="{ item }">
+                <span class="font-mono text-xs font-bold text-warning">
+                  {{ formatCurrency(item.balance) }}
+                </span>
+              </template>
+            </AppTable>
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-2 text-xs font-black text-text-secondary">
+              <span>حقوق الملكية والأرباح المرحلة (22)</span>
+              <span class="font-mono text-success">
+                {{ formatCurrency(balanceSheetSections.equity?.total || 0) }}
+              </span>
+            </div>
+            <AppTable
+              :headers="tableHeaders"
+              :items="balanceSheetSections.equity?.items || []"
+              :is-loading="loading"
+            >
+              <template #cell-code="{ item }">
+                <span class="font-mono text-xs text-text-muted">#{{ item.code }}</span>
+              </template>
+              <template #cell-name="{ item }">
+                <span class="font-bold text-text-primary text-xs">{{ item.name }}</span>
+              </template>
+              <template #cell-balance="{ item }">
+                <span class="font-mono text-xs font-bold text-success">
+                  {{ formatCurrency(item.balance) }}
+                </span>
+              </template>
+            </AppTable>
+          </div>
+        </template>
+
         <AppTable
+          v-else
           :headers="tableHeaders"
           :items="balanceSheetData.liabilities_and_equity || []"
           :is-loading="loading"
@@ -153,7 +290,7 @@
           v-if="balanceSheetSummary"
           class="mt-3 p-2.5 bg-info/10 border border-info/30 rounded-lg flex justify-between items-center text-xs shadow-xs"
         >
-          <span class="text-info font-bold"> (+) صافي أرباح النشاط الدورية المحتجزة للخصوم: </span>
+          <span class="text-info font-bold"> (+) صافي أرباح الفترة الجارية غير المقفلة: </span>
           <span class="font-mono font-bold text-info">
             {{ formatCurrency(balanceSheetSummary.current_period_net_profit || 0) }}
           </span>
@@ -180,9 +317,11 @@ const reportStore = useReportStore()
 
 const filters = ref({
   to_date: '',
+  fiscal_year_id: '',
 })
 
-const { balanceSheetData, balanceSheetSummary, loading } = storeToRefs(reportStore)
+const { balanceSheetData, balanceSheetSections, balanceSheetSummary, fiscalYearsList, loading } =
+  storeToRefs(reportStore)
 
 const tableHeaders = [
   { key: 'code', label: 'كود الحساب' },
@@ -191,7 +330,10 @@ const tableHeaders = [
 ]
 
 const handleFetch = () => {
-  reportStore.fetchBalanceSheet(filters.value)
+  const cleanFilters = {}
+  if (filters.value.to_date) cleanFilters.to_date = filters.value.to_date
+  if (filters.value.fiscal_year_id) cleanFilters.fiscal_year_id = filters.value.fiscal_year_id
+  reportStore.fetchBalanceSheet(cleanFilters)
 }
 
 const handlePrint = () => {
@@ -261,6 +403,7 @@ const handlePrint = () => {
 }
 
 onMounted(() => {
+  reportStore.fetchFiscalYearsLookup()
   handleFetch()
 })
 </script>

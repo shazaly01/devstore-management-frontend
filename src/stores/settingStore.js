@@ -30,6 +30,7 @@ export const useSettingStore = defineStore('setting', () => {
     inventory_block_expired_sale: true,
     sales_enable_installments: false,
     sales_installment_default_interval_days: 7,
+    sales_enable_representatives: false,
   })
   const runtimeLoaded = ref(false)
   const runtimeLoading = ref(false)
@@ -60,6 +61,9 @@ export const useSettingStore = defineStore('setting', () => {
     const days = toPositiveInteger(runtimeSettings.value.sales_installment_default_interval_days, 7)
     return days > 0 ? days : 7
   })
+  const isRepresentativesEnabled = computed(() =>
+    Boolean(runtimeSettings.value.sales_enable_representatives),
+  )
 
   // --- Internal Helpers ---
   function syncRuntimeFromSettings(settingsList) {
@@ -108,6 +112,13 @@ export const useSettingStore = defineStore('setting', () => {
     if (map.has('sales_installment_default_interval_days')) {
       const days = toPositiveInteger(map.get('sales_installment_default_interval_days'), 7)
       runtimeSettings.value.sales_installment_default_interval_days = days > 0 ? days : 7
+    }
+
+    if (map.has('sales_enable_representatives')) {
+      runtimeSettings.value.sales_enable_representatives = toBoolean(
+        map.get('sales_enable_representatives'),
+        false,
+      )
     }
   }
 
@@ -161,6 +172,7 @@ export const useSettingStore = defineStore('setting', () => {
           inventory_block_expired_sale: toBoolean(data.inventory_block_expired_sale, true),
           sales_enable_installments: toBoolean(data.sales_enable_installments, false),
           sales_installment_default_interval_days: intervalDays > 0 ? intervalDays : 7,
+          sales_enable_representatives: toBoolean(data.sales_enable_representatives, false),
         }
         runtimeLoaded.value = true
         return runtimeSettings.value
@@ -288,6 +300,7 @@ export const useSettingStore = defineStore('setting', () => {
     blockExpiredSale,
     isInstallmentsEnabled,
     installmentDefaultIntervalDays,
+    isRepresentativesEnabled,
     loading,
     saving,
     uploadingLogo,

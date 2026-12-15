@@ -70,6 +70,15 @@
         </div>
       </template>
 
+      <template #cell-sales_representative="{ item }">
+        <div class="flex items-center">
+          <AppBadge v-if="item.sales_representative?.name" variant="primary" size="xs" pill>
+            {{ item.sales_representative.name }}
+          </AppBadge>
+          <span v-else class="text-xs text-text-muted font-medium">غير مسند</span>
+        </div>
+      </template>
+
       <template #cell-financials="{ item }">
         <div class="flex flex-col gap-1.5 text-sm min-w-[140px] text-right" dir="rtl">
           <div
@@ -146,6 +155,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useAuthStore } from '@/stores/authStore'
+import { useSettingStore } from '@/stores/settingStore'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppTable from '@/components/ui/AppTable.vue'
 import AppPagination from '@/components/ui/AppPagination.vue'
@@ -161,6 +171,7 @@ defineProps({
 defineEmits(['page-change', 'edit-customer', 'delete-customer', 'row-clicked'])
 
 const authStore = useAuthStore()
+const settingStore = useSettingStore()
 
 const tableHeaders = computed(() => {
   const headers = [
@@ -168,9 +179,16 @@ const tableHeaders = computed(() => {
     { key: 'customer_info', label: 'تفاصيل بيانات العميل', class: 'min-w-[220px]' },
     { key: 'accounting_info', label: 'الحساب المالي المرتبط بالشجرة' },
     { key: 'price_list_info', label: 'فئة السعر المعتمدة' },
+  ]
+
+  if (settingStore.isRepresentativesEnabled) {
+    headers.push({ key: 'sales_representative', label: 'مندوب المبيعات' })
+  }
+
+  headers.push(
     { key: 'financials', label: 'الموقف المالي والائتماني', class: 'min-w-[160px]' },
     { key: 'status', label: 'الحالة الإدارية' },
-  ]
+  )
 
   if (authStore.can('customer.update') || authStore.can('customer.delete')) {
     headers.push({ key: 'actions', label: 'إجراءات', class: 'text-left min-w-[100px]' })

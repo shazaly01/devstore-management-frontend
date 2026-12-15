@@ -33,14 +33,19 @@
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div>
-          <AppCurrencyInput
+          <label for="supplier-opening-balance" class="block text-xs font-semibold text-text-muted mb-1.5">
+            الرصيد الافتتاحي (موجب: له / سالب: دفعة مقدمة لدينا)
+          </label>
+          <input
             id="supplier-opening-balance"
-            label="الرصيد الافتتاحي"
+            type="number"
+            step="0.01"
             v-model="form.opening_balance"
             placeholder="0.00 (اختياري)"
+            class="block w-full h-11 px-3 bg-surface-ground border border-surface-border rounded-lg text-text-primary font-mono font-bold text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
           />
           <p v-if="errors.opening_balance" class="text-danger text-xs mt-1 font-bold">
-            لا يمكن أن يكون الرصيد الافتتاحي للمورد بالسالب.
+            يجب أن يكون الرصيد الافتتاحي للمورد قيمة رقمية صالحة.
           </p>
         </div>
       </div>
@@ -60,7 +65,6 @@
 import { ref, watch, reactive } from 'vue'
 
 import AppInput from '@/components/ui/AppInput.vue'
-import AppCurrencyInput from '@/components/ui/AppCurrencyInput.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 
 const props = defineProps({
@@ -121,14 +125,21 @@ const handleSubmit = () => {
     return
   }
 
-  if (form.value.opening_balance !== '' && form.value.opening_balance < 0) {
+  if (
+    form.value.opening_balance !== '' &&
+    form.value.opening_balance !== null &&
+    !Number.isFinite(Number(form.value.opening_balance))
+  ) {
     errors.opening_balance = true
     return
   }
 
   const payload = {
     ...form.value,
-    opening_balance: form.value.opening_balance !== '' ? Number(form.value.opening_balance) : null,
+    opening_balance:
+      form.value.opening_balance !== '' && form.value.opening_balance !== null
+        ? Number(form.value.opening_balance)
+        : null,
   }
 
   emit('submit', payload)

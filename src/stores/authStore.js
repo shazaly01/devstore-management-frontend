@@ -19,6 +19,11 @@ export const useAuthStore = defineStore('auth', {
     licenseMessage: (state) => state.license?.message || '',
     // قراءة بصمة العتاد مباشرة من حمولة الترخيص الحالية
     hardwareId: (state) => state.license?.hardware_id || null,
+    // بيانات مركز التكلفة المرتبط بالمستخدم (null للمدير / المحاسب العام)
+    userCostCenterId: (state) =>
+      state.user?.cost_center_id ? Number(state.user.cost_center_id) : null,
+    userCostCenter: (state) => state.user?.cost_center || null,
+    isBranchLocked: (state) => Boolean(state.user?.cost_center_id),
     permissions: (state) => {
       if (state.user && state.user.roles) {
         const allPermissions = state.user.roles.flatMap((role) =>

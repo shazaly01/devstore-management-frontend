@@ -49,14 +49,19 @@
         </div>
 
         <div>
-          <AppCurrencyInput
+          <label for="customer-opening-balance" class="block text-xs font-semibold text-text-muted mb-1.5">
+            الرصيد الافتتاحي (موجب: عليه / سالب: دفعة مقدمة له)
+          </label>
+          <input
             id="customer-opening-balance"
-            label="الرصيد الافتتاحي"
+            type="number"
+            step="0.01"
             v-model="form.opening_balance"
             placeholder="0.00 (اختياري)"
+            class="block w-full h-11 px-3 bg-surface-ground border border-surface-border rounded-lg text-text-primary font-mono font-bold text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
           />
           <p v-if="errors.opening_balance" class="text-danger text-xs mt-1 font-bold">
-            لا يمكن أن يكون الرصيد الافتتاحي للعميل بالسالب.
+            يجب أن يكون الرصيد الافتتاحي قيمة رقمية صالحة.
           </p>
         </div>
       </div>
@@ -89,6 +94,21 @@
           <span class="absolute left-4 text-text-muted pointer-events-none text-[10px]">▼</span>
         </div>
       </div>
+
+      <!-- المندوب الافتراضي للعميل (يظهر فقط عند تفعيل نظام المناديب) -->
+      <div v-if="settingStore.isRepresentativesEnabled">
+        <label
+          for="customer-sales-rep"
+          class="block text-sm font-medium text-text-secondary mb-1"
+        >
+          مندوب المبيعات الافتراضي (اختياري)
+        </label>
+        <SalesRepresentativesDropdown
+          id="customer-sales-rep"
+          v-model="form.sales_representative_id"
+          placeholder="بدون مندوب افتراضي..."
+        />
+      </div>
     </div>
 
     <!-- أزرار التحكم -->
@@ -105,10 +125,12 @@
 <script setup>
 import { ref, watch, reactive, onMounted } from 'vue'
 import priceListService from '@/services/priceListService'
+import { useSettingStore } from '@/stores/settingStore'
 
 import AppInput from '@/components/ui/AppInput.vue'
 import AppCurrencyInput from '@/components/ui/AppCurrencyInput.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import SalesRepresentativesDropdown from '@/components/forms/SalesRepresentativesDropdown.vue'
 
 const props = defineProps({
   initialData: {
@@ -130,6 +152,7 @@ const errors = reactive({
 })
 
 const priceLists = ref([])
+const settingStore = useSettingStore()
 
 const createFreshForm = () => ({
   id: null,
@@ -139,6 +162,7 @@ const createFreshForm = () => ({
   credit_limit: '',
   opening_balance: '',
   price_list_id: null,
+  sales_representative_id: null,
 })
 
 const form = ref(createFreshForm())
@@ -170,6 +194,7 @@ watch(
             ? newData.opening_balance
             : '',
         price_list_id: newData.price_list_id || null,
+        sales_representative_id: newData.sales_representative_id || null,
       }
     } else {
       form.value = createFreshForm()
@@ -193,7 +218,11 @@ const handleSubmit = () => {
     return
   }
 
-  if (form.value.opening_balance !== '' && form.value.opening_balance < 0) {
+  if (
+    form.value.opening_balance !== '' &&
+    form.value.opening_balance !== null &&
+    !Number.isFinite(Number(form.value.opening_balance))
+  ) {
     errors.opening_balance = true
     return
   }
@@ -201,8 +230,12 @@ const handleSubmit = () => {
   const payload = {
     ...form.value,
     credit_limit: form.value.credit_limit !== '' ? Number(form.value.credit_limit) : null,
-    opening_balance: form.value.opening_balance !== '' ? Number(form.value.opening_balance) : null,
+    opening_balance:
+      form.value.opening_balance !== '' && form.value.opening_balance !== null
+        ? Number(form.value.opening_balance)
+        : null,
     price_list_id: form.value.price_list_id || null,
+    sales_representative_id: form.value.sales_representative_id || null,
   }
 
   emit('submit', payload)

@@ -4,9 +4,12 @@
     <!-- الترويسة العلوية -->
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
       <div>
-        <h1 class="text-2xl font-black text-text-primary tracking-tight">كشف الحساب التفصيلي</h1>
+        <h1 class="text-2xl font-black text-text-primary tracking-tight">
+          دفتر الأستاذ العام (كشف الحساب)
+        </h1>
         <p class="text-xs text-text-muted mt-1">
-          عرض حركة الحسابات التفصيلية مع احتساب الأرصدة المتوالية والافتتاحية
+          عرض حركات ومجاميع أرصدة أي حساب فرعي أو حساب رئيسي تجميعي مع الترحيل التلقائي للأرصدة
+          الافتتاحية
         </p>
       </div>
       <div class="flex gap-3">
@@ -23,7 +26,7 @@
 
     <!-- بطاقة الفلاتر -->
     <AppCard>
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+      <div :class="['grid grid-cols-1 gap-4 items-end', filterGridClass]">
         <div>
           <label class="block text-xs font-bold text-text-secondary uppercase mb-2">
             الحساب المالي (إجباري)
@@ -57,6 +60,46 @@
             v-model="filters.to_date"
             class="block w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground text-text-primary focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 text-xs font-bold font-mono outline-none transition-all cursor-pointer shadow-sm"
           />
+        </div>
+
+        <div v-if="fiscalYearsList.length > 0">
+          <label class="block text-xs font-bold text-text-secondary uppercase mb-2">
+            السنة المالية (اختياري)
+          </label>
+          <select
+            v-model="filters.fiscal_year_id"
+            class="block w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground text-text-primary focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 text-xs font-bold outline-none transition-all cursor-pointer shadow-sm"
+          >
+            <option value="" class="bg-surface-section text-text-primary">كل السنوات</option>
+            <option
+              v-for="fy in fiscalYearsList"
+              :key="fy.id"
+              :value="fy.id"
+              class="bg-surface-section text-text-primary"
+            >
+              {{ fy.name }} ({{ fy.status === 'open' ? 'مفتوحة' : 'مغلقة' }})
+            </option>
+          </select>
+        </div>
+
+        <div v-if="flatCostCenters.length > 0">
+          <label class="block text-xs font-bold text-text-secondary uppercase mb-2">
+            مركز التكلفة (اختياري)
+          </label>
+          <select
+            v-model="filters.cost_center_id"
+            class="block w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground text-text-primary focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 text-xs font-bold outline-none transition-all cursor-pointer shadow-sm"
+          >
+            <option value="" class="bg-surface-section text-text-primary">كل مراكز التكلفة</option>
+            <option
+              v-for="cc in flatCostCenters"
+              :key="cc.id"
+              :value="cc.id"
+              class="bg-surface-section text-text-primary"
+            >
+              {{ cc.code }} - {{ cc.name }}
+            </option>
+          </select>
         </div>
 
         <div>
@@ -132,6 +175,25 @@
           </span>
         </template>
 
+        <template #cell-account_name="{ item }">
+          <span class="text-xs font-bold text-text-secondary">
+            <span v-if="item.account_code" class="font-mono text-text-muted ml-1">
+              [{{ item.account_code }}]
+            </span>
+            {{ item.account_name ?? '-' }}
+          </span>
+        </template>
+
+        <template #cell-cost_center_name="{ item }">
+          <span
+            v-if="item.cost_center_name"
+            class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-primary/10 text-primary border border-primary/25"
+          >
+            {{ item.cost_center_name }}
+          </span>
+          <span v-else class="text-text-muted text-xs">—</span>
+        </template>
+
         <template #cell-line_notes="{ item }">
           <span class="text-xs text-text-primary font-medium">{{ item.line_notes ?? '-' }}</span>
         </template>
@@ -181,6 +243,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportStore } from '@/stores/reportStore'
+import { useCostCenterStore } from '@/stores/costCenterStore'
 import { storeToRefs } from 'pinia'
 import { formatCurrency } from '@/utils/formatters'
 import { PrinterIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
@@ -192,14 +255,27 @@ import AppDropdown from '@/components/ui/AppDropdown.vue'
 
 const router = useRouter()
 const reportStore = useReportStore()
+const costCenterStore = useCostCenterStore()
 
 const filters = ref({
   account_id: '',
   from_date: '',
   to_date: '',
+  fiscal_year_id: '',
+  cost_center_id: '',
 })
 
-const { accountLedgerList, accountLedgerSummary, accountsList, loading } = storeToRefs(reportStore)
+const { accountLedgerList, accountLedgerSummary, accountsList, fiscalYearsList, loading } =
+  storeToRefs(reportStore)
+const { flatCostCenters } = storeToRefs(costCenterStore)
+
+const filterGridClass = computed(() => {
+  const count =
+    4 + (fiscalYearsList.value.length > 0 ? 1 : 0) + (flatCostCenters.value.length > 0 ? 1 : 0)
+  if (count >= 6) return 'md:grid-cols-6'
+  if (count === 5) return 'md:grid-cols-5'
+  return 'md:grid-cols-4'
+})
 
 const formattedAccounts = computed(() => {
   if (!Array.isArray(accountsList.value)) return []
@@ -209,15 +285,26 @@ const formattedAccounts = computed(() => {
   }))
 })
 
-const tableHeaders = [
-  { key: 'id', label: 'المعرف الرقمي' },
-  { key: 'entry_date', label: 'تاريخ القيد' },
-  { key: 'entry_number', label: 'رقم السند المحاسبي' },
-  { key: 'line_notes', label: 'البيان والشرح التفصيلي' },
-  { key: 'debit', label: 'مدين (+)' },
-  { key: 'credit', label: 'دائن (-)' },
-  { key: 'running_balance', label: 'الرصيد المتوالي' },
-]
+const tableHeaders = computed(() => {
+  const cols = [
+    { key: 'id', label: 'المعرف الرقمي' },
+    { key: 'entry_date', label: 'تاريخ القيد' },
+    { key: 'entry_number', label: 'رقم السند المحاسبي' },
+  ]
+  if (accountLedgerSummary.value?.is_parent) {
+    cols.push({ key: 'account_name', label: 'الحساب الفرعي' })
+  }
+  cols.push({ key: 'line_notes', label: 'البيان والشرح التفصيلي' })
+  if (flatCostCenters.value.length > 0) {
+    cols.push({ key: 'cost_center_name', label: 'مركز التكلفة' })
+  }
+  cols.push(
+    { key: 'debit', label: 'مدين (+)' },
+    { key: 'credit', label: 'دائن (-)' },
+    { key: 'running_balance', label: 'الرصيد المتوالي' },
+  )
+  return cols
+})
 
 const handleFetch = () => {
   if (!filters.value.account_id) return
@@ -225,6 +312,8 @@ const handleFetch = () => {
   const cleanFilters = { account_id: filters.value.account_id }
   if (filters.value.from_date) cleanFilters.from_date = filters.value.from_date
   if (filters.value.to_date) cleanFilters.to_date = filters.value.to_date
+  if (filters.value.fiscal_year_id) cleanFilters.fiscal_year_id = filters.value.fiscal_year_id
+  if (filters.value.cost_center_id) cleanFilters.cost_center_id = filters.value.cost_center_id
 
   reportStore.fetchAccountLedger(cleanFilters)
 }
@@ -272,6 +361,7 @@ onMounted(() => {
   if (reportStore.fetchFinancialLookups) {
     reportStore.fetchFinancialLookups()
   }
+  costCenterStore.fetchFlatCostCenters().catch(() => [])
 })
 </script>
 

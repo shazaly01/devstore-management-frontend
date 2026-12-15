@@ -170,22 +170,56 @@
         </div>
       </div>
 
-      <div class="hidden lg:block"></div>
+      <!-- مركز التكلفة (للمدير فقط عند وجود مراكز نشطة) -->
+      <div
+        v-if="!authStore.isBranchLocked && costCenterStore.hasActiveLeafCenters"
+        class="flex flex-col space-y-1"
+      >
+        <label class="text-[11px] font-bold text-text-secondary pr-1">مركز التكلفة / الفرع</label>
+        <div
+          class="relative w-full h-11 bg-surface-card border border-surface-border rounded-lg flex items-center transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 shadow-xs px-2"
+        >
+          <CostCentersDropdown
+            id="sale-cost-center-filter"
+            v-model="costCenterFilter"
+            variant="sales"
+            label=""
+            placeholder="كل مراكز التكلفة"
+            :show-clear="true"
+            class="w-full bg-transparent"
+          />
+        </div>
+      </div>
+      <div v-else class="hidden lg:block"></div>
       <div class="hidden lg:block"></div>
     </div>
   </div>
 </template>
 
 <script setup>
+import { onMounted } from 'vue'
+import { useAuthStore } from '@/stores/authStore'
+import { useCostCenterStore } from '@/stores/costCenterStore'
 import StoresDropdown from '@/components/forms/StoresDropdown.vue'
 import CustomersDropdown from '@/components/forms/CustomersDropdown.vue'
+import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
+
+const authStore = useAuthStore()
+const costCenterStore = useCostCenterStore()
 
 const search = defineModel('searchQuery', { type: String, default: '' })
 const invoiceType = defineModel('invoiceTypeFilter', { type: String, default: '' })
 const storeFilter = defineModel('storeFilter', { type: [String, Number], default: '' })
 const customerFilter = defineModel('customerFilter', { type: [String, Number], default: '' })
+const costCenterFilter = defineModel('costCenterFilter', { type: [String, Number, null], default: null })
 const fromDate = defineModel('fromDateFilter', { type: String, default: '' })
 const toDate = defineModel('toDateFilter', { type: String, default: '' })
+
+onMounted(() => {
+  if (!authStore.isBranchLocked) {
+    costCenterStore.fetchLeafCostCenters().catch(() => [])
+  }
+})
 </script>
 
 <style scoped>

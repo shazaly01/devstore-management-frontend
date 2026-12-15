@@ -157,7 +157,6 @@
               type="number"
               dir="ltr"
               min="0"
-              max="1000"
               step="0.01"
               placeholder="0.00"
               input-class="h-10 font-mono text-right pr-3 pl-7 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
@@ -167,6 +166,15 @@
             >
               %
             </span>
+          </div>
+          <div v-if="validationErrors && validationErrors.profit_margin" class="mt-1 space-y-0.5">
+            <p
+              v-for="(err, i) in validationErrors.profit_margin"
+              :key="i"
+              class="text-danger text-xs font-bold"
+            >
+              {{ err }}
+            </p>
           </div>
         </div>
 
@@ -629,6 +637,7 @@ const handleLocalCostInput = (localVal) => {
  * 3. تحديث هامش الربح -> إعادة احتساب أسعار البيع
  */
 const updateProfitMargin = (marginVal) => {
+  emit('clear-error', 'profit_margin')
   const margin = Number(marginVal || 0)
   const rule = props.formState.rounding_rule || 'none'
 

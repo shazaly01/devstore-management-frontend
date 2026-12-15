@@ -211,6 +211,24 @@
             </label>
           </div>
 
+          <!-- مندوب التحصيل (يظهر فقط عند تفعيل نظام المناديب) -->
+          <div v-if="settingStore.isRepresentativesEnabled">
+            <label class="block text-[11px] font-bold text-text-secondary mb-1">
+              مندوب التحصيل (اختياري)
+            </label>
+            <SalesRepresentativesDropdown
+              id="collect-sales-rep-id"
+              v-model="form.sales_representative_id"
+              placeholder="تلقائي حسب الفاتورة/العميل (أو اختر مندوباً)..."
+            />
+            <p
+              v-if="getError('sales_representative_id')"
+              class="text-danger text-[10px] font-bold mt-0.5"
+            >
+              {{ getError('sales_representative_id') }}
+            </p>
+          </div>
+
           <!-- ملاحظات السند -->
           <div>
             <label for="collect-notes" class="block text-[11px] font-bold text-text-secondary mb-1">
@@ -265,11 +283,13 @@ import { useAuthStore } from '@/stores/authStore'
 import { useTreasuryStore } from '@/stores/treasuryStore'
 import { useBankStore } from '@/stores/bankStore'
 import { useInstallmentStore } from '@/stores/installmentStore'
+import { useSettingStore } from '@/stores/settingStore'
 import { formatCurrency } from '@/utils/formatters'
 import { useToast } from 'vue-toastification'
 
 import TreasuriesDropdown from '@/components/forms/TreasuriesDropdown.vue'
 import BanksDropdown from '@/components/forms/BanksDropdown.vue'
+import SalesRepresentativesDropdown from '@/components/forms/SalesRepresentativesDropdown.vue'
 import AppCurrencyInput from '@/components/ui/AppCurrencyInput.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 
@@ -285,6 +305,7 @@ const authStore = useAuthStore()
 const treasuryStore = useTreasuryStore()
 const bankStore = useBankStore()
 const installmentStore = useInstallmentStore()
+const settingStore = useSettingStore()
 
 const { treasuries } = storeToRefs(treasuryStore)
 const { banks } = storeToRefs(bankStore)
@@ -305,6 +326,7 @@ const form = ref({
   amount: 0,
   payment_date: getTodayIso(),
   distribute_excess: true,
+  sales_representative_id: null,
   notes: '',
 })
 
@@ -376,6 +398,7 @@ watch(
       amount: Math.round(Number(inst.remaining_amount || 0) * 100) / 100,
       payment_date: getTodayIso(),
       distribute_excess: true,
+      sales_representative_id: inst.sales_representative_id || null,
       notes: '',
     }
 
@@ -430,6 +453,10 @@ const handleSubmit = async () => {
     payment_date: form.value.payment_date,
     distribute_excess: hasExcessAmount.value ? Boolean(form.value.distribute_excess) : false,
     notes: form.value.notes ? String(form.value.notes).trim() : null,
+  }
+
+  if (settingStore.isRepresentativesEnabled && form.value.sales_representative_id) {
+    payload.sales_representative_id = Number(form.value.sales_representative_id)
   }
 
   try {

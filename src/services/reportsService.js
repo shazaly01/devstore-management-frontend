@@ -35,6 +35,10 @@ export default {
     return apiClient.get(`${prefix}/financial/sub-ledger`, { params: filters })
   },
 
+  getSubLedgerSummary(filters = {}) {
+    return apiClient.get(`${prefix}/financial/sub-ledger-summary`, { params: filters })
+  },
+
   getTrialBalance(filters = {}) {
     return apiClient.get(`${prefix}/financial/trial-balance`, { params: filters })
   },
@@ -43,8 +47,16 @@ export default {
     return apiClient.get(`${prefix}/financial/income-statement`, { params: filters })
   },
 
+  getProfitAndLoss(filters = {}) {
+    return apiClient.get(`${prefix}/financial/profit-and-loss`, { params: filters })
+  },
+
   getBalanceSheet(filters = {}) {
     return apiClient.get(`${prefix}/financial/balance-sheet`, { params: filters })
+  },
+
+  getCashFlow(filters = {}) {
+    return apiClient.get(`${prefix}/financial/cash-flow`, { params: filters })
   },
 
   // --- تقارير المبيعات وتحليل الأصناف والخدمات ---
@@ -58,6 +70,10 @@ export default {
     return apiClient.get(`${prefix}/sales/items-summary`, { params: filters })
   },
 
+  getSalesRepresentativesPerformance(filters = {}) {
+    return apiClient.get(`${prefix}/sales/representatives-performance`, { params: filters })
+  },
+
   // --- قوائم المساعدة والتصفية (Lookups) لخدمة التقارير الشاملة ---
   getItems() {
     return apiClient.get('/items')
@@ -67,8 +83,12 @@ export default {
     return apiClient.get('/stores')
   },
 
-  getAccounts() {
-    return apiClient.get('/accounts')
+  getAccounts(params = {}) {
+    return apiClient.get('/accounts', { params })
+  },
+
+  getEmployees(params = { per_page: 1000 }) {
+    return apiClient.get('/employees', { params })
   },
 
   getCustomers() {
@@ -81,5 +101,9 @@ export default {
 
   getBanks() {
     return apiClient.get('/banks')
+  },
+
+  getFiscalYears() {
+    return apiClient.get('/fiscal-years')
   },
 }

@@ -104,6 +104,31 @@
             >
               المصممون
             </button>
+            <button
+              type="button"
+              @click="activeTab = 'App\\Models\\Employee'"
+              :class="[
+                'flex-1 text-[10px] py-1.5 px-2 rounded-md font-bold transition-all text-center cursor-pointer',
+                activeTab === 'App\\Models\\Employee'
+                  ? 'bg-info text-white shadow-xs'
+                  : 'text-text-muted hover:text-info',
+              ]"
+            >
+              الموظفون
+            </button>
+            <button
+              v-if="settingStore.isRepresentativesEnabled"
+              type="button"
+              @click="activeTab = 'App\\Models\\SalesRepresentative'"
+              :class="[
+                'flex-1 text-[10px] py-1.5 px-2 rounded-md font-bold transition-all text-center cursor-pointer',
+                activeTab === 'App\\Models\\SalesRepresentative'
+                  ? 'bg-primary text-white shadow-xs'
+                  : 'text-text-muted hover:text-primary',
+              ]"
+            >
+              المناديب
+            </button>
           </div>
 
           <!-- حقل البحث النصي -->
@@ -170,13 +195,41 @@
           class="block w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground text-text-primary focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 text-xs font-bold font-mono outline-none transition-all cursor-pointer shadow-sm"
         />
       </div>
+
+      <!-- السنة المالية (اختياري) -->
+      <div v-if="fiscalYearsList.length > 0" class="col-span-1 md:col-span-2">
+        <label class="block text-xs font-bold text-text-secondary uppercase mb-2">
+          السنة المالية (اختياري)
+        </label>
+        <select
+          v-model="localFilters.fiscal_year_id"
+          class="block w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground text-text-primary focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 text-xs font-bold outline-none transition-all cursor-pointer shadow-sm"
+        >
+          <option value="" class="bg-surface-section text-text-primary">كل السنوات</option>
+          <option
+            v-for="fy in fiscalYearsList"
+            :key="fy.id"
+            :value="fy.id"
+            class="bg-surface-section text-text-primary"
+          >
+            {{ fy.name }} ({{ fy.status === 'open' ? 'مفتوحة' : 'مغلقة' }})
+          </option>
+        </select>
+      </div>
     </div>
   </AppCard>
 </template>
 
 <script setup>
-import { ref, computed, nextTick, watch } from 'vue'
+import { ref, computed, nextTick, watch, onMounted } from 'vue'
+import { storeToRefs } from 'pinia'
 import AppCard from '@/components/ui/AppCard.vue'
+import { useSettingStore } from '@/stores/settingStore'
+import { useReportStore } from '@/stores/reportStore'
+
+const settingStore = useSettingStore()
+const reportStore = useReportStore()
+const { fiscalYearsList } = storeToRefs(reportStore)
 
 const props = defineProps({
   subLedgersList: { type: Array, required: true },
@@ -191,6 +244,7 @@ const localFilters = ref({
   sub_ledger_id: '',
   from_date: '',
   to_date: '',
+  fiscal_year_id: '',
 })
 
 const isDropdownOpen = ref(false)
@@ -233,9 +287,18 @@ const emitFetch = () => {
   }
   if (localFilters.value.from_date) cleanFilters.from_date = localFilters.value.from_date
   if (localFilters.value.to_date) cleanFilters.to_date = localFilters.value.to_date
+  if (localFilters.value.fiscal_year_id) {
+    cleanFilters.fiscal_year_id = localFilters.value.fiscal_year_id
+  }
 
   emit('fetch', cleanFilters)
 }
+
+onMounted(() => {
+  if (fiscalYearsList.value.length === 0) {
+    reportStore.fetchFiscalYearsLookup()
+  }
+})
 
 watch(
   localFilters,

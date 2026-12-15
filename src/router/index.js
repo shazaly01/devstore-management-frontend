@@ -16,6 +16,8 @@ const UnitsList = () => import('@/views/units/UnitsList.vue')
 const StoresList = () => import('@/views/stores/StoresList.vue')
 const ItemsList = () => import('@/views/items/ItemsList.vue')
 const CustomersList = () => import('@/views/customers/CustomersList.vue')
+const SalesRepresentativesList = () =>
+  import('@/views/sales-representatives/SalesRepresentativesList.vue')
 const SuppliersList = () => import('@/views/suppliers/SuppliersList.vue')
 
 // --- 2. مسارات موديول المحاسبة والمالية ---
@@ -25,11 +27,14 @@ const BanksList = () => import('@/views/banks/BanksList.vue')
 const ExpensesList = () => import('@/views/expenses/ExpensesList.vue')
 const JournalEntriesList = () => import('@/views/journal-entries/JournalEntriesList.vue')
 const JournalEntryForm = () => import('@/views/journal-entries/JournalEntryForm.vue')
+const FiscalYearsList = () => import('@/views/fiscal-years/FiscalYearsList.vue')
+const CostCentersList = () => import('@/views/cost-centers/CostCentersList.vue')
 const VouchersList = () => import('@/views/vouchers/VouchersList.vue')
 const ItemForm = () => import('@/views/items/ItemForm.vue')
 
 // --- 3. مسارات موديول الحركات والعمليات التجارية ---
 const OpeningStocksList = () => import('@/views/opening-stocks/OpeningStocksList.vue')
+const OpeningStockForm = () => import('@/views/opening-stocks/OpeningStockForm.vue')
 const PurchasesList = () => import('@/views/purchases/PurchasesList.vue')
 const PurchaseForm = () => import('@/views/purchases/PurchaseForm.vue')
 const SalesList = () => import('@/views/sales/SalesList.vue')
@@ -53,10 +58,15 @@ const AdjustmentsSummaryReport = () =>
   import('@/views/reports/inventory/StockAdjustmentsReport.vue')
 const AccountLedgerReport = () => import('@/views/reports/financial/AccountLedgerReport.vue')
 const SubLedgerReport = () => import('@/views/reports/financial/SubLedgerReport.vue')
+const SubLedgerSummaryReport = () => import('@/views/reports/financial/SubLedgerSummaryReport.vue')
 const TrialBalanceReport = () => import('@/views/reports/financial/TrialBalanceReport.vue')
 const IncomeStatementReport = () => import('@/views/reports/financial/IncomeStatementReport.vue')
+const ProfitAndLossReport = () => import('@/views/reports/financial/ProfitAndLossReport.vue')
 const BalanceSheetReport = () => import('@/views/reports/financial/BalanceSheetReport.vue')
+const CashFlowReport = () => import('@/views/reports/financial/CashFlowReport.vue')
 const ItemSalesReport = () => import('@/views/reports/sales/ItemSalesReport.vue')
+const SalesRepresentativesReport = () =>
+  import('@/views/reports/sales/SalesRepresentativesReport.vue')
 
 // --- 5. مسارات إدارة النظام والنسخ الاحتياطي ---
 const UsersList = () => import('@/views/users/UsersList.vue')
@@ -160,6 +170,15 @@ const routes = [
         meta: { permission: 'customer.view' },
       },
       {
+        path: 'sales-representatives',
+        name: 'SalesRepresentativesList',
+        component: SalesRepresentativesList,
+        meta: {
+          permission: 'sales_representative.view',
+          requiresSetting: 'sales_enable_representatives',
+        },
+      },
+      {
         path: 'suppliers',
         name: 'SuppliersList',
         component: SuppliersList,
@@ -192,6 +211,18 @@ const routes = [
         name: 'ExpensesList',
         component: ExpensesList,
         meta: { permission: 'expense.view' },
+      },
+      {
+        path: 'fiscal-years',
+        name: 'FiscalYearsList',
+        component: FiscalYearsList,
+        meta: { permission: 'fiscal_year.view' },
+      },
+      {
+        path: 'cost-centers',
+        name: 'CostCentersList',
+        component: CostCentersList,
+        meta: { permission: 'cost_center.view' },
       },
       {
         path: 'journal-entries',
@@ -234,6 +265,18 @@ const routes = [
         name: 'OpeningStocksList',
         component: OpeningStocksList,
         meta: { permission: 'opening_stock.view' },
+      },
+      {
+        path: 'opening-stocks/create',
+        name: 'OpeningStockCreate',
+        component: OpeningStockForm,
+        meta: { permission: 'opening_stock.create' },
+      },
+      {
+        path: 'opening-stocks/:id/edit',
+        name: 'OpeningStockEdit',
+        component: OpeningStockForm,
+        meta: { permission: 'opening_stock.update' },
       },
       {
         path: 'purchases',
@@ -373,6 +416,12 @@ const routes = [
         meta: { permission: 'report.financial' },
       },
       {
+        path: 'reports/sub-ledger-summary',
+        name: 'SubLedgerSummaryReport',
+        component: SubLedgerSummaryReport,
+        meta: { permission: 'report.financial' },
+      },
+      {
         path: 'reports/trial-balance',
         name: 'TrialBalanceReport',
         component: TrialBalanceReport,
@@ -385,9 +434,21 @@ const routes = [
         meta: { permission: 'report.financial' },
       },
       {
+        path: 'reports/profit-and-loss',
+        name: 'ProfitAndLossReport',
+        component: ProfitAndLossReport,
+        meta: { permission: 'report.financial' },
+      },
+      {
         path: 'reports/balance-sheet',
         name: 'BalanceSheetReport',
         component: BalanceSheetReport,
+        meta: { permission: 'report.financial' },
+      },
+      {
+        path: 'reports/cash-flow',
+        name: 'CashFlowReport',
+        component: CashFlowReport,
         meta: { permission: 'report.financial' },
       },
       {
@@ -395,6 +456,15 @@ const routes = [
         name: 'ItemSalesReport',
         component: ItemSalesReport,
         meta: { permission: 'report.financial' },
+      },
+      {
+        path: 'reports/sales-representatives',
+        name: 'SalesRepresentativesReport',
+        component: SalesRepresentativesReport,
+        meta: {
+          permission: 'report.financial',
+          requiresSetting: 'sales_enable_representatives',
+        },
       },
 
       // ==========================================

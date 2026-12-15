@@ -132,6 +132,19 @@
         >
           المصممون
         </button>
+        <button
+          v-if="settingStore.isRepresentativesEnabled"
+          type="button"
+          @click="activeTab = 'sales_representative'"
+          :class="[
+            'flex-1 text-[11px] py-1.5 px-1 rounded-md font-bold transition-all text-center cursor-pointer',
+            activeTab === 'sales_representative'
+              ? 'bg-primary text-white shadow-sm'
+              : 'text-text-secondary hover:text-text-primary hover:bg-surface-section',
+          ]"
+        >
+          المناديب
+        </button>
       </div>
 
       <!-- مربع البحث الداخلي -->
@@ -213,6 +226,8 @@ import { useExpenseStore } from '@/stores/expenseStore'
 import { useUserStore } from '@/stores/userStore'
 import { useTreasuryStore } from '@/stores/treasuryStore'
 import { useBankStore } from '@/stores/bankStore'
+import { useSettingStore } from '@/stores/settingStore'
+import { useSalesRepresentativeStore } from '@/stores/salesRepresentativeStore'
 
 const props = defineProps({
   label: { type: String, default: '' },
@@ -230,6 +245,8 @@ const expenseStore = useExpenseStore()
 const userStore = useUserStore()
 const treasuryStore = useTreasuryStore()
 const bankStore = useBankStore()
+const settingStore = useSettingStore()
+const salesRepStore = useSalesRepresentativeStore()
 
 const { suppliers, loading: suppliersLoading } = storeToRefs(supplierStore)
 const { customers, loading: customersLoading } = storeToRefs(customerStore)
@@ -237,6 +254,7 @@ const { expenses, loading: expensesLoading } = storeToRefs(expenseStore)
 const { users: designers, loading: designersLoading } = storeToRefs(userStore)
 const { banks, loading: banksLoading } = storeToRefs(bankStore)
 const { treasuries, loading: treasuriesLoading } = storeToRefs(treasuryStore)
+const { salesRepresentatives, loading: salesRepsLoading } = storeToRefs(salesRepStore)
 
 const isDropdownOpen = ref(false)
 const activeTab = ref('all')
@@ -255,12 +273,17 @@ const isDataLoading = computed(() => {
     expensesLoading.value ||
     designersLoading.value ||
     banksLoading.value ||
-    treasuriesLoading.value
+    treasuriesLoading.value ||
+    salesRepsLoading.value
   )
 })
 
 const designersAccount = computed(() => {
   return props.accounts.find((acc) => acc.code === '2103') || null
+})
+
+const salesRepsAccount = computed(() => {
+  return props.accounts.find((acc) => acc.code === '2105') || null
 })
 
 onMounted(async () => {
@@ -277,6 +300,9 @@ onMounted(async () => {
     if (treasuries.value.length === 0)
       promises.push(treasuryStore.fetchTreasuries(1, { per_page: 1000 }))
     if (banks.value.length === 0) promises.push(bankStore.fetchBanks(1, { per_page: 1000 }))
+    if (settingStore.isRepresentativesEnabled && salesRepresentatives.value.length === 0) {
+      promises.push(salesRepStore.fetchSalesRepresentatives(1, { per_page: 100 }))
+    }
 
     if (promises.length > 0) {
       await Promise.all(promises)
@@ -376,6 +402,22 @@ const unifiedSubLedgers = computed(() => {
     })
   })
 
+  if (settingStore.isRepresentativesEnabled) {
+    salesRepresentatives.value.forEach((item) => {
+      list.push({
+        composite_key: `sales_representative:${item.id}`,
+        id: item.id,
+        type: 'sales_representative',
+        account_id: salesRepsAccount.value?.id || item.account_id || '',
+        name: item.code ? `${item.code} - ${item.name}` : item.name,
+        balance: item.current_balance ?? 0,
+        displayType: 'مندوب مبيعات',
+        badgeClass:
+          'bg-primary/10 text-primary border-primary/30',
+      })
+    })
+  }
+
   return list
 })
 
@@ -419,6 +461,9 @@ const selectLedger = (item) => {
     resolvedAccountId = dynamicAcc ? dynamicAcc.id : item.account_id
   } else if (item.type === 'treasury') {
     const dynamicAcc = props.accounts.find((a) => a.code === '1101')
+    resolvedAccountId = dynamicAcc ? dynamicAcc.id : item.account_id
+  } else if (item.type === 'sales_representative') {
+    const dynamicAcc = props.accounts.find((a) => a.code === '2105')
     resolvedAccountId = dynamicAcc ? dynamicAcc.id : item.account_id
   } else {
     resolvedAccountId = item.account_id

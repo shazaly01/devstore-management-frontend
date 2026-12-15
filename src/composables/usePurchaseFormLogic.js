@@ -5,6 +5,7 @@ import { usePurchaseStore } from '@/stores/purchaseStore'
 import { useItemStore } from '@/stores/itemStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useSettingStore } from '@/stores/settingStore'
+import { useCostCenterStore } from '@/stores/costCenterStore'
 import { useDynamicDetails } from '@/composables/useDynamicDetails'
 import { useToast } from 'vue-toastification'
 
@@ -130,6 +131,7 @@ export function usePurchaseFormLogic() {
   const itemStore = useItemStore()
   const authStore = useAuthStore()
   const settingStore = useSettingStore()
+  const costCenterStore = useCostCenterStore()
 
   const isEdit = computed(() => !!route.params.id)
   const isHydrating = ref(false)
@@ -181,6 +183,7 @@ export function usePurchaseFormLogic() {
     update_pricing: true,
     parent_id: null,
     store_id: '',
+    cost_center_id: null,
     treasury_id: '',
     bank_id: '',
     supplier_id: '',
@@ -1262,8 +1265,14 @@ export function usePurchaseFormLogic() {
     purchaseStore.error = null
     purchaseStore.validationErrors = null
 
-    // ضمان تحميل إعدادات التشغيل العامة قبل تهيئة الفاتورة والسطور
-    await settingStore.fetchRuntimeSettings()
+    // ضمان تحميل إعدادات التشغيل العامة ومراكز التكلفة قبل تهيئة الفاتورة والسطور
+    await Promise.all([
+      settingStore.fetchRuntimeSettings(),
+      costCenterStore.fetchLeafCostCenters().catch(() => []),
+    ])
+    if (!isEdit.value && authStore.isBranchLocked) {
+      form.value.cost_center_id = authStore.userCostCenterId
+    }
 
     if (isEdit.value) {
       isHydrating.value = true
@@ -1339,6 +1348,11 @@ export function usePurchaseFormLogic() {
           update_pricing: isCurDraft ? Boolean(cur.update_pricing ?? true) : false,
           parent_id: cur.parent_id,
           store_id: cur.store_id || '',
+          cost_center_id: authStore.isBranchLocked
+            ? authStore.userCostCenterId
+            : cur.cost_center_id
+              ? Number(cur.cost_center_id)
+              : null,
           treasury_id: cur.treasury_id || '',
           bank_id: cur.bank_id || '',
           supplier_id: cur.supplier_id,
@@ -1479,6 +1493,16 @@ export function usePurchaseFormLogic() {
       return
     }
 
+    if (
+      !authStore.isBranchLocked &&
+      costCenterStore.hasActiveLeafCenters &&
+      !form.value.cost_center_id &&
+      form.value.invoice_type === 'purchase'
+    ) {
+      toast.warning('يرجى اختيار مركز التكلفة أولاً قبل حفظ الفاتورة.')
+      return
+    }
+
     let targetStatus = forcedStatus
     if (!targetStatus) {
       if (isEdit.value) {
@@ -1531,6 +1555,11 @@ export function usePurchaseFormLogic() {
 
     const finalPayload = {
       ...form.value,
+      cost_center_id: authStore.isBranchLocked
+        ? authStore.userCostCenterId
+        : form.value.cost_center_id
+          ? Number(form.value.cost_center_id)
+          : null,
       status: targetStatus,
       update_pricing: Boolean(form.value.update_pricing),
       currency_id: form.value.currency_id || null,

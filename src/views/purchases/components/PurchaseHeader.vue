@@ -431,6 +431,59 @@
       </div>
     </div>
 
+    <!-- شريط مركز التكلفة (يظهر فقط عند وجود مراكز نشطة أو ربط المستخدم بفرع) -->
+    <div
+      v-if="authStore.isBranchLocked || costCenterStore.hasActiveLeafCenters || formData.cost_center_id"
+      class="grid grid-cols-1 md:grid-cols-3 gap-2.5"
+    >
+      <div class="relative w-full">
+        <div
+          v-if="authStore.isBranchLocked"
+          class="relative w-full h-9 px-3 bg-surface-ground/75 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none"
+        >
+          <span>مركز التكلفة: {{ authStore.userCostCenter?.name || 'مثبت للمستخدم' }}</span>
+          <span class="text-[10px] text-text-muted font-medium">تلقائي</span>
+        </div>
+        <div
+          v-else
+          class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
+          :class="{ 'opacity-65 pointer-events-none': isReadOnly }"
+        >
+          <span
+            class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
+              />
+            </svg>
+          </span>
+          <div class="w-full h-full pr-8 pl-1 flex items-center">
+            <CostCentersDropdown
+              id="purchase-cost-center-id"
+              v-model="formData.cost_center_id"
+              variant="sales"
+              label=""
+              :disabled="isReadOnly"
+              :required="costCenterStore.hasActiveLeafCenters"
+              :show-clear="!costCenterStore.hasActiveLeafCenters"
+              placeholder="اختر مركز التكلفة / الفرع *"
+              class="w-full bg-transparent header-embedded-dropdown"
+            />
+          </div>
+        </div>
+        <p
+          v-if="getFieldError('cost_center_id')"
+          class="text-danger text-[10px] font-bold mt-0.5 pr-1"
+        >
+          {{ getFieldError('cost_center_id') }}
+        </p>
+      </div>
+    </div>
+
     <!-- الصف الرابع الشرطي: اختيار الفاتورة الأصلية وجلب أصنافها في حال المرتجع -->
     <div
       v-if="formData.invoice_type === 'return'"
@@ -533,10 +586,13 @@ import { useStoreStore } from '@/stores/storeStore'
 import { useSupplierStore } from '@/stores/supplierStore'
 import { usePurchaseStore } from '@/stores/purchaseStore'
 import { useCurrencyStore } from '@/stores/currencyStore'
+import { useAuthStore } from '@/stores/authStore'
+import { useCostCenterStore } from '@/stores/costCenterStore'
 import StoresDropdown from '@/components/forms/StoresDropdown.vue'
 import TreasuriesDropdown from '@/components/forms/TreasuriesDropdown.vue'
 import BanksDropdown from '@/components/forms/BanksDropdown.vue'
 import SuppliersDropdown from '@/components/forms/SuppliersDropdown.vue'
+import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
 
 const formData = defineModel({ type: Object, required: true })
 
@@ -552,6 +608,8 @@ const storeStore = useStoreStore()
 const supplierStore = useSupplierStore()
 const purchaseStore = usePurchaseStore()
 const currencyStore = useCurrencyStore()
+const authStore = useAuthStore()
+const costCenterStore = useCostCenterStore()
 
 const originalInvoices = ref([])
 

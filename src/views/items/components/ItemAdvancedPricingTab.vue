@@ -64,7 +64,6 @@
             "
             type="number"
             min="0"
-            max="100"
             step="0.01"
             placeholder="0.00"
             input-class="h-10 font-mono text-center pr-3 pl-8 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"

@@ -28,12 +28,14 @@
       v-model:invoiceTypeFilter="invoiceTypeFilter"
       v-model:storeFilter="storeFilter"
       v-model:customerFilter="customerFilter"
+      v-model:costCenterFilter="costCenterFilter"
       v-model:fromDateFilter="fromDateFilter"
       v-model:toDateFilter="toDateFilter"
       @update:searchQuery="onSearch"
       @update:invoiceTypeFilter="handlePageChange(1)"
       @update:storeFilter="handlePageChange(1)"
       @update:customerFilter="handlePageChange(1)"
+      @update:costCenterFilter="handlePageChange(1)"
       @update:fromDateFilter="handlePageChange(1)"
       @update:toDateFilter="handlePageChange(1)"
     />
@@ -88,6 +90,7 @@ const searchQuery = ref('')
 const invoiceTypeFilter = ref('')
 const storeFilter = ref('')
 const customerFilter = ref('')
+const costCenterFilter = ref(null)
 const fromDateFilter = ref('')
 const toDateFilter = ref('')
 let searchTimeout = null
@@ -108,6 +111,7 @@ const handlePageChange = (page = 1) => {
     invoice_type: invoiceTypeFilter.value,
     store_id: storeFilter.value,
     customer_id: customerFilter.value,
+    cost_center_id: costCenterFilter.value || '',
     from_date: fromDateFilter.value,
     to_date: toDateFilter.value,
   }

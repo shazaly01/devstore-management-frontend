@@ -57,27 +57,32 @@
         </div>
       </div>
 
-      <div v-if="!form.id" class="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <div>
-          <AppCurrencyInput
-            id="account-opening-balance"
-            label="الرصيد الافتتاحي"
-            v-model="form.opening_balance"
-            placeholder="0.00"
-            type="number"
-            step="0.01"
-            min="0"
+      <div
+        v-if="!form.id"
+        class="p-3 rounded-lg bg-info/10 border border-info/25 text-xs text-text-secondary font-medium"
+      >
+        ملاحظة محاسبية: يتم إثبات الأرصدة الافتتاحية للحسابات العامة (كالأصول الثابتة ورأس المال) من
+        شاشة <strong>دفتر القيود اليومية</strong> باختيار نوع
+        <strong>قيد رصيد افتتاحي</strong> لضمان توازن القيد المزدوج.
+      </div>
+
+      <div class="pt-3 border-t border-surface-border/60">
+        <label class="flex items-center space-x-3 space-x-reverse cursor-pointer select-none">
+          <input
+            type="checkbox"
+            id="account-requires-cost-center"
+            v-model="form.requires_cost_center"
+            class="w-4 h-4 rounded border-surface-border bg-surface-ground text-primary focus:ring-primary/20 cursor-pointer accent-primary"
           />
-          <p v-if="errors.opening_balance" class="text-rose-500 text-xs mt-1 font-bold">
-            لا يمكن أن يكون الرصيد الافتتاحي أقل من صفر ويجب أن يكون قيمة رقمية.
-          </p>
-          <p
-            v-else-if="getServerValidationError('opening_balance')"
-            class="text-rose-500 text-xs mt-1 font-bold"
-          >
-            {{ getServerValidationError('opening_balance') }}
-          </p>
-        </div>
+          <div class="flex flex-col pr-2">
+            <span class="text-sm font-bold text-text-primary">
+              إلزام تحديد مركز تكلفة عند الترحيل على هذا الحساب
+            </span>
+            <span class="text-xs text-text-muted mt-0.5">
+              عند التفعيل، لن يُسمح بترحيل أي قيد أو سند على هذا الحساب دون اختيار مركز تكلفة.
+            </span>
+          </div>
+        </label>
       </div>
     </div>
 
@@ -98,7 +103,6 @@ import { useAccountStore } from '@/stores/accountStore'
 // استيراد مكونات النظام القياسية المعتمدة (تم استبعاد AppSelect المفقود)
 import AppInput from '@/components/ui/AppInput.vue'
 import AppDropdown from '@/components/ui/AppDropdown.vue'
-import AppCurrencyInput from '@/components/ui/AppCurrencyInput.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 
 const props = defineProps({
@@ -120,7 +124,6 @@ const accountStore = useAccountStore()
 const errors = reactive({
   name: false,
   type: false,
-  opening_balance: false,
 })
 
 // مصفوفة الخيارات الخاصة بأنواع الحسابات المعتمدة داخل الـ Request Rule
@@ -140,6 +143,7 @@ const createFreshForm = () => ({
   name: '',
   parent_id: '',
   type: 'normal',
+  requires_cost_center: false,
   opening_balance: 0,
 })
 
@@ -184,6 +188,7 @@ watch(
         name: newData.name || '',
         parent_id: newData.parent_id || '',
         type: newData.type || 'normal',
+        requires_cost_center: Boolean(newData.requires_cost_center),
         opening_balance: newData.opening_balance || 0,
       }
     } else {
@@ -197,7 +202,6 @@ watch(
 const handleSubmit = () => {
   errors.name = false
   errors.type = false
-  errors.opening_balance = false
 
   accountStore.validationErrors = null
 
@@ -212,15 +216,11 @@ const handleSubmit = () => {
     return
   }
 
-  if (form.value.opening_balance < 0) {
-    errors.opening_balance = true
-    return
-  }
-
   const payload = {
     ...form.value,
     parent_id: form.value.parent_id ? Number(form.value.parent_id) : null,
-    opening_balance: Number(form.value.opening_balance),
+    requires_cost_center: Boolean(form.value.requires_cost_center),
+    opening_balance: 0,
   }
 
   emit('submit', payload)

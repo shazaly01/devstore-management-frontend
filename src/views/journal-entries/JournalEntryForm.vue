@@ -17,7 +17,11 @@
       {{ journalEntryStore.error }}
     </div>
 
-    <JournalEntryHeader v-model="form" :validation-errors="journalEntryStore.validationErrors" />
+    <JournalEntryHeader
+      v-model="form"
+      :is-edit="isEdit"
+      :validation-errors="journalEntryStore.validationErrors"
+    />
 
     <AppCard>
       <div class="space-y-4">
@@ -92,6 +96,49 @@
               </p>
             </div>
           </template>
+
+          <template #cell-cost_center_id="{ row, index }">
+            <div class="flex flex-col w-full">
+              <div
+                v-if="authStore.isBranchLocked"
+                class="w-full p-1 bg-surface-ground/70 border border-surface-border rounded text-[11px] text-center font-bold text-text-primary truncate select-none"
+              >
+                {{
+                  row.cost_center_id
+                    ? authStore.userCostCenter?.name || 'مركز المستخدم'
+                    : '—'
+                }}
+              </div>
+              <select
+                v-else
+                v-model="row.cost_center_id"
+                class="w-full p-1 bg-surface-ground border rounded text-[11px] font-bold text-text-primary outline-none transition-all focus:border-primary focus:ring-1 focus:ring-primary/20 cursor-pointer"
+                :class="
+                  isLineCostCenterRequired(row) && !row.cost_center_id
+                    ? 'border-warning/80'
+                    : 'border-surface-border hover:border-primary/50'
+                "
+              >
+                <option :value="null" class="bg-surface-section text-text-muted">
+                  {{ isLineCostCenterRequired(row) ? 'اختر مركز تكلفة *' : 'بدون مركز (اختياري)' }}
+                </option>
+                <option
+                  v-for="cc in costCenterStore.leafCostCenters"
+                  :key="cc.id"
+                  :value="cc.id"
+                  class="bg-surface-section text-text-primary"
+                >
+                  {{ cc.code }} - {{ cc.name }}
+                </option>
+              </select>
+              <p
+                v-if="getValidationError(`lines.${index}.cost_center_id`)"
+                class="text-danger text-[9px] font-bold mt-0.5 text-center"
+              >
+                {{ getValidationError(`lines.${index}.cost_center_id`) }}
+              </p>
+            </div>
+          </template>
         </InvoiceDetailTable>
       </div>
     </AppCard>
@@ -132,6 +179,9 @@
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useJournalEntryStore } from '@/stores/journalEntryStore'
+import { useAuthStore } from '@/stores/authStore'
+import { useCostCenterStore } from '@/stores/costCenterStore'
+import reportsService from '@/services/reportsService'
 import { useDynamicDetails } from '@/composables/useDynamicDetails'
 import { useToast } from 'vue-toastification'
 
@@ -147,6 +197,8 @@ const route = useRoute()
 const toast = useToast()
 
 const journalEntryStore = useJournalEntryStore()
+const authStore = useAuthStore()
+const costCenterStore = useCostCenterStore()
 const accountSearchRef = ref(null)
 const activeSubAccounts = ref([])
 
@@ -183,6 +235,22 @@ const detailSchema = [
     extractFromItem: (acc) => acc.id,
   },
   {
+    key: 'cost_center_id',
+    label: 'مركز التكلفة',
+    type: 'select',
+    defaultValue: null,
+    widthClass: 'w-2/12',
+    extractFromItem: (acc) => {
+      if (authStore.isBranchLocked) {
+        const code = String(acc?.code || '')
+        if (acc?.requires_cost_center || code.startsWith('3') || code.startsWith('4')) {
+          return authStore.userCostCenterId
+        }
+      }
+      return null
+    },
+  },
+  {
     key: 'debit',
     label: 'مدين (Debit) *',
     type: 'number',
@@ -207,7 +275,23 @@ const detailSchema = [
   },
 ]
 
-const visibleTableSchema = computed(() => detailSchema.filter((col) => col.label))
+const showCostCenterColumn = computed(
+  () => authStore.isBranchLocked || costCenterStore.hasActiveLeafCenters,
+)
+
+const visibleTableSchema = computed(() =>
+  detailSchema.filter((col) => {
+    if (!col.label) return false
+    if (col.key === 'cost_center_id' && !showCostCenterColumn.value) return false
+    return true
+  }),
+)
+
+const isLineCostCenterRequired = (row) => {
+  if (!costCenterStore.hasActiveLeafCenters) return false
+  const code = String(row?.account_code || '')
+  return code.startsWith('3') || code.startsWith('4')
+}
 
 const { handleItemSelected, removeRow, calculateColumnTotal } = useDynamicDetails(
   lines,
@@ -241,13 +325,19 @@ const getValidationError = (path) => {
 }
 
 onMounted(async () => {
-  activeSubAccounts.value = [
-    { id: 1, code: '1101001', name: 'خزينة الإدارة العامة' },
-    { id: 2, code: '1102001', name: 'مصرف الجمهورية - الحساب الجاري' },
-    { id: 3, code: '2101001', name: 'حساب الموردين الذمم الدائنة' },
-    { id: 4, code: '4101001', name: 'إيرادات المبيعات العامة' },
-    { id: 5, code: '5101001', name: 'مصروفات الإيجار العمومية' },
-  ]
+  journalEntryStore.error = null
+  journalEntryStore.validationErrors = null
+
+  costCenterStore.fetchLeafCostCenters().catch(() => [])
+
+  try {
+    const accountsRes = await reportsService.getAccounts({ flat: 1, leaves_only: 1 })
+    const fetched = accountsRes.data?.data || accountsRes.data || []
+    activeSubAccounts.value = Array.isArray(fetched) ? fetched : []
+  } catch (err) {
+    console.error('Failed to load leaf accounts:', err)
+    activeSubAccounts.value = []
+  }
 
   if (isEdit.value) {
     await journalEntryStore.fetchJournalEntry(route.params.id)
@@ -264,6 +354,7 @@ onMounted(async () => {
         account_id: ln.account_id,
         account_code: ln.account_code || '',
         account_name: ln.account_name || '',
+        cost_center_id: ln.cost_center_id ? Number(ln.cost_center_id) : null,
         debit: parseFloat(ln.debit) || 0,
         credit: parseFloat(ln.credit) || 0,
         line_notes: ln.line_notes || '',
@@ -278,6 +369,7 @@ const handleSubmit = async () => {
     .filter((row) => row.account_id)
     .map((row) => ({
       account_id: row.account_id,
+      cost_center_id: row.cost_center_id ? Number(row.cost_center_id) : null,
       debit: parseFloat(row.debit) || 0,
       credit: parseFloat(row.credit) || 0,
       line_notes: row.line_notes || '',
@@ -303,7 +395,11 @@ const handleSubmit = async () => {
     }
     router.push('/app/journal-entries')
   } catch (err) {
-    toast.error('فشلت عملية حفظ المستند، يرجى مراجعة قيم بنود الإدخال والاتزان الحسابي.')
+    toast.error(
+      journalEntryStore.error ||
+        err.response?.data?.message ||
+        'فشلت عملية حفظ المستند، يرجى مراجعة قيم بنود الإدخال والاتزان الحسابي.',
+    )
   }
 }
 

@@ -1,10 +1,13 @@
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useCustomerStore } from '@/stores/customerStore'
 import { useSupplierStore } from '@/stores/supplierStore'
 import { useBankStore } from '@/stores/bankStore'
 import { useTreasuryStore } from '@/stores/treasuryStore'
 import { useUserStore } from '@/stores/userStore'
+import { useSettingStore } from '@/stores/settingStore'
+import { useSalesRepresentativeStore } from '@/stores/salesRepresentativeStore'
+import reportsService from '@/services/reportsService'
 
 export function useSubLedgerInfrastructure() {
   const customerStore = useCustomerStore()
@@ -12,12 +15,17 @@ export function useSubLedgerInfrastructure() {
   const bankStore = useBankStore()
   const treasuryStore = useTreasuryStore()
   const userStore = useUserStore()
+  const settingStore = useSettingStore()
+  const salesRepStore = useSalesRepresentativeStore()
 
   const { customers, loading: customersLoading } = storeToRefs(customerStore)
   const { suppliers, loading: suppliersLoading } = storeToRefs(supplierStore)
   const { banks, loading: banksLoading } = storeToRefs(bankStore)
   const { treasuries, loading: treasuriesLoading } = storeToRefs(treasuryStore)
   const { users: designers, loading: designersLoading } = storeToRefs(userStore)
+  const { salesRepresentatives, loading: salesRepsLoading } = storeToRefs(salesRepStore)
+  const employees = ref([])
+  const employeesLoading = ref(false)
 
   // تحميل كافة الحسابات التحليلية دفعة واحدة عند بناء التقرير لمنع تكرار الطلبات
   onMounted(async () => {
@@ -33,6 +41,29 @@ export function useSubLedgerInfrastructure() {
         promises.push(treasuryStore.fetchTreasuries(1, { per_page: 1000 }))
       if (designers.value.length === 0) {
         promises.push(userStore.fetchUsers(1, { type: 'designer', per_page: 1000 }))
+      }
+      if (!settingStore.runtimeLoaded) {
+        promises.push(settingStore.fetchRuntimeSettings())
+      }
+      if (salesRepresentatives.value.length === 0) {
+        promises.push(salesRepStore.fetchSalesRepresentatives(1, { per_page: 100 }))
+      }
+      if (employees.value.length === 0) {
+        employeesLoading.value = true
+        promises.push(
+          reportsService
+            .getEmployees({ per_page: 1000 })
+            .then((res) => {
+              const list = res.data?.data || res.data || []
+              employees.value = Array.isArray(list) ? list : []
+            })
+            .catch(() => {
+              employees.value = []
+            })
+            .finally(() => {
+              employeesLoading.value = false
+            }),
+        )
       }
 
       if (promises.length > 0) {
@@ -102,6 +133,30 @@ export function useSubLedgerInfrastructure() {
       })
     })
 
+    employees.value.forEach((item) => {
+      list.push({
+        composite_key: `employee:${item.id}`,
+        id: item.id,
+        type: 'App\\Models\\Employee',
+        name: item.name,
+        displayType: 'موظف',
+        badgeClass: 'bg-info/15 text-info border-info/30',
+      })
+    })
+
+    if (settingStore.isRepresentativesEnabled) {
+      salesRepresentatives.value.forEach((item) => {
+        list.push({
+          composite_key: `sales_representative:${item.id}`,
+          id: item.id,
+          type: 'App\\Models\\SalesRepresentative',
+          name: item.code ? `${item.code} - ${item.name}` : item.name,
+          displayType: 'مندوب مبيعات',
+          badgeClass: 'bg-primary/15 text-primary border-primary/30',
+        })
+      })
+    }
+
     return list
   })
 
@@ -111,7 +166,9 @@ export function useSubLedgerInfrastructure() {
       suppliersLoading.value ||
       banksLoading.value ||
       treasuriesLoading.value ||
-      designersLoading.value
+      designersLoading.value ||
+      salesRepsLoading.value ||
+      employeesLoading.value
     )
   })
 

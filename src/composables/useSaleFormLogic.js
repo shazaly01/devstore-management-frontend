@@ -6,6 +6,7 @@ import { useItemStore } from '@/stores/itemStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useCustomerStore } from '@/stores/customerStore'
 import { useSettingStore } from '@/stores/settingStore'
+import { useCostCenterStore } from '@/stores/costCenterStore'
 import { useDynamicDetails } from '@/composables/useDynamicDetails'
 import { useToast } from 'vue-toastification'
 
@@ -111,6 +112,7 @@ export function useSaleFormLogic() {
   const authStore = useAuthStore()
   const customerStore = useCustomerStore()
   const settingStore = useSettingStore()
+  const costCenterStore = useCostCenterStore()
 
   // إعدادات نظام التشغيلات (Batches & FEFO) — تعود بـ false تلقائياً للعملاء القدامى
   const isBatchesEnabled = computed(() => settingStore.isBatchesEnabled)
@@ -174,12 +176,14 @@ export function useSaleFormLogic() {
     invoice_type: 'sale',
     parent_id: null,
     store_id: '',
+    cost_center_id: null,
     treasury_id: '',
     bank_id: '',
     cash_amount: 0,
     bank_amount: 0,
     payment_mode: 'bank',
     customer_id: '',
+    sales_representative_id: null,
     invoice_date: getTodayDateString(),
     payment_type: 'card',
     discount_amount: 0,
@@ -1605,12 +1609,18 @@ export function useSaleFormLogic() {
           invoice_type: cur.invoice_type,
           parent_id: cur.parent_id,
           store_id: cur.store_id || '',
+          cost_center_id: authStore.isBranchLocked
+            ? authStore.userCostCenterId
+            : cur.cost_center_id
+              ? Number(cur.cost_center_id)
+              : null,
           treasury_id: cur.treasury_id || '',
           bank_id: cur.bank_id || '',
           cash_amount: existingPayment.cashAmount,
           bank_amount: existingPayment.bankAmount,
           payment_mode: existingPayment.paymentMode,
           customer_id: cur.customer_id,
+          sales_representative_id: cur.sales_representative_id || null,
           invoice_date: cur.invoice_date.substr(0, 10),
           payment_type: cur.payment_type,
           discount_amount: cur.discount_amount || 0,
@@ -1702,10 +1712,13 @@ export function useSaleFormLogic() {
 
       if (authStore.user) {
         form.value.store_id = authStore.user.store_id || ''
+        form.value.cost_center_id = authStore.isBranchLocked ? authStore.userCostCenterId : null
         form.value.treasury_id = authStore.user.treasury_id || ''
         form.value.bank_id = authStore.user.bank_id || ''
         form.value.customer_name_text = null
       }
+
+      costCenterStore.fetchLeafCostCenters().catch(() => [])
 
       form.value.invoice_date = getTodayDateString()
       form.value.payment_type = 'card'
@@ -1717,6 +1730,14 @@ export function useSaleFormLogic() {
       }
 
       form.value.customer_id = resolveDefaultCustomer()
+      if (settingStore.isRepresentativesEnabled && form.value.customer_id) {
+        const defCust = customerStore.customers?.find(
+          (c) => Number(c.id) === Number(form.value.customer_id),
+        )
+        form.value.sales_representative_id = defCust?.sales_representative_id || null
+      } else {
+        form.value.sales_representative_id = null
+      }
     }
 
     isFormLoaded.value = true
@@ -1844,6 +1865,17 @@ export function useSaleFormLogic() {
       return
     }
 
+    // التحقق من اختيار مركز التكلفة للمدير عند وجود مراكز نشطة
+    if (
+      !authStore.isBranchLocked &&
+      costCenterStore.hasActiveLeafCenters &&
+      !form.value.cost_center_id &&
+      form.value.invoice_type === 'sale'
+    ) {
+      toast.warning('يرجى اختيار مركز التكلفة أولاً قبل ترحيل الفاتورة.')
+      return
+    }
+
     // التحقق من تحديد الفاتورة الأصلية في وضع المردودات
     if (form.value.invoice_type === 'return' && !form.value.parent_id) {
       toast.warning('يرجى تحديد فاتورة المبيعات الأصلية المرجعية قبل حفظ المردود.')
@@ -1930,6 +1962,11 @@ export function useSaleFormLogic() {
 
     const finalPayload = {
       ...form.value,
+      cost_center_id: authStore.isBranchLocked
+        ? authStore.userCostCenterId
+        : form.value.cost_center_id
+          ? Number(form.value.cost_center_id)
+          : null,
       subtotal: headerSubtotal.value,
       grand_total: headerGrandTotal.value,
       cash_amount: roundCurrency(form.value.cash_amount),
@@ -1974,6 +2011,11 @@ export function useSaleFormLogic() {
 
     // payment_mode حالة واجهة فقط، ولا تُرسل إلى الخادم.
     delete finalPayload.payment_mode
+
+    // عزل تام: لا يُرسل حقل المندوب إذا كان نظام المناديب معطلاً
+    if (!settingStore.isRepresentativesEnabled) {
+      delete finalPayload.sales_representative_id
+    }
 
     // لا تُرسل حقول الدفع الجديدة في المرتجعات، للحفاظ على مسارها الحالي.
     if (finalPayload.invoice_type === 'return') {

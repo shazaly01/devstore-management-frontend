@@ -11,10 +11,12 @@
       v-model:searchQuery="searchQuery"
       v-model:voucherTypeFilter="voucherTypeFilter"
       v-model:paymentMethodFilter="paymentMethodFilter"
+      v-model:costCenterFilter="costCenterFilter"
       :hide-type-filter="!!forcedType"
       @update:searchQuery="onSearch"
       @update:voucherTypeFilter="handlePageChange(1)"
       @update:paymentMethodFilter="handlePageChange(1)"
+      @update:costCenterFilter="handlePageChange(1)"
     />
 
     <VoucherTable
@@ -79,6 +81,7 @@ const toast = useToast()
 const searchQuery = ref('')
 const voucherTypeFilter = ref('')
 const paymentMethodFilter = ref('')
+const costCenterFilter = ref(null)
 let searchTimeout = null
 
 const accounts = ref([])
@@ -103,6 +106,7 @@ const handlePageChange = (page = 1) => {
     search: searchQuery.value,
     voucher_type: props.forcedType || voucherTypeFilter.value,
     payment_method: paymentMethodFilter.value,
+    cost_center_id: costCenterFilter.value || '',
   }
 
   voucherStore.fetchVouchers(page, filters).catch(() => {
@@ -117,6 +121,7 @@ watch(
     searchQuery.value = ''
     voucherTypeFilter.value = ''
     paymentMethodFilter.value = ''
+    costCenterFilter.value = null
     handlePageChange(1)
   },
 )
@@ -168,8 +173,10 @@ const handleSaveVoucher = async (formData) => {
     await handlePageChange(pagination.value?.current_page || 1)
     isModalOpen.value = false
   } catch (error) {
-    if (error.response?.status !== 422) {
-      const errorMessage = voucherStore.error || 'حدث خطأ أثناء معالجة القيود اليومية للسند.'
+    const entryDateError = error.response?.data?.errors?.entry_date?.[0]
+    if (error.response?.status !== 422 || entryDateError) {
+      const errorMessage =
+        entryDateError || voucherStore.error || 'حدث خطأ أثناء معالجة القيود اليومية للسند.'
       toast.error(errorMessage)
     }
   }

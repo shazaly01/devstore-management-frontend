@@ -4,16 +4,19 @@
     <!-- الترويسة العلوية -->
     <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
       <div>
-        <h1 class="text-2xl font-black text-text-primary tracking-tight">ميزان المراجعة الشامل</h1>
+        <h1 class="text-2xl font-black text-text-primary tracking-tight">
+          ميزان المراجعة بالأرصدة والمجاميع
+        </h1>
         <p class="text-xs text-text-muted mt-1">
-          تجميع الحركات والأرصدة الافتتاحية والختامية لكافة مستويات دليل الحسابات
+          تجميع الأرصدة الافتتاحية وحركات الفترة والأرصدة الختامية المدينة والدائنة مع تصعيد مجاميع
+          الحسابات الرئيسية
         </p>
       </div>
     </div>
 
     <!-- بطاقة الفلاتر -->
     <AppCard>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+      <div :class="['grid grid-cols-1 gap-4 items-end', filterGridClass]">
         <div>
           <label class="block text-xs font-bold text-text-secondary uppercase mb-2">
             من تاريخ الحركة
@@ -36,6 +39,46 @@
           />
         </div>
 
+        <div v-if="fiscalYearsList.length > 0">
+          <label class="block text-xs font-bold text-text-secondary uppercase mb-2">
+            السنة المالية (اختياري)
+          </label>
+          <select
+            v-model="filters.fiscal_year_id"
+            class="block w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground text-text-primary focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 text-xs font-bold outline-none transition-all cursor-pointer shadow-sm"
+          >
+            <option value="" class="bg-surface-section text-text-primary">كل السنوات</option>
+            <option
+              v-for="fy in fiscalYearsList"
+              :key="fy.id"
+              :value="fy.id"
+              class="bg-surface-section text-text-primary"
+            >
+              {{ fy.name }} ({{ fy.status === 'open' ? 'مفتوحة' : 'مغلقة' }})
+            </option>
+          </select>
+        </div>
+
+        <div v-if="flatCostCenters.length > 0">
+          <label class="block text-xs font-bold text-text-secondary uppercase mb-2">
+            مركز التكلفة (اختياري)
+          </label>
+          <select
+            v-model="filters.cost_center_id"
+            class="block w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground text-text-primary focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 text-xs font-bold outline-none transition-all cursor-pointer shadow-sm"
+          >
+            <option value="" class="bg-surface-section text-text-primary">كل مراكز التكلفة</option>
+            <option
+              v-for="cc in flatCostCenters"
+              :key="cc.id"
+              :value="cc.id"
+              class="bg-surface-section text-text-primary"
+            >
+              {{ cc.code }} - {{ cc.name }}
+            </option>
+          </select>
+        </div>
+
         <div>
           <AppButton
             @click="handleFetch"
@@ -49,41 +92,53 @@
       </div>
     </AppCard>
 
-    <!-- بطاقات مؤشرات ميزان المراجعة -->
-    <div v-if="trialBalanceSummary" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+    <!-- بطاقات مؤشرات ميزان المراجعة بالأرصدة والمجاميع -->
+    <div v-if="trialBalanceSummary" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
       <AppCard class="p-4 border-r-4 border-r-success bg-surface-section shadow-sm">
         <div class="text-[10px] text-success uppercase tracking-widest mb-1 font-bold">
-          إجمالي الحركات المدينة
+          مجاميع الفترة (مدين / دائن)
         </div>
-        <div class="text-xl font-black text-success font-mono">
-          {{ formatCurrency(trialBalanceSummary.total_period_debit) }}
+        <div class="text-base font-black text-success font-mono">
+          {{ formatCurrency(trialBalanceSummary.total_period_debit || 0) }}
+        </div>
+        <div class="text-xs font-bold text-danger font-mono mt-0.5">
+          دائن: {{ formatCurrency(trialBalanceSummary.total_period_credit || 0) }}
         </div>
       </AppCard>
 
-      <AppCard class="p-4 border-r-4 border-r-danger bg-surface-section shadow-sm">
-        <div class="text-[10px] text-danger uppercase tracking-widest mb-1 font-bold">
-          إجمالي الحركات الدائنة
+      <AppCard class="p-4 border-r-4 border-r-primary bg-surface-section shadow-sm">
+        <div class="text-[10px] text-primary uppercase tracking-widest mb-1 font-bold">
+          إجمالي الأرصدة الختامية المدينة
         </div>
-        <div class="text-xl font-black text-danger font-mono">
-          {{ formatCurrency(trialBalanceSummary.total_period_credit) }}
+        <div class="text-xl font-black text-primary font-mono">
+          {{ formatCurrency(trialBalanceSummary.total_closing_debit || 0) }}
+        </div>
+      </AppCard>
+
+      <AppCard class="p-4 border-r-4 border-r-warning bg-surface-section shadow-sm">
+        <div class="text-[10px] text-warning uppercase tracking-widest mb-1 font-bold">
+          إجمالي الأرصدة الختامية الدائنة
+        </div>
+        <div class="text-xl font-black text-warning font-mono">
+          {{ formatCurrency(trialBalanceSummary.total_closing_credit || 0) }}
         </div>
       </AppCard>
 
       <AppCard
         class="p-4 border-r-4 bg-surface-section transition-all duration-300 shadow-sm"
-        :class="trialBalanceSummary.is_balanced ? 'border-r-success' : 'border-r-danger'"
+        :class="isFullyBalanced ? 'border-r-success' : 'border-r-danger'"
       >
         <div
           class="text-[10px] uppercase tracking-widest mb-1 font-bold"
-          :class="trialBalanceSummary.is_balanced ? 'text-success' : 'text-danger'"
+          :class="isFullyBalanced ? 'text-success' : 'text-danger'"
         >
-          حالة اتزان الدفتري العام
+          حالة اتزان الميزان بالأرصدة
         </div>
         <div
           class="text-xl font-black"
-          :class="trialBalanceSummary.is_balanced ? 'text-success' : 'text-danger'"
+          :class="isFullyBalanced ? 'text-success' : 'text-danger'"
         >
-          {{ trialBalanceSummary.is_balanced ? 'متزن تماماً ✓' : 'غير متزن دفترياً' }}
+          {{ isFullyBalanced ? 'متزن تماماً ✓' : 'غير متزن دفترياً' }}
         </div>
       </AppCard>
     </div>
@@ -121,15 +176,21 @@
           </span>
         </template>
 
-        <template #cell-opening_balance="{ item }">
+        <template #cell-opening_debit="{ item }">
           <span
             class="font-mono text-xs font-bold"
-            :class="[
-              item.is_parent ? 'text-text-primary' : 'text-text-muted',
-              item.opening_balance < 0 ? 'text-warning' : '',
-            ]"
+            :class="item.is_parent ? 'text-text-primary font-black' : 'text-text-muted'"
           >
-            {{ formatCurrency(item.opening_balance) }}
+            {{ (item.opening_debit ?? 0) > 0 ? formatCurrency(item.opening_debit) : '-' }}
+          </span>
+        </template>
+
+        <template #cell-opening_credit="{ item }">
+          <span
+            class="font-mono text-xs font-bold"
+            :class="item.is_parent ? 'text-text-primary font-black' : 'text-text-muted'"
+          >
+            {{ (item.opening_credit ?? 0) > 0 ? formatCurrency(item.opening_credit) : '-' }}
           </span>
         </template>
 
@@ -151,8 +212,9 @@
           </span>
         </template>
 
-        <template #cell-closing_balance="{ item }">
+        <template #cell-closing_debit="{ item }">
           <span
+            v-if="(item.closing_debit ?? 0) > 0"
             class="font-mono text-xs font-bold rounded px-2 py-0.5"
             :class="
               item.is_parent
@@ -160,8 +222,24 @@
                 : 'text-primary bg-primary/10'
             "
           >
-            {{ formatCurrency(item.closing_balance) }}
+            {{ formatCurrency(item.closing_debit) }}
           </span>
+          <span v-else class="font-mono text-xs text-text-muted">-</span>
+        </template>
+
+        <template #cell-closing_credit="{ item }">
+          <span
+            v-if="(item.closing_credit ?? 0) > 0"
+            class="font-mono text-xs font-bold rounded px-2 py-0.5"
+            :class="
+              item.is_parent
+                ? 'text-text-primary bg-surface-ground border border-surface-border font-black'
+                : 'text-warning bg-warning/10'
+            "
+          >
+            {{ formatCurrency(item.closing_credit) }}
+          </span>
+          <span v-else class="font-mono text-xs text-text-muted">-</span>
         </template>
       </AppTable>
     </AppCard>
@@ -169,9 +247,10 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportStore } from '@/stores/reportStore'
+import { useCostCenterStore } from '@/stores/costCenterStore'
 import { storeToRefs } from 'pinia'
 import { formatCurrency } from '@/utils/formatters'
 import { PrinterIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
@@ -182,28 +261,53 @@ import AppButton from '@/components/ui/AppButton.vue'
 
 const router = useRouter()
 const reportStore = useReportStore()
+const costCenterStore = useCostCenterStore()
 
 const filters = ref({
   from_date: '',
   to_date: '',
+  fiscal_year_id: '',
+  cost_center_id: '',
 })
 
-const { trialBalanceList, trialBalanceSummary, loading } = storeToRefs(reportStore)
+const { trialBalanceList, trialBalanceSummary, fiscalYearsList, loading } =
+  storeToRefs(reportStore)
+const { flatCostCenters } = storeToRefs(costCenterStore)
+
+const filterGridClass = computed(() => {
+  const count =
+    3 + (fiscalYearsList.value.length > 0 ? 1 : 0) + (flatCostCenters.value.length > 0 ? 1 : 0)
+  if (count >= 5) return 'md:grid-cols-5'
+  if (count === 4) return 'md:grid-cols-4'
+  return 'md:grid-cols-3'
+})
+
+const isFullyBalanced = computed(() => {
+  const summary = trialBalanceSummary.value
+  if (!summary) return true
+  const periodsBalanced = summary.is_balanced ?? true
+  const balancesBalanced = summary.is_balances_balanced ?? true
+  return Boolean(periodsBalanced && balancesBalanced)
+})
 
 const tableHeaders = [
   { key: 'code', label: 'كود الحساب' },
   { key: 'name', label: 'الحساب المالي والبيان الدفتري' },
-  { key: 'nature', label: 'طبيعة الحساب' },
-  { key: 'opening_balance', label: 'الرصيد الافتتاحي' },
-  { key: 'period_debit', label: 'حركة مدين فترة' },
-  { key: 'period_credit', label: 'حركة دائن فترة' },
-  { key: 'closing_balance', label: 'الرصيد الختامي الصافي' },
+  { key: 'nature', label: 'الطبيعة' },
+  { key: 'opening_debit', label: 'افتتاحي مدين' },
+  { key: 'opening_credit', label: 'افتتاحي دائن' },
+  { key: 'period_debit', label: 'حركة مدين' },
+  { key: 'period_credit', label: 'حركة دائن' },
+  { key: 'closing_debit', label: 'رصيد مدين' },
+  { key: 'closing_credit', label: 'رصيد دائن' },
 ]
 
 const handleFetch = () => {
   const cleanFilters = {}
   if (filters.value.from_date) cleanFilters.from_date = filters.value.from_date
   if (filters.value.to_date) cleanFilters.to_date = filters.value.to_date
+  if (filters.value.fiscal_year_id) cleanFilters.fiscal_year_id = filters.value.fiscal_year_id
+  if (filters.value.cost_center_id) cleanFilters.cost_center_id = filters.value.cost_center_id
 
   reportStore.fetchTrialBalance(cleanFilters)
 }
@@ -241,6 +345,8 @@ const handlePrint = () => {
 }
 
 onMounted(() => {
+  reportStore.fetchFiscalYearsLookup()
+  costCenterStore.fetchFlatCostCenters().catch(() => [])
   handleFetch()
 })
 </script>

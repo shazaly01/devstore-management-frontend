@@ -6,7 +6,7 @@
   >
     <div
       class="grid grid-cols-1 gap-4"
-      :class="hideTypeFilter ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-3'"
+      :class="gridColsClass"
     >
       <!-- 1. البحث السريع -->
       <div class="flex flex-col space-y-1">
@@ -95,12 +95,35 @@
           <span class="absolute left-3 text-text-muted pointer-events-none text-[10px]">▼</span>
         </div>
       </div>
+
+      <!-- 4. مركز التكلفة (للمدير فقط عند وجود مراكز نشطة) -->
+      <div v-if="showCostCenterFilter" class="flex flex-col space-y-1">
+        <label class="text-[11px] font-bold text-text-secondary pr-1">مركز التكلفة / الفرع</label>
+        <div
+          class="relative w-full h-11 bg-surface-ground border border-surface-border rounded-lg flex items-center transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 shadow-sm px-2"
+        >
+          <CostCentersDropdown
+            id="voucher-filter-cost-center"
+            :model-value="costCenterFilter"
+            @update:model-value="$emit('update:costCenterFilter', $event)"
+            variant="sales"
+            label=""
+            placeholder="كل مراكز التكلفة"
+            :show-clear="true"
+          />
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-defineProps({
+import { computed, onMounted } from 'vue'
+import { useAuthStore } from '@/stores/authStore'
+import { useCostCenterStore } from '@/stores/costCenterStore'
+import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
+
+const props = defineProps({
   searchQuery: {
     type: String,
     default: '',
@@ -113,11 +136,40 @@ defineProps({
     type: String,
     default: '',
   },
+  costCenterFilter: {
+    type: [String, Number, null],
+    default: null,
+  },
   hideTypeFilter: {
     type: Boolean,
     default: false,
   },
 })
 
-defineEmits(['update:searchQuery', 'update:voucherTypeFilter', 'update:paymentMethodFilter'])
+defineEmits([
+  'update:searchQuery',
+  'update:voucherTypeFilter',
+  'update:paymentMethodFilter',
+  'update:costCenterFilter',
+])
+
+const authStore = useAuthStore()
+const costCenterStore = useCostCenterStore()
+
+const showCostCenterFilter = computed(
+  () => !authStore.isBranchLocked && costCenterStore.hasActiveLeafCenters,
+)
+
+const gridColsClass = computed(() => {
+  const count = 2 + (props.hideTypeFilter ? 0 : 1) + (showCostCenterFilter.value ? 1 : 0)
+  if (count >= 4) return 'sm:grid-cols-2 lg:grid-cols-4'
+  if (count === 3) return 'sm:grid-cols-2 lg:grid-cols-3'
+  return 'sm:grid-cols-2'
+})
+
+onMounted(() => {
+  if (!authStore.isBranchLocked) {
+    costCenterStore.fetchLeafCostCenters().catch(() => [])
+  }
+})
 </script>

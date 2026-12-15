@@ -147,7 +147,6 @@
             type="number"
             step="0.1"
             min="0"
-            max="100"
             label="هامش الربح المستهدف (%) *"
             v-model="form.target_margin"
             placeholder="مثال: 25 %"

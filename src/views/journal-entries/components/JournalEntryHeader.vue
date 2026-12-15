@@ -6,12 +6,13 @@
   >
     <!-- رقم السند / القيد -->
     <div class="flex flex-col space-y-1.5">
-      <label class="text-[11px] font-black text-text-secondary">رقم السند / القيد *</label>
+      <label class="text-[11px] font-black text-text-secondary">رقم السند / القيد</label>
       <input
         type="text"
         v-model="formData.entry_number"
-        placeholder="أدخل رقم القيد المالي..."
-        class="block w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground text-text-primary placeholder:text-text-muted focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 text-xs font-bold outline-none transition-all shadow-sm"
+        :readonly="!isEdit"
+        :placeholder="isEdit ? 'رقم القيد المالي' : 'يُولّد تلقائياً من النظام عند الحفظ'"
+        class="block w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground text-text-primary placeholder:text-text-muted focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 text-xs font-bold font-mono outline-none transition-all shadow-sm read-only:opacity-75"
       />
       <p v-if="getFieldError('entry_number')" class="text-danger text-[10px] font-bold mt-0.5">
         {{ getFieldError('entry_number') }}
@@ -29,11 +30,17 @@
           <option value="journal" class="bg-surface-section text-text-primary">
             قيد يومية عام (Journal)
           </option>
+          <option value="adjustment" class="bg-surface-section text-text-primary">
+            قيد تسوية محاسبية / جردية (Adjustment)
+          </option>
           <option value="receipt" class="bg-surface-section text-text-primary">
             سند قبض (Receipt)
           </option>
           <option value="payment" class="bg-surface-section text-text-primary">
             سند صرف (Payment)
+          </option>
+          <option value="opening_balance" class="bg-surface-section text-text-primary">
+            قيد رصيد افتتاحي (Opening Balance)
           </option>
         </select>
         <span
@@ -66,6 +73,7 @@ const formData = defineModel({ type: Object, required: true })
 
 const props = defineProps({
   validationErrors: { type: Object, default: () => null },
+  isEdit: { type: Boolean, default: false },
 })
 
 const getFieldError = (path) => {

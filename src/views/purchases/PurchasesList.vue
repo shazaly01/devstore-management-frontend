@@ -19,6 +19,7 @@
       v-model:invoiceTypeFilter="invoiceTypeFilter"
       v-model:storeFilter="storeFilter"
       v-model:supplierFilter="supplierFilter"
+      v-model:costCenterFilter="costCenterFilter"
       :stores="storeStore.stores"
       :suppliers="supplierStore.suppliers"
       @update:searchQuery="onSearch"
@@ -26,6 +27,7 @@
       @update:invoiceTypeFilter="handlePageChange(1)"
       @update:storeFilter="handlePageChange(1)"
       @update:supplierFilter="handlePageChange(1)"
+      @update:costCenterFilter="handlePageChange(1)"
     />
 
     <PurchaseTable
@@ -96,6 +98,7 @@ const statusFilter = ref('')
 const invoiceTypeFilter = ref('')
 const storeFilter = ref('')
 const supplierFilter = ref('')
+const costCenterFilter = ref(null)
 let searchTimeout = null
 
 // محرك الفلترة النصية الذكي مع Debounce لنصف ثانية منعاً لإرهاق الخادم
@@ -114,6 +117,7 @@ const handlePageChange = (page = 1) => {
     invoice_type: invoiceTypeFilter.value,
     store_id: storeFilter.value,
     supplier_id: supplierFilter.value,
+    cost_center_id: costCenterFilter.value || '',
   }
 
   purchaseStore.fetchPurchases(page, filters).catch(() => {

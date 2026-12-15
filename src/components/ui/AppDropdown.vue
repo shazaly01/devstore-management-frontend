@@ -22,6 +22,7 @@
       :placeholder="placeholder"
       :show-clear="showClear"
       :disabled="disabled"
+      :scroll-height="scrollHeight"
       appendTo="body"
       class="w-full"
       :pt="{
@@ -69,8 +70,11 @@
             'w-full p-2 border border-surface-border rounded-md bg-surface-section text-text-primary placeholder:text-text-muted/60 placeholder:font-normal focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary text-sm font-semibold',
           ],
         },
+        wrapper: {
+          class: ['overflow-y-auto custom-scrollbar bg-surface-section relative z-10'],
+        },
         list: {
-          class: ['p-1 max-h-60 overflow-y-auto custom-scrollbar bg-surface-section relative z-10'],
+          class: ['p-1'],
         },
         item: ({ context }) => ({
           class: [
@@ -108,6 +112,7 @@ const props = defineProps({
   disabled: { type: Boolean, default: false },
   labelClass: { type: String, default: '' },
   variant: { type: String, default: 'default' },
+  scrollHeight: { type: String, default: '240px' },
 })
 
 defineEmits(['update:modelValue'])

@@ -151,6 +151,15 @@
           }}</span>
         </span>
 
+        <!-- شارة المندوب (تظهر فقط عند تفعيل نظام المناديب) -->
+        <span
+          v-if="settingStore.isRepresentativesEnabled && selectedSalesRepName"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-card border border-primary/35 text-text-primary text-[11px] font-bold shadow-2xs"
+        >
+          <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+          <span>المندوب: {{ selectedSalesRepName }}</span>
+        </span>
+
         <!-- شارة التاريخ -->
         <span
           class="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface-card/75 border border-surface-border/70 text-text-secondary text-[11px] font-mono font-bold"
@@ -657,6 +666,105 @@
         </div>
       </div>
 
+      <!-- شريط مركز التكلفة والمندوب (يظهر فقط عند تفعيل أي منهما) -->
+      <div
+        v-if="
+          authStore.isBranchLocked ||
+          costCenterStore.hasActiveLeafCenters ||
+          formData.cost_center_id ||
+          settingStore.isRepresentativesEnabled
+        "
+        class="grid grid-cols-1 md:grid-cols-4 gap-2"
+      >
+        <div
+          v-if="
+            authStore.isBranchLocked ||
+            costCenterStore.hasActiveLeafCenters ||
+            formData.cost_center_id
+          "
+          class="relative w-full md:col-span-2"
+        >
+          <div
+            v-if="authStore.isBranchLocked"
+            class="relative w-full h-9 px-3 bg-surface-ground/75 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none"
+          >
+            <span>مركز التكلفة: {{ authStore.userCostCenter?.name || 'مثبت للمستخدم' }}</span>
+            <span class="text-[10px] text-text-muted font-medium">تلقائي</span>
+          </div>
+          <div
+            v-else
+            class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
+          >
+            <span
+              class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
+                />
+              </svg>
+            </span>
+            <div class="w-full h-full pr-8 pl-1 flex items-center">
+              <CostCentersDropdown
+                id="sale-cost-center-id"
+                v-model="formData.cost_center_id"
+                label=""
+                variant="sales"
+                :required="costCenterStore.hasActiveLeafCenters"
+                :show-clear="!costCenterStore.hasActiveLeafCenters"
+                placeholder="اختر مركز التكلفة / الفرع *"
+                class="w-full bg-transparent header-embedded-dropdown"
+              />
+            </div>
+          </div>
+          <p
+            v-if="getFieldError('cost_center_id')"
+            class="text-danger text-[10px] font-bold mt-0.5 pr-1"
+          >
+            {{ getFieldError('cost_center_id') }}
+          </p>
+        </div>
+
+        <!-- اختيار مندوب المبيعات (يظهر فقط عند تفعيل نظام المناديب) -->
+        <div v-if="settingStore.isRepresentativesEnabled" class="relative w-full md:col-span-2">
+          <div
+            class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
+          >
+            <span
+              class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
+                />
+              </svg>
+            </span>
+            <div class="w-full h-full pr-8 pl-1 flex items-center">
+              <SalesRepresentativesDropdown
+                id="sale-sales-rep-id"
+                v-model="formData.sales_representative_id"
+                label=""
+                variant="sales"
+                placeholder="اختر مندوب المبيعات (اختياري)..."
+                class="w-full bg-transparent header-embedded-dropdown"
+              />
+            </div>
+          </div>
+          <p
+            v-if="getFieldError('sales_representative_id')"
+            class="text-danger text-[10px] font-bold mt-0.5 pr-1"
+          >
+            {{ getFieldError('sales_representative_id') }}
+          </p>
+        </div>
+      </div>
+
       <!-- شريط المردود: إما بطاقة مقفلة عند الفتح من فاتورة محددة، أو قائمة اختيار الفاتورة الأصلية وجلب أصنافها يدوياً -->
       <div v-if="formData.invoice_type === 'return'" class="w-full animate-fade-in">
         <!-- حالة المرتجع المقفل (?return_from=ID أو تعديل مرتجع قائم) -->
@@ -793,11 +901,17 @@ import { useSaleStore } from '@/stores/saleStore'
 import { useStoreStore } from '@/stores/storeStore'
 import { useTreasuryStore } from '@/stores/treasuryStore'
 import { useBankStore } from '@/stores/bankStore'
+import { useAuthStore } from '@/stores/authStore'
+import { useCostCenterStore } from '@/stores/costCenterStore'
+import { useSettingStore } from '@/stores/settingStore'
+import { useSalesRepresentativeStore } from '@/stores/salesRepresentativeStore'
 import { useToast } from 'vue-toastification'
 import StoresDropdown from '@/components/forms/StoresDropdown.vue'
 import TreasuriesDropdown from '@/components/forms/TreasuriesDropdown.vue'
 import BanksDropdown from '@/components/forms/BanksDropdown.vue'
 import CustomersDropdown from '@/components/forms/CustomersDropdown.vue'
+import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
+import SalesRepresentativesDropdown from '@/components/forms/SalesRepresentativesDropdown.vue'
 import CustomerModal from '@/views/customers/CustomerModal.vue'
 
 const formData = defineModel({ type: Object, required: true })
@@ -817,6 +931,10 @@ const saleStore = useSaleStore()
 const storeStore = useStoreStore()
 const treasuryStore = useTreasuryStore()
 const bankStore = useBankStore()
+const authStore = useAuthStore()
+const costCenterStore = useCostCenterStore()
+const settingStore = useSettingStore()
+const salesRepStore = useSalesRepresentativeStore()
 const toast = useToast()
 
 // إدارة طي الترويسة وحفظ الحالة في المتصفح حسب الوضع (POS / قياسية)
@@ -920,6 +1038,13 @@ const selectedBankName = computed(() => {
   return found?.name || `بنك #${id}`
 })
 
+const selectedSalesRepName = computed(() => {
+  const id = Number(formData.value?.sales_representative_id)
+  if (!id) return null
+  const found = salesRepStore.salesRepresentatives?.find((r) => Number(r.id) === id)
+  return found?.name || `مندوب #${id}`
+})
+
 const originalSales = ref([])
 const customerPhone = ref('')
 const isCheckingPhone = ref(false)
@@ -994,6 +1119,13 @@ watch(
       const currentCust = customerStore.customers.find((c) => c.id === newId)
       if (currentCust && currentCust.phone) {
         customerPhone.value = currentCust.phone
+      }
+      if (
+        settingStore.isRepresentativesEnabled &&
+        currentCust &&
+        formData.value.invoice_type === 'sale'
+      ) {
+        formData.value.sales_representative_id = currentCust.sales_representative_id || null
       }
     }
   },
