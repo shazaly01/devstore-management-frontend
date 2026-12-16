@@ -1,50 +1,61 @@
+<!-- src/views/accounts/AccountsList.vue -->
 <template>
-  <div>
-    <div class="flex justify-between items-center mb-6">
+  <div class="space-y-5 text-right font-sans" dir="rtl">
+    <!-- الترويسة العلوية الهادئة -->
+    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
       <div class="flex flex-col gap-1">
-        <h1 class="text-2xl font-bold text-text-primary">دليل شجرة الحسابات</h1>
-        <p class="text-xs text-text-muted">إدارة وتصفيف الهيكل المحاسبي والمالي العام للنظام</p>
+        <h1 class="text-2xl font-bold text-text-primary">شجرة الحسابات</h1>
+        <p class="text-xs text-text-muted">
+          انقر على أي حساب رئيسي لفتح فروعه — الحسابات القياسية المثبتة محمية من التعديل والحذف
+        </p>
       </div>
 
-      <AppButton
-        v-if="authStore.can('account.create')"
-        @click="openAccountModal(null, true)"
-        variant="primary"
-      >
-        <span class="flex items-center gap-1">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M12 4v16m8-8H4"
-            />
-          </svg>
-          إضافة حساب جذر رئيسي
-        </span>
-      </AppButton>
+      <div class="flex items-center gap-2.5">
+        <AppButton variant="secondary" @click="refreshTreeStructure" :disabled="loading">
+          <span class="flex items-center gap-1.5">
+            <ArrowPathIcon class="w-4 h-4" :class="{ 'animate-spin': loading }" />
+            تحديث
+          </span>
+        </AppButton>
+
+        <AppButton
+          v-if="authStore.can('account.create')"
+          @click="handleOpenAddGeneral"
+          variant="primary"
+        >
+          <span class="flex items-center gap-1.5">
+            <PlusIcon class="w-4 h-4" />
+            إضافة حساب فرعي
+          </span>
+        </AppButton>
+      </div>
     </div>
 
+    <!-- جدول شجرة الحسابات الموحّد بعرض الصفحة الكامل -->
     <AccountsTree
+      ref="treeRef"
       :accounts="accounts"
       :loading="loading"
       @add-child="handleOpenAddChild"
       @edit-node="handleOpenEditNode"
       @delete-node="openDeleteDialog"
+      @view-ledger="goToAccountLedger"
     />
 
+    <!-- نافذة إضافة / تعديل الحساب -->
     <AccountModal
       v-if="isModalOpen"
       v-model="isModalOpen"
-      :account="selectedAccount"
-      :is-saving="loading"
+      :account="modalAccountData"
+      :is-saving="isSaving"
       @save="handleSaveAccount"
     />
 
+    <!-- نافذة تأكيد الحذف -->
     <AppConfirmDialog
       v-model="isDeleteDialogOpen"
       title="تأكيد حذف الحساب المالي"
-      :message="`هل أنت متأكد من رغبتك في حذف الحساب '${accountToDelete?.name}' ذو الكود (${accountToDelete?.code})؟ سيترتب على هذا الإجراء إزالته نهائياً من الدليل المحاسبي ولا يمكن التراجع.`"
+      :message="`هل أنت متأكد من حذف الحساب '${accountToDelete?.name}' (${accountToDelete?.code}) من شجرة الحسابات؟`"
       @confirmed="deleteSelectedAccount"
     />
   </div>
@@ -52,129 +63,147 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAccountStore } from '@/stores/accountStore'
 import { useAuthStore } from '@/stores/authStore'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
 
-// استيراد مكونات الشجرة والـ UI القياسية للنظام
 import AppButton from '@/components/ui/AppButton.vue'
+import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
 import AccountsTree from './AccountsTree.vue'
 import AccountModal from './AccountModal.vue'
-import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
+import { PlusIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
 
-// تهيئة الستور المحاسبي وصلاحيات الأمان للحسابات
+const router = useRouter()
 const accountStore = useAccountStore()
 const authStore = useAuthStore()
 const { accounts, loading } = storeToRefs(accountStore)
 const toast = useToast()
 
-// متغيرات التحكم في النوافذ والحالات المحلية
+const treeRef = ref(null)
 const isModalOpen = ref(false)
-const selectedAccount = ref(null)
+const isSaving = ref(false)
+const modalAccountData = ref(null)
 const isDeleteDialogOpen = ref(false)
 const accountToDelete = ref(null)
 
-// دالة جلب وإعادة بناء شجرة الحسابات الكاملة من الخادم
 const refreshTreeStructure = () => {
   accountStore.fetchAccounts(1).catch(() => {
-    toast.error(accountStore.error || 'حدث خطأ أثناء تحميل شجرة الحسابات المعتمدة.')
+    toast.error(accountStore.error || 'حدث خطأ أثناء تحميل شجرة الحسابات.')
   })
 }
 
-// تحميل الدليل فور تركيب المكون
 onMounted(() => {
   refreshTreeStructure()
 })
 
-// فتح مودال إنشاء حساب مالي (سواء جذر أو فرعي)
-const openAccountModal = (initialData = null, isRoot = false) => {
-  // تصفير أخطاء التحقق السابقة لمنع وميض الأخطاء القديمة عند فتح النافذة
+const handleOpenAddGeneral = () => {
+  if (!authStore.can('account.create')) {
+    toast.error('عذراً، لا تمتلك صلاحية إضافة حسابات مالية.')
+    return
+  }
   accountStore.validationErrors = null
-
-  if (isRoot) {
-    selectedAccount.value = {
-      id: null,
-      name: '',
-      parent_id: null,
-      type: 'normal',
-      opening_balance: 0,
-    }
-  } else {
-    selectedAccount.value = initialData
+  modalAccountData.value = {
+    id: null,
+    name: '',
+    parent_id: '',
+    type: 'normal',
+    nature: 'debit',
+    requires_cost_center: false,
   }
   isModalOpen.value = true
 }
 
-// معالجة حدث إضافة حساب ابن تابع لعقدة محددة
 const handleOpenAddChild = (parentNode) => {
   if (!authStore.can('account.create')) {
-    toast.error('عذراً، لا تمتلك صلاحية إضافة حسابات مالية فرعية.')
+    toast.error('عذراً، لا تمتلك صلاحية إضافة حسابات فرعية.')
     return
   }
-  // تمرير معرف الحساب الحالي ليكون هو الـ parent_id الافتراضي للفرع الجديد
-  const childBlueprint = {
+  if (!parentNode.can_add_children) {
+    toast.warning('لا يمكن التفريع اليدوي تحت هذا الحساب.')
+    return
+  }
+  accountStore.validationErrors = null
+  modalAccountData.value = {
     id: null,
     name: '',
     parent_id: parentNode.id,
-    type: parentNode.type, // توريث نفس نوع حساب الأب تلقائياً لتسهيل العمل
-    opening_balance: 0,
+    type: parentNode.type && parentNode.type !== 'system' ? parentNode.type : 'normal',
+    nature: parentNode.nature || 'debit',
+    requires_cost_center: false,
   }
-  openAccountModal(childBlueprint, false)
+  isModalOpen.value = true
 }
 
-// معالجة حدث تعديل حساب مالي موجود مسبقاً
 const handleOpenEditNode = (node) => {
-  if (!authStore.can('account.update')) {
-    toast.error('عذراً، لا تمتلك صلاحية التعديل على الدليل المحاسبي.')
+  if (!authStore.can('account.update') || !node.can_edit) {
+    toast.error('لا يمكن تعديل هذا الحساب.')
     return
   }
-  openAccountModal({ ...node }, false)
+  accountStore.validationErrors = null
+  modalAccountData.value = { ...node }
+  isModalOpen.value = true
 }
 
-// معالجة الحفظ والإرسال الفعلي للباك إند
 const handleSaveAccount = async (formData) => {
+  isSaving.value = true
   try {
+    let response
     if (formData.id) {
-      await accountStore.updateAccount(formData.id, formData)
-      toast.success(`تم تحديث بيانات الحساب المحاسبي '${formData.name}' بنجاح.`)
+      response = await accountStore.updateAccount(formData.id, formData)
+      toast.success(`تم تحديث الحساب '${formData.name}' بنجاح.`)
     } else {
-      await accountStore.createAccount(formData)
-      toast.success(`تم إدراج الحساب الجديد '${formData.name}' داخل الشجرة بنجاح.`)
+      response = await accountStore.createAccount(formData)
+      toast.success(
+        `تم إنشاء الحساب '${formData.name}' بكود (${response?.data?.code || 'تلقائي'}) بنجاح.`,
+      )
     }
-    refreshTreeStructure()
+    await accountStore.fetchAccounts(1)
+    if (response?.data?.id && treeRef.value?.expandPathTo) {
+      treeRef.value.expandPathTo(response.data.id)
+    }
     isModalOpen.value = false
   } catch (error) {
     const errorMessage =
       accountStore.error || error.response?.data?.message || 'فشلت عملية حفظ الحساب المالي.'
     toast.error(errorMessage)
+  } finally {
+    isSaving.value = false
   }
 }
 
-// --- معالجة حذف الحسابات الطرفية من الشجرة ---
 const openDeleteDialog = (node) => {
+  if (!node.can_delete) {
+    toast.warning('هذا الحساب محمي ولا يمكن حذفه.')
+    return
+  }
   accountToDelete.value = node
   isDeleteDialogOpen.value = true
 }
 
 const deleteSelectedAccount = async () => {
-  if (accountToDelete.value) {
-    try {
-      await accountStore.deleteAccount(accountToDelete.value.id)
-      toast.success(
-        `تم حذف واستبعاد الحساب '${accountToDelete.value.name}' من شجرة الحسابات بنجاح.`,
-      )
-      refreshTreeStructure()
-    } catch (error) {
-      const errorMessage =
-        accountStore.error ||
-        error.response?.data?.message ||
-        'تعذر حذف الحساب المالي لوجود ارتباطات مالية أو أبناء تابعين له.'
-      toast.error(errorMessage)
-    } finally {
-      isDeleteDialogOpen.value = false
-      accountToDelete.value = null
-    }
+  if (!accountToDelete.value) return
+  try {
+    await accountStore.deleteAccount(accountToDelete.value.id)
+    toast.success(`تم حذف الحساب '${accountToDelete.value.name}' من الشجرة بنجاح.`)
+    refreshTreeStructure()
+  } catch (error) {
+    const errorMessage =
+      accountStore.error ||
+      error.response?.data?.message ||
+      'تعذر حذف الحساب المالي لوجود ارتباطات مالية أو أبناء تابعين له.'
+    toast.error(errorMessage)
+  } finally {
+    isDeleteDialogOpen.value = false
+    accountToDelete.value = null
   }
+}
+
+const goToAccountLedger = (node) => {
+  router.push({
+    name: 'AccountLedgerReport',
+    query: { account_id: node.id },
+  })
 }
 </script>

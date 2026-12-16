@@ -8,10 +8,72 @@
           تحديد الفترات المحاسبية والتحكم في فتح وإغلاق السنوات المالية لحماية القيود والفواتير.
         </p>
       </div>
-      <AppButton v-if="authStore.can('fiscal_year.create')" @click="openFiscalYearModal()">
-        إضافة سنة مالية
-      </AppButton>
+      <div class="flex flex-wrap gap-2">
+        <AppButton
+          v-if="authStore.can('fiscal_year.update') && oldestOpenYear"
+          variant="warning"
+          :disabled="actionLoadingId === oldestOpenYear.id"
+          @click="openCloseDialog(oldestOpenYear)"
+        >
+          <LockClosedIcon class="w-4 h-4 ml-1.5" />
+          إقفال {{ oldestOpenYear.name }}
+        </AppButton>
+        <AppButton v-if="authStore.can('fiscal_year.create')" @click="openNewYearModal()">
+          <PlusIcon class="w-4 h-4 ml-1.5" />
+          فتح سنة مالية جديدة
+        </AppButton>
+      </div>
     </div>
+
+    <!-- بطاقة حالة السنوات المالية النشطة وتنبيه التداخل (الخيار ب) -->
+    <AppCard v-if="!loading && fiscalYears.length > 0" class="mb-6">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4" dir="rtl">
+        <div class="flex items-start gap-3">
+          <div
+            class="p-2.5 rounded-xl border"
+            :class="
+              openYears.length > 0
+                ? 'bg-success/10 border-success/30 text-success'
+                : 'bg-warning/10 border-warning/30 text-warning'
+            "
+          >
+            <CalendarDaysIcon class="w-5 h-5" />
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-sm font-bold text-text-primary">
+                {{
+                  openYears.length > 0
+                    ? `السنوات المفتوحة حالياً (${openYears.length}):`
+                    : 'لا توجد سنة مالية مفتوحة حالياً'
+                }}
+              </span>
+              <AppBadge
+                v-for="fy in openYears"
+                :key="fy.id"
+                variant="success"
+                size="sm"
+                pill
+                dot
+              >
+                {{ fy.name }} ({{ fy.start_date }} ← {{ fy.end_date }})
+              </AppBadge>
+            </div>
+            <p
+              v-if="openYears.length > 1"
+              class="text-xs font-semibold text-warning mt-1.5"
+            >
+              تنبيه: توجد أكثر من سنة مالية مفتوحة في نفس الوقت. يُنصح بإقفال ({{
+                oldestOpenYear?.name
+              }}) فور الانتهاء من جردها ومراجعة قيودها.
+            </p>
+            <p v-else-if="openYears.length === 0" class="text-xs text-text-muted mt-1">
+              جميع السنوات المسجلة مغلقة؛ يمكنك فتح سنة مالية جديدة للبدء بتسجيل العمليات.
+            </p>
+          </div>
+        </div>
+      </div>
+    </AppCard>
 
     <FiscalYearsFilter v-model:searchQuery="searchQuery" v-model:statusFilter="statusFilter" />
 
@@ -19,6 +81,7 @@
       :fiscal-years="filteredFiscalYears"
       :loading="loading"
       :action-loading-id="actionLoadingId"
+      :latest-closed-start-date="latestClosedStartDate"
       @edit-fiscal-year="openFiscalYearModal"
       @delete-fiscal-year="openDeleteDialog"
       @close-fiscal-year="openCloseDialog"
@@ -45,7 +108,7 @@
     <AppConfirmDialog
       v-model="isCloseDialogOpen"
       title="تأكيد إغلاق السنة المالية"
-      :message="`هل أنت متأكد من إغلاق '${targetFiscalYear?.name}'؟ سيُمنع إنشاء أو تعديل أو حذف أي قيد أو فاتورة أو سند يقع ضمن فترتها (${targetFiscalYear?.start_date} إلى ${targetFiscalYear?.end_date}).`"
+      :message="`هل أنت متأكد من إغلاق '${targetFiscalYear?.name}'؟ سيقوم النظام بتوليد قيد إقفال سنوي لتصفير حسابات الإيرادات والمصروفات وبنود المصروفات وترحيل صافي الربح/الخسارة إلى الأرباح المبقاة (2203)، ومنع إنشاء أو تعديل أو حذف أي حركة ضمن فترتها (${targetFiscalYear?.start_date} إلى ${targetFiscalYear?.end_date}).`"
       @confirmed="confirmCloseFiscalYear"
     />
 
@@ -65,7 +128,11 @@ import { useAuthStore } from '@/stores/authStore'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
 
+import { CalendarDaysIcon, LockClosedIcon, PlusIcon } from '@heroicons/vue/24/outline'
+
+import AppBadge from '@/components/ui/AppBadge.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppCard from '@/components/ui/AppCard.vue'
 import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
 import FiscalYearsFilter from './FiscalYearsFilter.vue'
 import FiscalYearsTable from './FiscalYearsTable.vue'
@@ -79,6 +146,22 @@ const toast = useToast()
 
 const searchQuery = ref('')
 const statusFilter = ref('')
+
+const openYears = computed(() =>
+  [...fiscalYears.value]
+    .filter((fy) => fy.status === 'open')
+    .sort((a, b) => String(a.start_date).localeCompare(String(b.start_date))),
+)
+
+const oldestOpenYear = computed(() => openYears.value[0] || null)
+
+const latestClosedStartDate = computed(() => {
+  const closedDates = fiscalYears.value
+    .filter((fy) => fy.status === 'closed' && fy.start_date)
+    .map((fy) => String(fy.start_date))
+    .sort()
+  return closedDates.length > 0 ? closedDates[closedDates.length - 1] : null
+})
 
 const filteredFiscalYears = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -112,7 +195,7 @@ const isModalOpen = ref(false)
 const selectedFiscalYear = ref(null)
 
 const openFiscalYearModal = (fiscalYear = null) => {
-  if (fiscalYear && !authStore.can('fiscal_year.update')) {
+  if (fiscalYear && fiscalYear.id && !authStore.can('fiscal_year.update')) {
     toast.error('عذراً، لا تمتلك الصلاحية الكافية لتعديل السنة المالية.')
     return
   }
@@ -120,6 +203,20 @@ const openFiscalYearModal = (fiscalYear = null) => {
   fiscalYearStore.clearErrors()
   selectedFiscalYear.value = fiscalYear ? { ...fiscalYear } : null
   isModalOpen.value = true
+}
+
+const openNewYearModal = () => {
+  const years = fiscalYears.value
+    .map((fy) => parseInt(String(fy.end_date || '').slice(0, 4), 10))
+    .filter((y) => !Number.isNaN(y))
+
+  const nextYear = years.length > 0 ? Math.max(...years) + 1 : new Date().getFullYear()
+  openFiscalYearModal({
+    name: `السنة المالية ${nextYear}`,
+    start_date: `${nextYear}-01-01`,
+    end_date: `${nextYear}-12-31`,
+    notes: '',
+  })
 }
 
 const handleSaveFiscalYear = async (formData) => {

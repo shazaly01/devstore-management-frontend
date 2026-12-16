@@ -241,7 +241,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useReportStore } from '@/stores/reportStore'
 import { useCostCenterStore } from '@/stores/costCenterStore'
 import { storeToRefs } from 'pinia'
@@ -254,6 +254,7 @@ import AppButton from '@/components/ui/AppButton.vue'
 import AppDropdown from '@/components/ui/AppDropdown.vue'
 
 const router = useRouter()
+const route = useRoute()
 const reportStore = useReportStore()
 const costCenterStore = useCostCenterStore()
 
@@ -357,11 +358,16 @@ const handlePrint = () => {
   window.open(routeData.href, '_blank')
 }
 
-onMounted(() => {
+onMounted(async () => {
   if (reportStore.fetchFinancialLookups) {
-    reportStore.fetchFinancialLookups()
+    await reportStore.fetchFinancialLookups()
   }
   costCenterStore.fetchFlatCostCenters().catch(() => [])
+
+  if (route.query.account_id) {
+    filters.value.account_id = Number(route.query.account_id)
+    handleFetch()
+  }
 })
 </script>
 

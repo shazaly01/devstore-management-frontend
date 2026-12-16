@@ -163,6 +163,11 @@ export const navigationConfig = [
     theme: 'emerald',
     children: [
       {
+        name: 'شجرة الحسابات',
+        routeName: 'AccountsList',
+        permission: 'account.view',
+      },
+      {
         name: 'الخزائن المالية',
         routeName: 'TreasuriesList',
         permission: 'treasury.view',

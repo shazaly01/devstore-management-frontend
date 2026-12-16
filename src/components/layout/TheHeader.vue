@@ -59,6 +59,31 @@
 
     <!-- عناصر التحكم ومعلومات المستخدم -->
     <div class="flex items-center gap-3">
+      <!-- مؤشر السنة المالية النشطة (ينقل لشاشة السنوات المالية) -->
+      <button
+        v-if="authStore.can('fiscal_year.view') && fiscalYears.length > 0"
+        @click="router.push({ name: 'FiscalYearsList' })"
+        type="button"
+        class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer"
+        :class="
+          openFiscalYears.length > 1
+            ? 'bg-warning/10 text-warning border-warning/30 hover:bg-warning/20'
+            : openFiscalYears.length === 1
+              ? 'bg-success/10 text-success border-success/30 hover:bg-success/20'
+              : 'bg-danger/10 text-danger border-danger/30 hover:bg-danger/20'
+        "
+        :title="
+          openFiscalYears.length > 1
+            ? 'توجد أكثر من سنة مالية مفتوحة - اضغط لإدارة السنوات المالية'
+            : 'إدارة السنوات المالية والإقفال السنوي'
+        "
+      >
+        <CalendarDaysIcon class="w-4 h-4" />
+        <span v-if="openFiscalYears.length === 1">{{ openFiscalYears[0].name }}</span>
+        <span v-else-if="openFiscalYears.length > 1">{{ openFiscalYears.length }} سنوات مفتوحة</span>
+        <span v-else>لا توجد سنة مفتوحة</span>
+      </button>
+
       <!-- زر التبديل بين الوضع الفاتح والداكن -->
       <button
         @click="themeStore.toggleTheme"
@@ -97,9 +122,12 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
 import { useAuthStore } from '@/stores/authStore'
 import { useThemeStore } from '@/stores/themeStore'
+import { useFiscalYearStore } from '@/stores/fiscalYearStore'
 import LicenseActivationModal from '@/components/ui/LicenseActivationModal.vue'
 import {
   Bars3Icon,
@@ -108,11 +136,25 @@ import {
   LockClosedIcon,
   SparklesIcon,
   ExclamationTriangleIcon,
+  CalendarDaysIcon,
 } from '@heroicons/vue/24/outline'
 
 defineEmits(['open-sidebar'])
+const router = useRouter()
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
+const fiscalYearStore = useFiscalYearStore()
+const { fiscalYears } = storeToRefs(fiscalYearStore)
+
+const openFiscalYears = computed(() =>
+  fiscalYears.value.filter((fy) => fy.status === 'open'),
+)
 
 const showActivationModal = ref(false)
+
+onMounted(() => {
+  if (authStore.can('fiscal_year.view') && fiscalYears.value.length === 0) {
+    fiscalYearStore.fetchFiscalYears().catch(() => {})
+  }
+})
 </script>

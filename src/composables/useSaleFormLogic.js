@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useCustomerStore } from '@/stores/customerStore'
 import { useSettingStore } from '@/stores/settingStore'
 import { useCostCenterStore } from '@/stores/costCenterStore'
+import { useCategoryStore } from '@/stores/categoryStore'
 import { useDynamicDetails } from '@/composables/useDynamicDetails'
 import { useToast } from 'vue-toastification'
 
@@ -113,6 +114,7 @@ export function useSaleFormLogic() {
   const customerStore = useCustomerStore()
   const settingStore = useSettingStore()
   const costCenterStore = useCostCenterStore()
+  const categoryStore = useCategoryStore()
 
   // إعدادات نظام التشغيلات (Batches & FEFO) — تعود بـ false تلقائياً للعملاء القدامى
   const isBatchesEnabled = computed(() => settingStore.isBatchesEnabled)
@@ -139,6 +141,33 @@ export function useSaleFormLogic() {
   watch(autoPreviewAfterSave, (newVal) => {
     localStorage.setItem(STORAGE_KEY_AUTO_PREVIEW, String(newVal))
   })
+
+  // مفاتيح تخزين تفضيلات وضع البيع السريع (شبيه شاشة المطعم) في المتصفح
+  const STORAGE_KEY_QUICK_SALE = 'panda_pos_quick_sale_mode'
+  const STORAGE_KEY_QUICK_SALE_PINNED = 'panda_pos_quick_sale_pinned'
+
+  const quickSaleMode = ref(localStorage.getItem(STORAGE_KEY_QUICK_SALE) === 'true')
+  const quickSalePinned = ref(localStorage.getItem(STORAGE_KEY_QUICK_SALE_PINNED) === 'true')
+
+  watch(quickSaleMode, (newVal) => {
+    localStorage.setItem(STORAGE_KEY_QUICK_SALE, String(newVal))
+  })
+
+  watch(quickSalePinned, (newVal) => {
+    localStorage.setItem(STORAGE_KEY_QUICK_SALE_PINNED, String(newVal))
+  })
+
+  const isQuickSaleActive = computed(
+    () => quickSaleMode.value && form.value.invoice_type !== 'return',
+  )
+
+  const toggleQuickSaleMode = () => {
+    quickSaleMode.value = !quickSaleMode.value
+  }
+
+  const toggleQuickSalePinned = () => {
+    quickSalePinned.value = !quickSalePinned.value
+  }
 
   // حالات التحكم بنافذة المعاينة المنبثقة
   const isPreviewModalOpen = ref(false)
@@ -1164,6 +1193,186 @@ export function useSaleFormLogic() {
     handleItemSelected(selectedItem)
   }
 
+  // حساب سعر الوحدة لصنف معين وفق فئة أسعار العميل المختار حالياً
+  const getQuickItemPrice = (product) => {
+    const matchedUnit = product?.units?.[0]
+    if (!matchedUnit) return 0
+
+    const currentCustomer = customerStore.customers?.find(
+      (c) => Number(c.id) === Number(form.value.customer_id),
+    )
+    const priceListId = currentCustomer ? currentCustomer.price_list_id : null
+
+    const matchedPriceEntry =
+      priceListId && matchedUnit.prices
+        ? matchedUnit.prices.find((p) => Number(p.price_list_id) === Number(priceListId))
+        : null
+
+    if (
+      matchedPriceEntry &&
+      matchedPriceEntry.price !== null &&
+      matchedPriceEntry.price !== undefined
+    ) {
+      return Number(matchedPriceEntry.price) || 0
+    }
+
+    return Number(matchedUnit.price) || 0
+  }
+
+  // خريطة إجمالي الكميات المضافة في الفاتورة لكل صنف لعرض الشارة وأزرار +/- على البطاقات
+  const quickItemQtyMap = computed(() => {
+    const map = {}
+    items.value.forEach((row) => {
+      if (!row?.item_id) return
+      const id = Number(row.item_id)
+      map[id] = roundQty((map[id] || 0) + (parseFloat(row.quantity) || 0))
+    })
+    return map
+  })
+
+  const triggerQuickRowFeedback = (targetRow, withFlash = true) => {
+    if (!targetRow) return
+    if (withFlash) {
+      targetRow._flashing = false
+      nextTick(() => {
+        targetRow._flashing = true
+      })
+      setTimeout(() => {
+        if (targetRow) targetRow._flashing = false
+      }, 800)
+    }
+
+    targetRow._popping = false
+    nextTick(() => {
+      targetRow._popping = true
+    })
+    setTimeout(() => {
+      if (targetRow) targetRow._popping = false
+    }, 400)
+  }
+
+  // إضافة صنف من الكتالوج السريع أو زيادة كميته (+1) في السطر المطابق
+  const addOrIncrementQuickItem = (product) => {
+    if (!product || form.value.invoice_type === 'return') return
+
+    const defaultUnit = product.units?.[0] || null
+    const defaultUnitId = defaultUnit?.id || ''
+    const itemUsesBatch = isBatchesEnabled.value && resolveItemUsesBatchTracking(product)
+
+    const existingIndex = items.value.findIndex((it) => {
+      if (!it.item_id) return false
+      if (Number(it.item_id) !== Number(product.id)) return false
+      if (String(it.item_unit_id || '') !== String(defaultUnitId || '')) return false
+      if (itemUsesBatch && it.item_batch_id) return false
+      return true
+    })
+
+    if (existingIndex !== -1) {
+      const existingRow = items.value[existingIndex]
+      const nextQty = roundQty((parseFloat(existingRow.quantity) || 0) + 1)
+      existingRow.quantity = nextQty
+      existingRow.grand_total = parseFloat(
+        (nextQty * (parseFloat(existingRow.unit_price) || 0)).toFixed(4),
+      )
+      triggerQuickRowFeedback(existingRow, true)
+      return
+    }
+
+    const rawBaseStock = parseFloat(
+      product.current_stock !== undefined
+        ? product.current_stock
+        : product.stock !== undefined
+          ? product.stock
+          : 0,
+    )
+    const unitPrice = getQuickItemPrice(product)
+
+    const populatedFields = {
+      item_id: product.id,
+      item_id_display: `PRD-${product.id}`,
+      item_name: product.name || '',
+      available_units: product.units || [],
+      item_unit_id: defaultUnitId,
+      base_stock: rawBaseStock,
+      sellable_stock:
+        product.sellable_stock !== undefined && product.sellable_stock !== null
+          ? parseFloat(product.sellable_stock)
+          : rawBaseStock,
+      expired_stock: parseFloat(product.expired_stock) || 0,
+      uses_batch_tracking: itemUsesBatch,
+      available_batches: itemUsesBatch && Array.isArray(product.batches) ? product.batches : [],
+      parent_return_batches: [],
+      parent_has_batch_allocations: false,
+      item_batch_id: null,
+      batch_number: '',
+      expiry_date: '',
+      _original_allocations: [],
+      _batchTouched: false,
+      _expiryTouched: false,
+      is_price_overridden: false,
+      unit_price: unitPrice,
+      quantity: 1,
+      grand_total: parseFloat(unitPrice.toFixed(4)),
+    }
+
+    const emptyIndex = items.value.findIndex((row) => !row.item_id)
+    if (emptyIndex !== -1) {
+      Object.assign(items.value[emptyIndex], populatedFields)
+      triggerQuickRowFeedback(items.value[emptyIndex], false)
+    } else {
+      const newRow = createEmptyRow()
+      Object.assign(newRow, populatedFields)
+      items.value.push(newRow)
+      triggerQuickRowFeedback(newRow, false)
+    }
+
+    // إبقاء سطر فارغ في نهاية الجدول جاهزاً لمسح الباركود في أي وقت
+    if (!items.value.some((row) => !row.item_id)) {
+      triggerAddNewEmptyLine()
+    }
+  }
+
+  // إنقاص كمية الصنف (-1) من الفاتورة أو حذف سطره عند الوصول للصفر
+  const decrementQuickItem = (product) => {
+    if (!product || form.value.invoice_type === 'return') return
+
+    const defaultUnitId = product.units?.[0]?.id || ''
+    let targetIndex = items.value.findIndex((it) => {
+      if (!it.item_id) return false
+      if (Number(it.item_id) !== Number(product.id)) return false
+      if (String(it.item_unit_id || '') !== String(defaultUnitId || '')) return false
+      return true
+    })
+
+    if (targetIndex === -1) {
+      for (let i = items.value.length - 1; i >= 0; i--) {
+        if (Number(items.value[i]?.item_id) === Number(product.id)) {
+          targetIndex = i
+          break
+        }
+      }
+    }
+
+    if (targetIndex === -1) return
+
+    const targetRow = items.value[targetIndex]
+    const currentQty = parseFloat(targetRow.quantity) || 0
+
+    if (currentQty > 1) {
+      const nextQty = roundQty(currentQty - 1)
+      targetRow.quantity = nextQty
+      targetRow.grand_total = parseFloat(
+        (nextQty * (parseFloat(targetRow.unit_price) || 0)).toFixed(4),
+      )
+      triggerQuickRowFeedback(targetRow, false)
+    } else {
+      removeRow(targetIndex)
+      if (!items.value.some((row) => !row.item_id)) {
+        triggerAddNewEmptyLine()
+      }
+    }
+  }
+
   const headerSubtotal = computed(() => {
     return items.value.reduce((sum, row) => sum + (parseFloat(row.grand_total) || 0), 0)
   })
@@ -1557,6 +1766,9 @@ export function useSaleFormLogic() {
     await Promise.all([
       settingStore.fetchRuntimeSettings(),
       customerStore.fetchCustomers(1, { is_active: 1 }),
+      categoryStore.categories.length === 0
+        ? categoryStore.fetchCategories(1, { per_page: 1000 }).catch(() => [])
+        : Promise.resolve(),
     ])
 
     if (isEdit.value) {
@@ -2147,6 +2359,15 @@ export function useSaleFormLogic() {
     canApplyDiscount,
     refreshDailySummary,
     autoPreviewAfterSave,
+    quickSaleMode,
+    quickSalePinned,
+    isQuickSaleActive,
+    toggleQuickSaleMode,
+    toggleQuickSalePinned,
+    getQuickItemPrice,
+    quickItemQtyMap,
+    addOrIncrementQuickItem,
+    decrementQuickItem,
     isPreviewModalOpen,
     previewSaleData,
     lastSavedSale,
@@ -2187,5 +2408,6 @@ export function useSaleFormLogic() {
     saleStore,
     itemStore,
     settingStore,
+    categoryStore,
   }
 }

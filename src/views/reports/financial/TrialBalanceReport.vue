@@ -45,6 +45,7 @@
           </label>
           <select
             v-model="filters.fiscal_year_id"
+            @change="handleFiscalYearChange"
             class="block w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground text-text-primary focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 text-xs font-bold outline-none transition-all cursor-pointer shadow-sm"
           >
             <option value="" class="bg-surface-section text-text-primary">كل السنوات</option>
@@ -89,6 +90,21 @@
             توليد ومطابقة الميزان
           </AppButton>
         </div>
+      </div>
+
+      <div
+        v-if="selectedFiscalYear?.status === 'closed'"
+        class="mt-4 pt-3 border-t border-surface-border flex items-center justify-between flex-wrap gap-2"
+      >
+        <label class="inline-flex items-center gap-2 text-xs font-bold text-text-secondary cursor-pointer select-none">
+          <input
+            type="checkbox"
+            v-model="filters.exclude_closing"
+            @change="handleFetch"
+            class="w-4 h-4 rounded border-surface-border text-primary focus:ring-primary/30 cursor-pointer"
+          />
+          <span>عرض ميزان المراجعة قبل قيد الإقفال (إظهار أرصدة الإيرادات والمصروفات قبل التصفير)</span>
+        </label>
       </div>
     </AppCard>
 
@@ -268,11 +284,22 @@ const filters = ref({
   to_date: '',
   fiscal_year_id: '',
   cost_center_id: '',
+  exclude_closing: false,
 })
 
 const { trialBalanceList, trialBalanceSummary, fiscalYearsList, loading } =
   storeToRefs(reportStore)
 const { flatCostCenters } = storeToRefs(costCenterStore)
+
+const selectedFiscalYear = computed(
+  () => fiscalYearsList.value.find((fy) => String(fy.id) === String(filters.value.fiscal_year_id)) || null,
+)
+
+const handleFiscalYearChange = () => {
+  if (selectedFiscalYear.value?.status !== 'closed') {
+    filters.value.exclude_closing = false
+  }
+}
 
 const filterGridClass = computed(() => {
   const count =
@@ -308,6 +335,9 @@ const handleFetch = () => {
   if (filters.value.to_date) cleanFilters.to_date = filters.value.to_date
   if (filters.value.fiscal_year_id) cleanFilters.fiscal_year_id = filters.value.fiscal_year_id
   if (filters.value.cost_center_id) cleanFilters.cost_center_id = filters.value.cost_center_id
+  if (filters.value.exclude_closing && selectedFiscalYear.value?.status === 'closed') {
+    cleanFilters.exclude_closing = 1
+  }
 
   reportStore.fetchTrialBalance(cleanFilters)
 }

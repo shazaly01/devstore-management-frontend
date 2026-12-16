@@ -1,6 +1,6 @@
 <!--src/views/sales/SaleForm.vue-->
 <script setup>
-import { onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useSaleFormLogic } from '@/composables/useSaleFormLogic'
 
 import AppButton from '@/components/ui/AppButton.vue'
@@ -9,6 +9,7 @@ import SaleHeader from './components/SaleHeader.vue'
 import SaleFooter from './components/SaleFooter.vue'
 import SaleItemsTable from './components/SaleItemsTable.vue'
 import SalePreviewModal from './components/SalePreviewModal.vue'
+import SaleQuickCatalog from './components/SaleQuickCatalog.vue'
 
 const {
   isEdit,
@@ -28,6 +29,15 @@ const {
   canApplyDiscount,
   refreshDailySummary,
   autoPreviewAfterSave,
+  quickSaleMode,
+  quickSalePinned,
+  isQuickSaleActive,
+  toggleQuickSaleMode,
+  toggleQuickSalePinned,
+  getQuickItemPrice,
+  quickItemQtyMap,
+  addOrIncrementQuickItem,
+  decrementQuickItem,
   isPreviewModalOpen,
   previewSaleData,
   lastSavedSale,
@@ -66,6 +76,8 @@ const {
   handleGlobalItemSelect,
   saleStore,
 } = useSaleFormLogic()
+
+const invoiceLinesCount = computed(() => items.value.filter((row) => Boolean(row.item_id)).length)
 
 // تركيز المؤشر التلقائي المباشر على حقل الباركود والبحث السطري
 const focusBarcodeInput = () => {
@@ -114,6 +126,24 @@ onBeforeUnmount(() => {
       </span>
 
       <div class="flex items-center justify-end gap-2 flex-wrap">
+        <!-- زر تبديل وضع البيع السريع (كتالوج التصنيفات والأصناف) -->
+        <button
+          v-if="form.invoice_type !== 'return'"
+          type="button"
+          @click="toggleQuickSaleMode"
+          :aria-pressed="quickSaleMode"
+          :class="[
+            'px-2.5 py-1.5 rounded-lg text-xs font-bold border flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer',
+            quickSaleMode
+              ? 'bg-primary text-white border-primary'
+              : 'bg-surface-card border-surface-border text-text-secondary hover:text-text-primary hover:border-primary/50',
+          ]"
+          title="تفعيل أو إيقاف قائمة البيع السريع للتصنيفات والأصناف (يُحفظ في المتصفح)"
+        >
+          <span>⚡</span>
+          <span class="text-[11px]">وضع البيع السريع</span>
+        </button>
+
         <!-- خيار المعاينة التلقائية بعد الترحيل المباشر -->
         <label
           class="flex items-center gap-1.5 cursor-pointer select-none bg-surface-card border border-surface-border px-2.5 py-1.5 rounded-lg text-xs font-bold text-text-secondary hover:text-text-primary hover:border-primary/50 transition-colors shadow-2xs"
@@ -226,6 +256,23 @@ onBeforeUnmount(() => {
           تتبع التشغيلات (FEFO)
         </span>
       </div>
+
+      <button
+        v-if="form.invoice_type !== 'return'"
+        type="button"
+        @click="toggleQuickSaleMode"
+        :aria-pressed="quickSaleMode"
+        :class="[
+          'px-2.5 py-1.5 rounded-lg text-xs font-bold border flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer',
+          quickSaleMode
+            ? 'bg-primary text-white border-primary'
+            : 'bg-surface-card border-surface-border text-text-secondary hover:text-text-primary hover:border-primary/50',
+        ]"
+        title="تفعيل أو إيقاف قائمة البيع السريع للتصنيفات والأصناف (يُحفظ في المتصفح)"
+      >
+        <span>⚡</span>
+        <span class="text-[11px]">وضع البيع السريع</span>
+      </button>
     </div>
 
     <!-- تنبيه أخطاء السيرفر إن وجدت -->
@@ -236,73 +283,102 @@ onBeforeUnmount(() => {
       {{ saleStore.error }}
     </div>
 
-    <!-- ترويسة الفاتورة المدمجة مع قفل التاريخ من الواجهة -->
-    <SaleHeader
-      v-model="form"
-      :validation-errors="saleStore.validationErrors"
-      :is-pos="isPos"
-      :lock-date="true"
-      :loading-parent-items="loadingParentItems"
-      :is-return-locked="isReturnFromInvoice || (isEdit && form.invoice_type === 'return')"
-      @load-parent-items="loadItemsFromParentSale"
-    />
+    <!-- منصة العمل الرئيسية: عمودان متجاوبان في /pos عند تفعيل البيع السريع، أو لوحة منزلقة في الشاشة العادية -->
+    <div
+      :class="
+        isPos && isQuickSaleActive
+          ? 'grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start'
+          : 'space-y-3'
+      "
+    >
+      <div :class="isPos && isQuickSaleActive ? 'lg:col-span-7 space-y-3 min-w-0' : 'space-y-3'">
+        <!-- ترويسة الفاتورة المدمجة مع قفل التاريخ من الواجهة -->
+        <SaleHeader
+          v-model="form"
+          :validation-errors="saleStore.validationErrors"
+          :is-pos="isPos"
+          :lock-date="true"
+          :loading-parent-items="loadingParentItems"
+          :is-return-locked="isReturnFromInvoice || (isEdit && form.invoice_type === 'return')"
+          @load-parent-items="loadItemsFromParentSale"
+        />
 
-    <!-- منصة جدول الأصناف والباركود المباشر (بدون تغليف مزدوج) -->
-    <SaleItemsTable
-      :items="items"
-      :form="form"
-      :detail-schema="detailSchema"
-      :visible-table-schema="visibleTableSchema"
-      :get-validation-error="getValidationError"
-      :format-number="formatNumber"
-      :unformat-number="unformatNumber"
-      :remove-row="removeRow"
-      :trigger-add-new-empty-line="triggerAddNewEmptyLine"
-      :handle-global-item-select="handleGlobalItemSelect"
-      :is-form-loaded="isFormLoaded"
-      :is-hydrating="isHydrating"
-      :is-batches-enabled="isBatchesEnabled"
-      :expiry-warning-days="expiryWarningDays"
-      :block-expired-sale="blockExpiredSale"
-      :normalize-batch-number="normalizeBatchNumber"
-      :parse-smart-expiry-input="parseSmartExpiryInput"
-      :get-expiry-status="getExpiryStatus"
-      :resolve-item-uses-batch-tracking="resolveItemUsesBatchTracking"
-      :get-row-uses-batch-tracking="getRowUsesBatchTracking"
-      :get-row-unit-factor="getRowUnitFactor"
-      :get-row-batch-simulation="getRowBatchSimulation"
-      :get-row-selectable-batches="getRowSelectableBatches"
-      :get-row-effective-stock="getRowEffectiveStock"
-      :is-row-batch-shortage="isRowBatchShortage"
-      :is-row-return-batch-invalid="isRowReturnBatchInvalid"
-      :is-row-return-qty-exceeding-parent-batch="isRowReturnQtyExceedingParentBatch"
-      :hydrate-row-batches-from-store="hydrateRowBatchesFromStore"
-      :handle-batch-selection-change="handleBatchSelectionChange"
-      :duplicate-row-for-new-batch="duplicateRowForNewBatch"
-    />
+        <!-- منصة جدول الأصناف والباركود المباشر (بدون تغليف مزدوج) -->
+        <SaleItemsTable
+          :items="items"
+          :form="form"
+          :detail-schema="detailSchema"
+          :visible-table-schema="visibleTableSchema"
+          :get-validation-error="getValidationError"
+          :format-number="formatNumber"
+          :unformat-number="unformatNumber"
+          :remove-row="removeRow"
+          :trigger-add-new-empty-line="triggerAddNewEmptyLine"
+          :handle-global-item-select="handleGlobalItemSelect"
+          :is-form-loaded="isFormLoaded"
+          :is-hydrating="isHydrating"
+          :is-batches-enabled="isBatchesEnabled"
+          :expiry-warning-days="expiryWarningDays"
+          :block-expired-sale="blockExpiredSale"
+          :normalize-batch-number="normalizeBatchNumber"
+          :parse-smart-expiry-input="parseSmartExpiryInput"
+          :get-expiry-status="getExpiryStatus"
+          :resolve-item-uses-batch-tracking="resolveItemUsesBatchTracking"
+          :get-row-uses-batch-tracking="getRowUsesBatchTracking"
+          :get-row-unit-factor="getRowUnitFactor"
+          :get-row-batch-simulation="getRowBatchSimulation"
+          :get-row-selectable-batches="getRowSelectableBatches"
+          :get-row-effective-stock="getRowEffectiveStock"
+          :is-row-batch-shortage="isRowBatchShortage"
+          :is-row-return-batch-invalid="isRowReturnBatchInvalid"
+          :is-row-return-qty-exceeding-parent-batch="isRowReturnQtyExceedingParentBatch"
+          :hydrate-row-batches-from-store="hydrateRowBatchesFromStore"
+          :handle-batch-selection-change="handleBatchSelectionChange"
+          :duplicate-row-for-new-batch="duplicateRowForNewBatch"
+        />
 
-    <!-- تذييل الفاتورة وحسابات الإجمالي والدفع وجدولة الأقساط وملخص مبيعات اليوم -->
-    <SaleFooter
-      v-model:notes="form.notes"
-      v-model:discountAmount="form.discount_amount"
-      v-model:taxAmount="form.tax_amount"
-      v-model:cashAmount="form.cash_amount"
-      v-model:bankAmount="form.bank_amount"
-      v-model:paymentType="form.payment_type"
-      v-model:paymentMode="form.payment_mode"
-      v-model:installments="installments"
-      :invoice-type="form.invoice_type"
-      :invoice-date="form.invoice_date"
-      :is-installments-enabled="isInstallmentsEnabled"
-      :installment-default-interval-days="installmentDefaultIntervalDays"
-      :subtotal="headerSubtotal"
-      :grand-total="headerGrandTotal"
-      :validation-errors="saleStore.validationErrors"
-      :can-apply-discount="canApplyDiscount"
-      :daily-summary="saleStore.dailySummary"
-      :daily-summary-loading="saleStore.dailySummaryLoading"
-      @refresh-daily-summary="refreshDailySummary"
-    />
+        <!-- تذييل الفاتورة وحسابات الإجمالي والدفع وجدولة الأقساط وملخص مبيعات اليوم -->
+        <SaleFooter
+          v-model:notes="form.notes"
+          v-model:discountAmount="form.discount_amount"
+          v-model:taxAmount="form.tax_amount"
+          v-model:cashAmount="form.cash_amount"
+          v-model:bankAmount="form.bank_amount"
+          v-model:paymentType="form.payment_type"
+          v-model:paymentMode="form.payment_mode"
+          v-model:installments="installments"
+          :invoice-type="form.invoice_type"
+          :invoice-date="form.invoice_date"
+          :is-installments-enabled="isInstallmentsEnabled"
+          :installment-default-interval-days="installmentDefaultIntervalDays"
+          :subtotal="headerSubtotal"
+          :grand-total="headerGrandTotal"
+          :validation-errors="saleStore.validationErrors"
+          :can-apply-discount="canApplyDiscount"
+          :daily-summary="saleStore.dailySummary"
+          :daily-summary-loading="saleStore.dailySummaryLoading"
+          @refresh-daily-summary="refreshDailySummary"
+        />
+      </div>
+
+      <div v-if="isQuickSaleActive" :class="isPos ? 'lg:col-span-5 min-w-0' : ''">
+        <SaleQuickCatalog
+          :mode="isPos ? 'split' : 'drawer'"
+          :pinned="quickSalePinned"
+          :store-id="form.store_id"
+          :is-batches-enabled="isBatchesEnabled"
+          :resolve-item-uses-batch-tracking="resolveItemUsesBatchTracking"
+          :get-quick-item-price="getQuickItemPrice"
+          :quick-item-qty-map="quickItemQtyMap"
+          :grand-total="headerGrandTotal"
+          :invoice-lines-count="invoiceLinesCount"
+          :format-number="formatNumber"
+          @select-item="addOrIncrementQuickItem"
+          @decrement-item="decrementQuickItem"
+          @toggle-pin="toggleQuickSalePinned"
+        />
+      </div>
+    </div>
 
     <!-- شريط الإجراءات السفلي الثابت -->
     <div

@@ -62,27 +62,33 @@
       </template>
 
       <template #cell-actions="{ item }">
-        <div class="flex items-center justify-end space-x-1 space-x-reverse" @click.stop>
+        <div class="flex items-center justify-end gap-1.5" @click.stop>
           <button
             v-if="authStore.can('fiscal_year.update') && item.status === 'open'"
             type="button"
             :disabled="actionLoadingId === item.id"
             @click="$emit('close-fiscal-year', item)"
-            class="p-1.5 text-warning hover:bg-warning/10 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-            title="إغلاق السنة المالية"
+            class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-warning bg-warning/10 hover:bg-warning/20 border border-warning/30 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+            title="إغلاق السنة المالية وتوليد قيد الإقفال"
           >
-            <LockClosedIcon class="w-5 h-5" />
+            <LockClosedIcon class="w-3.5 h-3.5" />
+            <span>إقفال</span>
           </button>
 
           <button
             v-if="authStore.can('fiscal_year.update') && item.status === 'closed'"
             type="button"
-            :disabled="actionLoadingId === item.id"
+            :disabled="actionLoadingId === item.id || isReopenBlocked(item)"
             @click="$emit('reopen-fiscal-year', item)"
-            class="p-1.5 text-success hover:bg-success/10 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-            title="إعادة فتح السنة المالية"
+            class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-success bg-success/10 hover:bg-success/20 border border-success/30 rounded-lg transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            :title="
+              isReopenBlocked(item)
+                ? 'لا يمكن إعادة فتح هذه السنة لوجود سنة مالية لاحقة مغلقة'
+                : 'إعادة فتح السنة المالية وعكس قيد الإقفال'
+            "
           >
-            <LockOpenIcon class="w-5 h-5" />
+            <LockOpenIcon class="w-3.5 h-3.5" />
+            <span>إعادة فتح</span>
           </button>
 
           <button
@@ -134,11 +140,17 @@ import AppCard from '@/components/ui/AppCard.vue'
 import AppTable from '@/components/ui/AppTable.vue'
 import AppBadge from '@/components/ui/AppBadge.vue'
 
-defineProps({
+const props = defineProps({
   fiscalYears: { type: Array, required: true },
   loading: { type: Boolean, default: false },
   actionLoadingId: { type: [Number, String], default: null },
+  latestClosedStartDate: { type: String, default: null },
 })
+
+const isReopenBlocked = (item) => {
+  if (!props.latestClosedStartDate || !item?.start_date) return false
+  return String(item.start_date) < String(props.latestClosedStartDate)
+}
 
 defineEmits([
   'edit-fiscal-year',
@@ -160,7 +172,7 @@ const tableHeaders = computed(() => {
   ]
 
   if (authStore.can('fiscal_year.update') || authStore.can('fiscal_year.delete')) {
-    headers.push({ key: 'actions', label: 'إجراءات', class: 'text-left min-w-[140px]' })
+    headers.push({ key: 'actions', label: 'إجراءات', class: 'text-left min-w-[200px]' })
   }
 
   return headers

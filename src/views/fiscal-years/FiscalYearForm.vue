@@ -141,9 +141,9 @@ watch(
     localErrors.start_date = false
     localErrors.end_date = false
 
-    if (newData && newData.id) {
+    if (newData && (newData.id || newData.name)) {
       form.value = {
-        id: newData.id,
+        id: newData.id || null,
         name: newData.name || '',
         start_date: newData.start_date || '',
         end_date: newData.end_date || '',
