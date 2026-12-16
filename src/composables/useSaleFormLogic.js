@@ -200,14 +200,14 @@ export function useSaleFormLogic() {
 
     const isNarrow = receiptWidth.value === '58mm'
     const pageRule = isNarrow
-      ? '@page { size: 58mm auto; margin: 1.5mm; }'
-      : '@page { size: 80mm auto; margin: 2mm; }'
+      ? '@page { size: 58mm 297mm; margin: 1.5mm; }'
+      : '@page { size: 80mm 297mm; margin: 2mm; }'
 
     const styleEl = document.createElement('style')
     styleEl.id = THERMAL_PRINT_STYLE_ID
     styleEl.textContent = `
+      ${pageRule}
       @media print {
-        ${pageRule}
         html, body {
           background: #ffffff !important;
           margin: 0 !important;

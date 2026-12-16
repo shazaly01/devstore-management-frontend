@@ -46,7 +46,10 @@
     </div>
 
     <!-- 2. بيانات الفاتورة والعميل والكاشير -->
-    <div class="border-b border-dashed border-black pb-2 mb-2 text-[10px] space-y-1">
+    <div
+      class="border-b border-dashed border-black pb-2 mb-2 space-y-1"
+      :class="isNarrow ? 'text-[10px]' : 'text-[11px]'"
+    >
       <div class="flex justify-between items-center gap-1">
         <span class="font-bold">رقم الفاتورة:</span>
         <span class="font-mono font-black" dir="ltr">
@@ -79,7 +82,7 @@
 
     <!-- 3. جدول الأصناف المباعة (مُحسّن لورق الرول بدون قص أفقي) -->
     <div class="border-b border-dashed border-black pb-2 mb-2">
-      <table class="w-full border-collapse text-right" :class="isNarrow ? 'text-[9px]' : 'text-[10px]'">
+      <table class="w-full border-collapse text-right" :class="isNarrow ? 'text-[9.5px]' : 'text-[11px]'">
         <thead>
           <tr class="border-b border-black font-black">
             <th class="py-1 pl-1 text-right">الصنف</th>
@@ -115,7 +118,10 @@
     </div>
 
     <!-- 4. الإجماليات وتفاصيل السداد -->
-    <div class="border-b border-dashed border-black pb-2 mb-2 space-y-1 text-[10px]">
+    <div
+      class="border-b border-dashed border-black pb-2 mb-2 space-y-1"
+      :class="isNarrow ? 'text-[10px]' : 'text-[11px]'"
+    >
       <div class="flex justify-between items-center">
         <span class="font-bold">عدد البنود:</span>
         <span class="font-mono font-bold">{{ items.length }}</span>
@@ -300,12 +306,20 @@ const formatMoney = (value) => {
 }
 
 @media print {
-  .thermal-80mm,
-  .thermal-58mm {
-    width: 100% !important;
+  .thermal-80mm {
+    width: 74mm !important;
     max-width: 100% !important;
-    margin: 0 !important;
+    margin: 0 auto !important;
     padding: 1.5mm 2mm !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .thermal-58mm {
+    width: 52mm !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 1mm 1.5mm !important;
     box-shadow: none !important;
     border: none !important;
   }

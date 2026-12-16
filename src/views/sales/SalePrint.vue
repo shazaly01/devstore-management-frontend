@@ -488,9 +488,9 @@ const syncPageRuleStyle = () => {
   }
 
   if (selectedPaperSize.value === '80mm') {
-    styleEl.textContent = '@page { size: 80mm auto; margin: 2mm; }'
+    styleEl.textContent = '@page { size: 80mm 297mm; margin: 2mm; }'
   } else if (selectedPaperSize.value === '58mm') {
-    styleEl.textContent = '@page { size: 58mm auto; margin: 1.5mm; }'
+    styleEl.textContent = '@page { size: 58mm 297mm; margin: 1.5mm; }'
   } else if (selectedPaperSize.value === 'a5') {
     styleEl.textContent = '@page { size: A5 portrait; margin: 5mm; }'
   } else {
@@ -579,11 +579,11 @@ onBeforeUnmount(() => {
   --page-print-margin: 5mm;
 }
 .paper-80mm {
-  --page-print-size: 80mm auto;
+  --page-print-size: 80mm 297mm;
   --page-print-margin: 2mm;
 }
 .paper-58mm {
-  --page-print-size: 58mm auto;
+  --page-print-size: 58mm 297mm;
   --page-print-margin: 1.5mm;
 }
 
