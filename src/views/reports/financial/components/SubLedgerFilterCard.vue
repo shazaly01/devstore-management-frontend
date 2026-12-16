@@ -222,11 +222,13 @@
 
 <script setup>
 import { ref, computed, nextTick, watch, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import AppCard from '@/components/ui/AppCard.vue'
 import { useSettingStore } from '@/stores/settingStore'
 import { useReportStore } from '@/stores/reportStore'
 
+const route = useRoute()
 const settingStore = useSettingStore()
 const reportStore = useReportStore()
 const { fiscalYearsList } = storeToRefs(reportStore)
@@ -274,6 +276,9 @@ const selectLedger = (item) => {
   localFilters.value.sub_ledger_type = item.type
   localFilters.value.sub_ledger_id = item.id
   selectedLedgerName.value = `${item.name} (${item.displayType})`
+  if (item.type) {
+    activeTab.value = item.type
+  }
   isDropdownOpen.value = false
   searchQuery.value = ''
 }
@@ -294,11 +299,46 @@ const emitFetch = () => {
   emit('fetch', cleanFilters)
 }
 
+const lastAppliedRouteKey = ref('')
+
+const applyRouteQueryIfPresent = () => {
+  const qType = route.query?.sub_ledger_type
+  const qId = route.query?.sub_ledger_id
+  if (!qType || !qId) return
+
+  const routeKey = `${qType}:${qId}`
+  if (lastAppliedRouteKey.value === routeKey) return
+
+  const matched = props.subLedgersList.find(
+    (item) => item.type === String(qType) && Number(item.id) === Number(qId),
+  )
+
+  if (matched) {
+    lastAppliedRouteKey.value = routeKey
+    selectLedger(matched)
+  } else if (!props.isDataLoading && props.subLedgersList.length > 0) {
+    lastAppliedRouteKey.value = routeKey
+    localFilters.value.sub_ledger_type = String(qType)
+    localFilters.value.sub_ledger_id = Number(qId)
+    activeTab.value = String(qType)
+    selectedLedgerName.value = `الحساب المساعد #${qId}`
+  }
+}
+
 onMounted(() => {
   if (fiscalYearsList.value.length === 0) {
     reportStore.fetchFiscalYearsLookup()
   }
+  applyRouteQueryIfPresent()
 })
+
+watch(
+  () => [props.subLedgersList, props.isDataLoading, route.query?.sub_ledger_type, route.query?.sub_ledger_id],
+  () => {
+    applyRouteQueryIfPresent()
+  },
+  { deep: true },
+)
 
 watch(
   localFilters,

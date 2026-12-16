@@ -45,7 +45,7 @@ export function useSubLedgerInfrastructure() {
       if (!settingStore.runtimeLoaded) {
         promises.push(settingStore.fetchRuntimeSettings())
       }
-      if (salesRepresentatives.value.length === 0) {
+      if (salesRepresentatives.value.length <= 1) {
         promises.push(salesRepStore.fetchSalesRepresentatives(1, { per_page: 100 }))
       }
       if (employees.value.length === 0) {

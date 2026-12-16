@@ -24,6 +24,16 @@ export const useAuthStore = defineStore('auth', {
       state.user?.cost_center_id ? Number(state.user.cost_center_id) : null,
     userCostCenter: (state) => state.user?.cost_center || null,
     isBranchLocked: (state) => Boolean(state.user?.cost_center_id),
+    // المخزن والخزينة والبنك المثبتة للمستخدم (تُقفل في شاشة المبيعات عند تعيينها)
+    userStoreId: (state) => (state.user?.store_id ? Number(state.user.store_id) : null),
+    userTreasuryId: (state) => (state.user?.treasury_id ? Number(state.user.treasury_id) : null),
+    userBankId: (state) => (state.user?.bank_id ? Number(state.user.bank_id) : null),
+    userStore: (state) => state.user?.store || null,
+    userTreasury: (state) => state.user?.treasury || null,
+    userBank: (state) => state.user?.bank || null,
+    isStoreLocked: (state) => Boolean(state.user?.store_id),
+    isTreasuryLocked: (state) => Boolean(state.user?.treasury_id),
+    isBankLocked: (state) => Boolean(state.user?.bank_id),
     permissions: (state) => {
       if (state.user && state.user.roles) {
         const allPermissions = state.user.roles.flatMap((role) =>

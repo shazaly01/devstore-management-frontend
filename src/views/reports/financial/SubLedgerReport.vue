@@ -152,8 +152,8 @@ const tableHeaders = [
   { key: 'entry_number', label: 'رقم السند' },
   { key: 'account_name', label: 'الحساب المقابل' },
   { key: 'line_notes', label: 'شرح الحساب والبيان الجاري' },
-  { key: 'debit', label: 'مدين (+)' },
-  { key: 'credit', label: 'دائن (-)' },
+  { key: 'debit', label: 'مدين' },
+  { key: 'credit', label: 'دائن' },
   { key: 'running_total', label: 'الرصيد التراكمي' },
 ]
 

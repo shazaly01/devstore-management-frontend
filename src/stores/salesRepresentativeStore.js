@@ -6,6 +6,8 @@ export const useSalesRepresentativeStore = defineStore('salesRepresentative', ()
   const salesRepresentatives = ref([])
   const pagination = ref({})
   const currentSalesRepresentative = ref(null)
+  const statementData = ref(null)
+  const statementLoading = ref(false)
   const loading = ref(false)
   const error = ref(null)
   const validationErrors = ref(null)
@@ -60,6 +62,27 @@ export const useSalesRepresentativeStore = defineStore('salesRepresentative', ()
       return null
     } finally {
       loading.value = false
+    }
+  }
+
+  async function fetchSalesRepresentativeStatement(id, params = {}) {
+    if (Number(statementData.value?.representative?.id) !== Number(id)) {
+      statementData.value = null
+    }
+    statementLoading.value = true
+    error.value = null
+    try {
+      const cleaned = cleanFilters(params)
+      const response = await salesRepresentativeService.getStatement(id, cleaned)
+      statementData.value = response.data?.data || null
+      return statementData.value
+    } catch (err) {
+      error.value = err.response?.data?.message || 'فشل في جلب كشف حساب وتفاصيل المندوب.'
+      console.error(err)
+      statementData.value = null
+      throw err
+    } finally {
+      statementLoading.value = false
     }
   }
 
@@ -132,11 +155,14 @@ export const useSalesRepresentativeStore = defineStore('salesRepresentative', ()
     salesRepresentatives,
     pagination,
     currentSalesRepresentative,
+    statementData,
+    statementLoading,
     loading,
     error,
     validationErrors,
     fetchSalesRepresentatives,
     fetchSalesRepresentative,
+    fetchSalesRepresentativeStatement,
     createSalesRepresentative,
     updateSalesRepresentative,
     deleteSalesRepresentative,

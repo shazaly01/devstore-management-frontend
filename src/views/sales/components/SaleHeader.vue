@@ -293,6 +293,17 @@
               </svg>
             </span>
             <div
+              v-if="authStore.isStoreLocked"
+              class="w-full h-full pr-8 pl-2 flex items-center justify-between bg-surface-ground/75 select-none cursor-not-allowed"
+              title="المخزن مثبت لهذا المستخدم ولا يمكن تغييره"
+            >
+              <span class="text-xs font-bold text-text-primary truncate">{{
+                selectedStoreName || 'المخزن المثبت للمستخدم'
+              }}</span>
+              <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
+            </div>
+            <div
+              v-else
               class="w-full h-full pr-8 pl-1 flex items-center"
               :class="{ 'opacity-60 pointer-events-none cursor-not-allowed': isReturnLocked }"
             >
@@ -387,7 +398,17 @@
                 />
               </svg>
             </span>
-            <div class="w-full h-full pr-8 pl-1 flex items-center">
+            <div
+              v-if="authStore.isTreasuryLocked"
+              class="w-full h-full pr-8 pl-2 flex items-center justify-between bg-surface-ground/75 select-none cursor-not-allowed"
+              title="الخزينة مثبتة لهذا المستخدم ولا يمكن تغييرها"
+            >
+              <span class="text-xs font-bold text-text-primary truncate">{{
+                selectedTreasuryName || 'الخزينة المثبتة للمستخدم'
+              }}</span>
+              <span class="text-[10px] text-text-muted font-medium shrink-0">مثبتة للمستخدم</span>
+            </div>
+            <div v-else class="w-full h-full pr-8 pl-1 flex items-center">
               <TreasuriesDropdown
                 id="sale-treasury-id"
                 v-model="formData.treasury_id"
@@ -415,7 +436,17 @@
                 />
               </svg>
             </span>
-            <div class="w-full h-full pr-8 pl-1 flex items-center">
+            <div
+              v-if="authStore.isBankLocked"
+              class="w-full h-full pr-8 pl-2 flex items-center justify-between bg-surface-ground/75 select-none cursor-not-allowed"
+              title="الحساب البنكي مثبت لهذا المستخدم ولا يمكن تغييره"
+            >
+              <span class="text-xs font-bold text-text-primary truncate">{{
+                selectedBankName || 'البنك المثبت للمستخدم'
+              }}</span>
+              <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
+            </div>
+            <div v-else class="w-full h-full pr-8 pl-1 flex items-center">
               <BanksDropdown
                 id="sale-bank-id"
                 v-model="formData.bank_id"
@@ -435,7 +466,17 @@
               class="relative h-9 bg-surface-card border border-primary/50 rounded-lg flex items-center overflow-hidden"
               title="الخزينة النقدية"
             >
+              <div
+                v-if="authStore.isTreasuryLocked"
+                class="w-full h-full px-2 flex items-center bg-surface-ground/75 select-none cursor-not-allowed"
+                title="الخزينة مثبتة لهذا المستخدم"
+              >
+                <span class="text-[11px] font-bold text-text-primary truncate">{{
+                  selectedTreasuryName || 'خزينة مثبتة'
+                }}</span>
+              </div>
               <TreasuriesDropdown
+                v-else
                 id="sale-split-treasury-id"
                 v-model="formData.treasury_id"
                 label=""
@@ -447,7 +488,17 @@
               class="relative h-9 bg-surface-card border border-primary/50 rounded-lg flex items-center overflow-hidden"
               title="الحساب البنكي"
             >
+              <div
+                v-if="authStore.isBankLocked"
+                class="w-full h-full px-2 flex items-center bg-surface-ground/75 select-none cursor-not-allowed"
+                title="الحساب البنكي مثبت لهذا المستخدم"
+              >
+                <span class="text-[11px] font-bold text-text-primary truncate">{{
+                  selectedBankName || 'بنك مثبت'
+                }}</span>
+              </div>
               <BanksDropdown
+                v-else
                 id="sale-split-bank-id"
                 v-model="formData.bank_id"
                 label=""
@@ -982,6 +1033,8 @@ watch(
       'bank_id',
       'customer_id',
       'customer_name_text',
+      'cost_center_id',
+      'sales_representative_id',
       'parent_id',
       'cash_amount',
       'bank_amount',
@@ -1011,6 +1064,9 @@ const showBankSelector = computed(() => {
 })
 
 const selectedStoreName = computed(() => {
+  if (authStore.isStoreLocked && authStore.userStore?.name) {
+    return authStore.userStore.name
+  }
   const id = Number(formData.value?.store_id)
   if (!id) return null
   const found = storeStore.stores?.find((s) => Number(s.id) === id)
@@ -1025,6 +1081,9 @@ const selectedCustomerName = computed(() => {
 })
 
 const selectedTreasuryName = computed(() => {
+  if (authStore.isTreasuryLocked && authStore.userTreasury?.name) {
+    return authStore.userTreasury.name
+  }
   const id = Number(formData.value?.treasury_id)
   if (!id) return null
   const found = treasuryStore.treasuries?.find((t) => Number(t.id) === id)
@@ -1032,6 +1091,9 @@ const selectedTreasuryName = computed(() => {
 })
 
 const selectedBankName = computed(() => {
+  if (authStore.isBankLocked && authStore.userBank?.name) {
+    return authStore.userBank.name
+  }
   const id = Number(formData.value?.bank_id)
   if (!id) return null
   const found = bankStore.banks?.find((b) => Number(b.id) === id)

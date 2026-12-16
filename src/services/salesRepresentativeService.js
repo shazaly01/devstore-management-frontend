@@ -16,6 +16,10 @@ export default {
     return apiClient.get(`${resource}/${id}`)
   },
 
+  getStatement(id, params = {}) {
+    return apiClient.get(`${resource}/${id}/statement`, { params })
+  },
+
   create(payload) {
     return apiClient.post(resource, payload)
   },

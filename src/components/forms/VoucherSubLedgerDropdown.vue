@@ -48,6 +48,15 @@
         "
       >
         {{ Number(currentSelectedBalance).toLocaleString() }} جنيه
+        <template v-if="normalizedSubLedgerType === 'sales_representative'">
+          ({{
+            Number(currentSelectedBalance) > 0
+              ? 'مستحق للمندوب'
+              : Number(currentSelectedBalance) < 0
+                ? 'سلفة على المندوب'
+                : 'متزن'
+          }})
+        </template>
       </span>
     </div>
 
@@ -188,6 +197,15 @@
                 class="text-[10px] font-bold mt-0.5"
               >
                 الرصيد: {{ Number(item.balance).toLocaleString() }} جنيه
+                <template v-if="item.type === 'sales_representative'">
+                  ({{
+                    Number(item.balance) > 0
+                      ? 'مستحق له'
+                      : Number(item.balance) < 0
+                        ? 'سلفة عليه'
+                        : 'متزن'
+                  }})
+                </template>
               </span>
             </div>
             <span
@@ -300,7 +318,15 @@ onMounted(async () => {
     if (treasuries.value.length === 0)
       promises.push(treasuryStore.fetchTreasuries(1, { per_page: 1000 }))
     if (banks.value.length === 0) promises.push(bankStore.fetchBanks(1, { per_page: 1000 }))
-    if (settingStore.isRepresentativesEnabled && salesRepresentatives.value.length === 0) {
+    const hasMissingTargetRep =
+      normalizedSubLedgerType.value === 'sales_representative' &&
+      props.subLedgerId &&
+      !salesRepresentatives.value.some((r) => Number(r.id) === Number(props.subLedgerId))
+
+    if (
+      settingStore.isRepresentativesEnabled &&
+      (salesRepresentatives.value.length === 0 || hasMissingTargetRep)
+    ) {
       promises.push(salesRepStore.fetchSalesRepresentatives(1, { per_page: 100 }))
     }
 
@@ -485,6 +511,9 @@ const syncSelectedLedgerName = () => {
     )
     if (target) {
       selectedLedgerName.value = `${target.name} (${target.displayType})`
+      if (target.account_id) {
+        emit('update:accountId', target.account_id)
+      }
     } else {
       selectedLedgerName.value = 'حساب مساعد تم تحديده مسبقاً'
     }
@@ -495,7 +524,14 @@ const syncSelectedLedgerName = () => {
 
 watch(
   () => [props.subLedgerType, props.subLedgerId],
-  () => {
+  async ([newType, newId]) => {
+    if (
+      (newType === 'sales_representative' || newType === 'App\\Models\\SalesRepresentative') &&
+      newId &&
+      !salesRepresentatives.value.some((r) => Number(r.id) === Number(newId))
+    ) {
+      await salesRepStore.fetchSalesRepresentatives(1, { per_page: 100 }).catch(() => [])
+    }
     syncSelectedLedgerName()
   },
 )

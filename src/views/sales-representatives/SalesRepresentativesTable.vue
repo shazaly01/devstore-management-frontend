@@ -97,10 +97,67 @@
       <template #cell-actions="{ item }">
         <div class="flex items-center justify-end space-x-1 space-x-reverse" @click.stop>
           <button
+            @click="$emit('view-details', item)"
+            class="p-1.5 text-text-secondary hover:text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
+            title="ملف وحساب المندوب وتفاصيل السدادات"
+          >
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+              />
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+              />
+            </svg>
+          </button>
+
+          <button
+            v-if="authStore.can('voucher.create')"
+            @click="$emit('settle-representative', item)"
+            class="p-1.5 text-success hover:bg-success/10 rounded-lg transition-colors cursor-pointer"
+            :title="
+              Number(item.current_balance || 0) < 0
+                ? 'استرداد سلفة من المندوب'
+                : 'صرف مستحقات / سلفة للمندوب'
+            "
+          >
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
+              />
+            </svg>
+          </button>
+
+          <button
+            v-if="authStore.can('report.financial')"
+            @click="$emit('open-sub-ledger', item)"
+            class="p-1.5 text-info hover:bg-info/10 rounded-lg transition-colors cursor-pointer"
+            title="كشف الحساب المحاسبي التفصيلي"
+          >
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+              />
+            </svg>
+          </button>
+
+          <button
             v-if="authStore.can('sales_representative.update')"
             @click="$emit('edit-representative', item)"
             class="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
-            title="تعديل المندوب"
+            title="تعديل بيانات المندوب"
           >
             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
@@ -152,6 +209,9 @@ defineProps({
 
 defineEmits([
   'page-change',
+  'view-details',
+  'settle-representative',
+  'open-sub-ledger',
   'edit-representative',
   'delete-representative',
   'row-clicked',
@@ -168,14 +228,8 @@ const tableHeaders = computed(() => {
     { key: 'customers_count', label: 'العملاء المسندون' },
     { key: 'financials', label: 'الموقف المالي', class: 'min-w-[160px]' },
     { key: 'status', label: 'الحالة' },
+    { key: 'actions', label: 'إجراءات', class: 'text-left min-w-[160px]' },
   ]
-
-  if (
-    authStore.can('sales_representative.update') ||
-    authStore.can('sales_representative.delete')
-  ) {
-    headers.push({ key: 'actions', label: 'إجراءات', class: 'text-left min-w-[100px]' })
-  }
   return headers
 })
 </script>

@@ -367,6 +367,41 @@ export function useSaleFormLogic() {
   const items = ref([])
   const installments = ref([])
 
+  // تثبيت المخزن ومركز التكلفة والخزينة والبنك المعيّنة للمستخدم حسب قناة الدفع النشطة
+  const applyUserFinancialLocks = (target = form.value, { isPayload = false } = {}) => {
+    if (!target) return target
+
+    if (authStore.isStoreLocked) {
+      target.store_id = authStore.userStoreId
+    }
+
+    if (authStore.isBranchLocked) {
+      target.cost_center_id = authStore.userCostCenterId
+    }
+
+    const isReturn = target.invoice_type === 'return'
+    const needsTreasury = isReturn
+      ? target.payment_type === 'cash'
+      : Number(target.cash_amount ?? 0) > 0 || (!isPayload && target.payment_mode === 'cash')
+    const needsBank = isReturn
+      ? target.payment_type === 'card'
+      : Number(target.bank_amount ?? 0) > 0 || (!isPayload && target.payment_mode === 'bank')
+
+    if (needsTreasury) {
+      if (authStore.isTreasuryLocked) target.treasury_id = authStore.userTreasuryId
+    } else {
+      target.treasury_id = ''
+    }
+
+    if (needsBank) {
+      if (authStore.isBankLocked) target.bank_id = authStore.userBankId
+    } else {
+      target.bank_id = ''
+    }
+
+    return target
+  }
+
   // =========================================================================
   // --- دوال تشغيلات الأصناف وتواريخ الصلاحية (تعمل فقط عند تفعيل النظام) ---
   // =========================================================================
@@ -1062,14 +1097,16 @@ export function useSaleFormLogic() {
 
       if (newType === 'cash') {
         form.value.bank_id = ''
-        form.value.treasury_id =
-          isEdit.value && saleStore.currentSale?.treasury_id
+        form.value.treasury_id = authStore.isTreasuryLocked
+          ? authStore.userTreasuryId
+          : isEdit.value && saleStore.currentSale?.treasury_id
             ? saleStore.currentSale.treasury_id
             : authStore.user?.treasury_id || ''
       } else if (newType === 'card') {
         form.value.treasury_id = ''
-        form.value.bank_id =
-          isEdit.value && saleStore.currentSale?.bank_id
+        form.value.bank_id = authStore.isBankLocked
+          ? authStore.userBankId
+          : isEdit.value && saleStore.currentSale?.bank_id
             ? saleStore.currentSale.bank_id
             : authStore.user?.bank_id || ''
       } else if (newType === 'credit') {
@@ -1091,12 +1128,16 @@ export function useSaleFormLogic() {
 
       if (mode === 'cash') {
         form.value.bank_id = ''
-        if (!form.value.treasury_id) {
+        if (authStore.isTreasuryLocked) {
+          form.value.treasury_id = authStore.userTreasuryId
+        } else if (!form.value.treasury_id) {
           form.value.treasury_id = authStore.user?.treasury_id || ''
         }
       } else if (mode === 'bank') {
         form.value.treasury_id = ''
-        if (!form.value.bank_id) {
+        if (authStore.isBankLocked) {
+          form.value.bank_id = authStore.userBankId
+        } else if (!form.value.bank_id) {
           form.value.bank_id = authStore.user?.bank_id || ''
         }
       } else if (mode === 'credit') {
@@ -1113,7 +1154,9 @@ export function useSaleFormLogic() {
       if (isHydrating.value || form.value.invoice_type !== 'sale') return
 
       if (Number(amount) > 0) {
-        if (!form.value.treasury_id) {
+        if (authStore.isTreasuryLocked) {
+          form.value.treasury_id = authStore.userTreasuryId
+        } else if (!form.value.treasury_id) {
           form.value.treasury_id = authStore.user?.treasury_id || ''
         }
       } else {
@@ -1128,7 +1171,9 @@ export function useSaleFormLogic() {
       if (isHydrating.value || form.value.invoice_type !== 'sale') return
 
       if (Number(amount) > 0) {
-        if (!form.value.bank_id) {
+        if (authStore.isBankLocked) {
+          form.value.bank_id = authStore.userBankId
+        } else if (!form.value.bank_id) {
           form.value.bank_id = authStore.user?.bank_id || ''
         }
       } else {
@@ -1623,6 +1668,11 @@ export function useSaleFormLogic() {
       invoice_type: 'return',
       parent_id: parentSale.id,
       store_id: parentSale.store_id || '',
+      cost_center_id: authStore.isBranchLocked
+        ? authStore.userCostCenterId
+        : parentSale.cost_center_id
+          ? Number(parentSale.cost_center_id)
+          : null,
       treasury_id: parentSale.treasury_id || '',
       bank_id: parentSale.bank_id || '',
       cash_amount: null,
@@ -1641,6 +1691,7 @@ export function useSaleFormLogic() {
       customer_name_text: parentSale.customer_name_text || null,
       notes: `مردود مبيعات تلقائي ناتج عن الفاتورة المرجعية رقم: ${parentSale.invoice_number || parentSale.id}`,
     }
+    applyUserFinancialLocks()
 
     items.value = (parentSale.items || []).map((it) => {
       const itemId = Number(it.item_id)
@@ -1689,10 +1740,11 @@ export function useSaleFormLogic() {
       }
     })
 
-    if (parentSale.store_id) {
+    const targetStoreId = form.value.store_id || parentSale.store_id
+    if (targetStoreId) {
       await itemStore.fetchItems(1, {
         is_active: 1,
-        store_id: parentSale.store_id,
+        store_id: targetStoreId,
         all: true,
         for_sale: 0,
       })
@@ -1748,6 +1800,7 @@ export function useSaleFormLogic() {
     form.value.invoice_type = 'sale'
     form.value.parent_id = null
     form.value.store_id = authStore.user?.store_id || form.value.store_id || ''
+    form.value.cost_center_id = authStore.isBranchLocked ? authStore.userCostCenterId : null
     form.value.treasury_id = authStore.user?.treasury_id || ''
     form.value.bank_id = authStore.user?.bank_id || ''
     form.value.cash_amount = 0
@@ -1759,6 +1812,7 @@ export function useSaleFormLogic() {
     form.value.customer_name_text = null
     form.value.notes = ''
     form.value.invoice_date = getTodayDateString()
+    applyUserFinancialLocks()
 
     form.value.customer_id = resolveDefaultCustomer()
 
@@ -1988,6 +2042,7 @@ export function useSaleFormLogic() {
           customer_name_text: cur.customer_name_text || null,
           notes: cur.notes || '',
         }
+        applyUserFinancialLocks()
 
         // تحميل جدول الأقساط الحالي للفاتورة عند تفعيل النظام
         if (
@@ -2039,10 +2094,11 @@ export function useSaleFormLogic() {
           }
         })
 
-        if (cur.store_id) {
+        const targetStoreId = form.value.store_id || cur.store_id
+        if (targetStoreId) {
           await itemStore.fetchItems(1, {
             is_active: 1,
-            store_id: cur.store_id,
+            store_id: targetStoreId,
             all: true,
             for_sale: cur.invoice_type === 'sale' ? 1 : 0,
           })
@@ -2088,6 +2144,7 @@ export function useSaleFormLogic() {
       if (authStore.user?.bank_id) {
         form.value.bank_id = authStore.user.bank_id
       }
+      applyUserFinancialLocks()
 
       form.value.customer_id = resolveDefaultCustomer()
       if (settingStore.isRepresentativesEnabled && form.value.customer_id) {
@@ -2334,6 +2391,7 @@ export function useSaleFormLogic() {
       bank_amount: roundCurrency(form.value.bank_amount),
       items: dynamicItemsPayload,
     }
+    applyUserFinancialLocks(finalPayload, { isPayload: true })
 
     // عزل تام: إرفاق جدول الأقساط فقط عند تفعيل ميزة الأقساط في الإعدادات
     const normalizedInstallments =

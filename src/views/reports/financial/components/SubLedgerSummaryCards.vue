@@ -14,7 +14,7 @@
     <!-- إجمالي الحركات المدينة -->
     <AppCard class="p-4 border-r-4 border-r-success bg-surface-section shadow-sm">
       <div class="text-[10px] text-success font-bold uppercase mb-1">
-        إجمالي الحركات المدينة (+)
+        إجمالي الحركات المدينة
       </div>
       <div class="text-xl font-black text-success font-mono">
         {{ formatCurrency(summary.total_period_debit || 0) }}
@@ -23,7 +23,7 @@
 
     <!-- إجمالي الحركات الدائنة -->
     <AppCard class="p-4 border-r-4 border-r-danger bg-surface-section shadow-sm">
-      <div class="text-[10px] text-danger font-bold uppercase mb-1">إجمالي الحركات الدائنة (-)</div>
+      <div class="text-[10px] text-danger font-bold uppercase mb-1">إجمالي الحركات الدائنة</div>
       <div class="text-xl font-black text-danger font-mono">
         {{ formatCurrency(summary.total_period_credit || 0) }}
       </div>
