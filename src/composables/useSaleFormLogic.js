@@ -130,6 +130,9 @@ export function useSaleFormLogic() {
 
   // مفتاح تخزين تفضيل المعاينة التلقائية في ذاكرة المتصفح
   const STORAGE_KEY_AUTO_PREVIEW = 'panda_pos_auto_preview'
+  // مفاتيح تخزين تفضيل الطباعة التلقائية لإيصال الرول الحراري ومقاسه في المتصفح
+  const STORAGE_KEY_AUTO_PRINT_RECEIPT = 'panda_pos_auto_print_receipt'
+  const STORAGE_KEY_RECEIPT_WIDTH = 'panda_pos_receipt_width'
 
   // خيار المعاينة التلقائية بعد الترحيل (يُقرأ افتراضياً من المتصفح، وافتراضياً مفعل true)
   const autoPreviewAfterSave = ref(
@@ -141,6 +144,146 @@ export function useSaleFormLogic() {
   watch(autoPreviewAfterSave, (newVal) => {
     localStorage.setItem(STORAGE_KEY_AUTO_PREVIEW, String(newVal))
   })
+
+  // خيار الطباعة التلقائية لفاتورة الرول الحرارية بعد البيع (يُحفظ في المتصفح، وافتراضياً مفعل true)
+  const autoPrintReceipt = ref(
+    localStorage.getItem(STORAGE_KEY_AUTO_PRINT_RECEIPT) !== null
+      ? localStorage.getItem(STORAGE_KEY_AUTO_PRINT_RECEIPT) === 'true'
+      : true,
+  )
+
+  watch(autoPrintReceipt, (newVal) => {
+    localStorage.setItem(STORAGE_KEY_AUTO_PRINT_RECEIPT, String(newVal))
+  })
+
+  const normalizeReceiptWidth = (val) => {
+    const clean = String(val ?? '').replace(/[^0-9]/g, '')
+    return clean === '58' || clean === '57' ? '58mm' : '80mm'
+  }
+
+  const savedReceiptWidth = localStorage.getItem(STORAGE_KEY_RECEIPT_WIDTH)
+  const receiptWidth = ref(
+    savedReceiptWidth ? normalizeReceiptWidth(savedReceiptWidth) : '80mm',
+  )
+
+  watch(receiptWidth, (newVal) => {
+    const normalized = normalizeReceiptWidth(newVal)
+    if (normalized !== newVal) {
+      receiptWidth.value = normalized
+      return
+    }
+    localStorage.setItem(STORAGE_KEY_RECEIPT_WIDTH, normalized)
+  })
+
+  // حالة الإيصال الجاري طباعته حرارياً بشكل فوري بدون حظر نوافذ منبثقة
+  const thermalPrintSale = ref(null)
+  const THERMAL_PRINT_STYLE_ID = 'panda-pos-thermal-print-style'
+
+  const cleanupThermalPrint = () => {
+    if (typeof document !== 'undefined') {
+      document.body.classList.remove('panda-printing-thermal')
+      const styleEl = document.getElementById(THERMAL_PRINT_STYLE_ID)
+      if (styleEl) {
+        styleEl.remove()
+      }
+    }
+    thermalPrintSale.value = null
+  }
+
+  const triggerThermalPrint = async (salePayload) => {
+    if (typeof window === 'undefined' || typeof document === 'undefined' || !salePayload) {
+      return
+    }
+
+    cleanupThermalPrint()
+    thermalPrintSale.value = salePayload
+
+    const isNarrow = receiptWidth.value === '58mm'
+    const pageRule = isNarrow
+      ? '@page { size: 58mm auto; margin: 1.5mm; }'
+      : '@page { size: 80mm auto; margin: 2mm; }'
+
+    const styleEl = document.createElement('style')
+    styleEl.id = THERMAL_PRINT_STYLE_ID
+    styleEl.textContent = `
+      @media print {
+        ${pageRule}
+        html, body {
+          background: #ffffff !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          min-height: auto !important;
+        }
+        body.panda-printing-thermal > *:not(.panda-thermal-print-host) {
+          display: none !important;
+        }
+        body.panda-printing-thermal > .panda-thermal-print-host {
+          display: block !important;
+          width: 100% !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          background: #ffffff !important;
+        }
+      }
+    `
+    document.head.appendChild(styleEl)
+    document.body.classList.add('panda-printing-thermal')
+
+    await nextTick()
+
+    // انتظار اكتمال تحميل الشعار (بحد أقصى 400ms) قبل إطلاق نافذة الطباعة
+    const hostEl = document.querySelector('.panda-thermal-print-host')
+    const logoImg = hostEl?.querySelector('img')
+    if (logoImg && !logoImg.complete) {
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, 400)
+        logoImg.addEventListener(
+          'load',
+          () => {
+            clearTimeout(timer)
+            resolve()
+          },
+          { once: true },
+        )
+        logoImg.addEventListener(
+          'error',
+          () => {
+            clearTimeout(timer)
+            resolve()
+          },
+          { once: true },
+        )
+      })
+    }
+
+    await new Promise((resolve) => {
+      let finished = false
+      let fallbackTimer = null
+
+      const finish = () => {
+        if (finished) return
+        finished = true
+        if (fallbackTimer) clearTimeout(fallbackTimer)
+        window.removeEventListener('afterprint', onAfterPrint)
+        cleanupThermalPrint()
+        resolve()
+      }
+
+      const onAfterPrint = () => {
+        finish()
+      }
+
+      window.addEventListener('afterprint', onAfterPrint)
+      fallbackTimer = setTimeout(finish, 3000)
+
+      try {
+        window.print()
+      } catch (err) {
+        console.warn('تعذر تشغيل الطباعة التلقائية للفاتورة:', err)
+        finish()
+      }
+    })
+  }
 
   // مفاتيح تخزين تفضيلات وضع البيع السريع (شبيه شاشة المطعم) في المتصفح
   const STORAGE_KEY_QUICK_SALE = 'panda_pos_quick_sale_mode'
@@ -1771,6 +1914,11 @@ export function useSaleFormLogic() {
         : Promise.resolve(),
     ])
 
+    // تطبيق عرض الرول الافتراضي من إعدادات النظام فقط إذا لم يحدده المستخدم مسبقاً في المتصفح
+    if (localStorage.getItem(STORAGE_KEY_RECEIPT_WIDTH) === null) {
+      receiptWidth.value = settingStore.printReceiptWidth === 58 ? '58mm' : '80mm'
+    }
+
     if (isEdit.value) {
       isHydrating.value = true
       await saleStore.fetchSale(route.params.id)
@@ -1958,6 +2106,7 @@ export function useSaleFormLogic() {
   onBeforeUnmount(() => {
     document.removeEventListener('fullscreenchange', checkFullscreen)
     document.removeEventListener('webkitfullscreenchange', checkFullscreen)
+    cleanupThermalPrint()
     if (posChannel) {
       posChannel.close()
     }
@@ -2266,6 +2415,7 @@ export function useSaleFormLogic() {
             savedSaleObj?.invoice_number || (savedSaleObj?.id ? `#${savedSaleObj.id}` : null),
           customer_name: currentCustomer?.name || 'عميل عام / مباشر',
           customer_phone: currentCustomer?.phone || '',
+          user_name: savedSaleObj?.user_name || authStore.user?.name || '',
           pdf_url: savedSaleObj?.pdf_url || null,
           created_at: savedSaleObj?.created_at || new Date().toISOString(),
           installments:
@@ -2293,6 +2443,11 @@ export function useSaleFormLogic() {
             saleId: savedSaleObj?.id,
             timestamp: Date.now(),
           })
+        }
+
+        // الطباعة التلقائية لفاتورة الرول الصغيرة إذا كان الخيار مفعلاً في المتصفح
+        if (autoPrintReceipt.value) {
+          await triggerThermalPrint(completedSavedSale)
         }
 
         // إظهار نافذة المعاينة تلقائياً إذا كان الخيار مفعلاً
@@ -2359,6 +2514,10 @@ export function useSaleFormLogic() {
     canApplyDiscount,
     refreshDailySummary,
     autoPreviewAfterSave,
+    autoPrintReceipt,
+    receiptWidth,
+    thermalPrintSale,
+    triggerThermalPrint,
     quickSaleMode,
     quickSalePinned,
     isQuickSaleActive,

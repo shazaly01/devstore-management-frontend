@@ -18,6 +18,16 @@ function normalizeLogoPath(value) {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : null
 }
 
+function normalizePhones(value) {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item ?? '').trim()).filter(Boolean)
+  }
+  if (typeof value === 'string' && value.trim() !== '') {
+    return [value.trim()]
+  }
+  return []
+}
+
 export const useSettingStore = defineStore('setting', () => {
   // --- State ---
   const settings = ref([])
@@ -25,6 +35,13 @@ export const useSettingStore = defineStore('setting', () => {
   const runtimeSettings = ref({
     company_name: '',
     company_logo: null,
+    company_phones: [],
+    company_address: '',
+    company_tax_number: '',
+    print_invoice_footer_text: '',
+    print_show_tax_number: false,
+    print_show_phone: true,
+    print_receipt_width: 80,
     inventory_enable_batches: false,
     inventory_expiry_warning_days: 90,
     inventory_block_expired_sale: true,
@@ -47,6 +64,22 @@ export const useSettingStore = defineStore('setting', () => {
   const companyLogoUrl = computed(() =>
     settingService.getLogoUrl(runtimeSettings.value.company_logo),
   )
+  const companyPhones = computed(() =>
+    Array.isArray(runtimeSettings.value.company_phones)
+      ? runtimeSettings.value.company_phones
+      : [],
+  )
+  const companyAddress = computed(() => runtimeSettings.value.company_address || '')
+  const companyTaxNumber = computed(() => runtimeSettings.value.company_tax_number || '')
+  const printInvoiceFooterText = computed(
+    () => runtimeSettings.value.print_invoice_footer_text || '',
+  )
+  const printShowTaxNumber = computed(() => Boolean(runtimeSettings.value.print_show_tax_number))
+  const printShowPhone = computed(() => Boolean(runtimeSettings.value.print_show_phone))
+  const printReceiptWidth = computed(() => {
+    const width = toPositiveInteger(runtimeSettings.value.print_receipt_width, 80)
+    return width === 57 || width === 58 ? 58 : 80
+  })
   const isBatchesEnabled = computed(() => Boolean(runtimeSettings.value.inventory_enable_batches))
   const expiryWarningDays = computed(() =>
     toPositiveInteger(runtimeSettings.value.inventory_expiry_warning_days, 90),
@@ -78,6 +111,44 @@ export const useSettingStore = defineStore('setting', () => {
 
     if (map.has('company_logo')) {
       runtimeSettings.value.company_logo = normalizeLogoPath(map.get('company_logo'))
+    }
+
+    if (map.has('company_phones')) {
+      runtimeSettings.value.company_phones = normalizePhones(map.get('company_phones'))
+    }
+
+    if (map.has('company_address')) {
+      const rawAddress = map.get('company_address')
+      runtimeSettings.value.company_address = typeof rawAddress === 'string' ? rawAddress : ''
+    }
+
+    if (map.has('company_tax_number')) {
+      const rawTax = map.get('company_tax_number')
+      runtimeSettings.value.company_tax_number = typeof rawTax === 'string' ? rawTax : ''
+    }
+
+    if (map.has('print_invoice_footer_text')) {
+      const rawFooter = map.get('print_invoice_footer_text')
+      runtimeSettings.value.print_invoice_footer_text =
+        typeof rawFooter === 'string' ? rawFooter : ''
+    }
+
+    if (map.has('print_show_tax_number')) {
+      runtimeSettings.value.print_show_tax_number = toBoolean(
+        map.get('print_show_tax_number'),
+        false,
+      )
+    }
+
+    if (map.has('print_show_phone')) {
+      runtimeSettings.value.print_show_phone = toBoolean(map.get('print_show_phone'), true)
+    }
+
+    if (map.has('print_receipt_width')) {
+      runtimeSettings.value.print_receipt_width = toPositiveInteger(
+        map.get('print_receipt_width'),
+        80,
+      )
     }
 
     if (map.has('inventory_enable_batches')) {
@@ -167,6 +238,17 @@ export const useSettingStore = defineStore('setting', () => {
         runtimeSettings.value = {
           company_name: typeof data.company_name === 'string' ? data.company_name : '',
           company_logo: normalizeLogoPath(data.company_logo),
+          company_phones: normalizePhones(data.company_phones),
+          company_address: typeof data.company_address === 'string' ? data.company_address : '',
+          company_tax_number:
+            typeof data.company_tax_number === 'string' ? data.company_tax_number : '',
+          print_invoice_footer_text:
+            typeof data.print_invoice_footer_text === 'string'
+              ? data.print_invoice_footer_text
+              : '',
+          print_show_tax_number: toBoolean(data.print_show_tax_number, false),
+          print_show_phone: toBoolean(data.print_show_phone, true),
+          print_receipt_width: toPositiveInteger(data.print_receipt_width, 80),
           inventory_enable_batches: toBoolean(data.inventory_enable_batches, false),
           inventory_expiry_warning_days: toPositiveInteger(data.inventory_expiry_warning_days, 90),
           inventory_block_expired_sale: toBoolean(data.inventory_block_expired_sale, true),
@@ -295,6 +377,13 @@ export const useSettingStore = defineStore('setting', () => {
     runtimeLoading,
     companyName,
     companyLogoUrl,
+    companyPhones,
+    companyAddress,
+    companyTaxNumber,
+    printInvoiceFooterText,
+    printShowTaxNumber,
+    printShowPhone,
+    printReceiptWidth,
     isBatchesEnabled,
     expiryWarningDays,
     blockExpiredSale,

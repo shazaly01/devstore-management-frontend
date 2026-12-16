@@ -12,8 +12,8 @@
       <!-- الصف الأول: القوائم الأساسية يميناً وأزرار الطباعة يساراً -->
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3">
-          <!-- اختيار شكل الترويسة والشعار -->
-          <div class="flex items-center gap-2">
+          <!-- اختيار شكل الترويسة والشعار (يظهر في مقاسات A4 / A5 فقط) -->
+          <div v-if="!isThermalPaper" class="flex items-center gap-2">
             <label class="font-bold text-slate-600 whitespace-nowrap">شكل الترويسة:</label>
             <select
               v-model="selectedHeader"
@@ -37,6 +37,8 @@
             >
               <option value="a4">A4 قياسي (مكتبي)</option>
               <option value="a5">A5 طولي (مخصص للموبايل والورق الموفر)</option>
+              <option value="80mm">رول طابعة كاشير (80mm)</option>
+              <option value="58mm">رول طابعة كاشير صغيرة (58mm)</option>
             </select>
           </div>
         </div>
@@ -67,9 +69,9 @@
         </div>
       </div>
 
-      <!-- الصف الثاني: شريط التحكم بارتفاع الشعار (يظهر فقط عند اختيار شعار كامل) -->
+      <!-- الصف الثاني: شريط التحكم بارتفاع الشعار (يظهر فقط عند اختيار شعار كامل في A4/A5) -->
       <div
-        v-if="selectedHeader === 'full-logo'"
+        v-if="!isThermalPaper && selectedHeader === 'full-logo'"
         class="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-3 bg-slate-50/80 px-3 py-2 rounded-lg border border-slate-200/70"
       >
         <label
@@ -149,7 +151,25 @@
       </button>
     </div>
 
-    <!-- كتلة الفاتورة المطبوعة -->
+    <!-- كتلة الفاتورة المطبوعة: إيصال رول حراري أو فاتورة مكتبية A4/A5 -->
+    <div
+      v-else-if="isThermalPaper"
+      class="invoice-box bg-white shadow-xl border border-slate-200 overflow-hidden"
+    >
+      <SaleThermalReceipt
+        :sale="currentSale"
+        :width="selectedPaperSize"
+        :logo="reportLogoUrl"
+        :company-name="displayCompanyName"
+        :company-phones="settingStore.companyPhones"
+        :company-address="settingStore.companyAddress"
+        :company-tax-number="settingStore.companyTaxNumber"
+        :footer-text="settingStore.printInvoiceFooterText"
+        :show-phone="settingStore.printShowPhone"
+        :show-tax-number="settingStore.printShowTaxNumber"
+      />
+    </div>
+
     <div
       v-else
       class="invoice-box bg-white shadow-xl border border-slate-200 overflow-hidden relative flex flex-col justify-between"
@@ -363,17 +383,18 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSaleStore } from '@/stores/saleStore'
 import { useSettingStore } from '@/stores/settingStore'
 import { storeToRefs } from 'pinia'
 
-// استيراد مكونات الترويسة المعزولة
+// استيراد مكونات الترويسة المعزولة وإيصال الطابعة الحرارية
 import HeaderSideLogo from './headers/HeaderSideLogo.vue'
 import HeaderCenteredLogo from './headers/HeaderCenteredLogo.vue'
 import HeaderFullBanner from './headers/HeaderFullBanner.vue'
 import HeaderFullLogo from './headers/HeaderFullLogo.vue'
+import SaleThermalReceipt from './components/SaleThermalReceipt.vue'
 
 const route = useRoute()
 const saleStore = useSaleStore()
@@ -384,6 +405,7 @@ const { currentSale, loading, error } = storeToRefs(saleStore)
 const DEFAULT_REPORT_LOGO = '/ReportLogo.png'
 const reportLogoUrl = computed(() => settingStore.companyLogoUrl || DEFAULT_REPORT_LOGO)
 const companyName = import.meta.env.VITE_COMPANY_NAME || ''
+const displayCompanyName = computed(() => settingStore.companyName || companyName)
 
 // التفضيلات المحلية المحفوظة
 const STORAGE_KEY_HEADER = 'panda_invoice_header_layout'
@@ -394,6 +416,10 @@ const DEFAULT_LOGO_HEIGHT = 110
 const selectedHeader = ref('side')
 const selectedPaperSize = ref('a4')
 const logoHeight = ref(DEFAULT_LOGO_HEIGHT)
+
+const isThermalPaper = computed(
+  () => selectedPaperSize.value === '80mm' || selectedPaperSize.value === '58mm',
+)
 
 // دالة تنسيق الأرقام بدون كتابة العملة
 const formatNumber = (value) => {
@@ -447,8 +473,34 @@ const loadPreferences = () => {
 }
 
 const executePrint = () => {
+  syncPageRuleStyle()
   window.print()
 }
+
+const PAGE_STYLE_ID = 'panda-sale-print-page-style'
+
+const syncPageRuleStyle = () => {
+  let styleEl = document.getElementById(PAGE_STYLE_ID)
+  if (!styleEl) {
+    styleEl = document.createElement('style')
+    styleEl.id = PAGE_STYLE_ID
+    document.head.appendChild(styleEl)
+  }
+
+  if (selectedPaperSize.value === '80mm') {
+    styleEl.textContent = '@page { size: 80mm auto; margin: 2mm; }'
+  } else if (selectedPaperSize.value === '58mm') {
+    styleEl.textContent = '@page { size: 58mm auto; margin: 1.5mm; }'
+  } else if (selectedPaperSize.value === 'a5') {
+    styleEl.textContent = '@page { size: A5 portrait; margin: 5mm; }'
+  } else {
+    styleEl.textContent = '@page { size: A4 portrait; margin: 5mm; }'
+  }
+}
+
+watch(selectedPaperSize, () => {
+  syncPageRuleStyle()
+})
 
 const closeWindow = () => {
   window.close()
@@ -456,6 +508,7 @@ const closeWindow = () => {
 
 onMounted(async () => {
   loadPreferences()
+  syncPageRuleStyle()
   const saleId = route.params.id
   const tasks = [settingStore.fetchRuntimeSettings()]
 
@@ -464,6 +517,13 @@ onMounted(async () => {
   }
 
   await Promise.all(tasks)
+})
+
+onBeforeUnmount(() => {
+  const styleEl = document.getElementById(PAGE_STYLE_ID)
+  if (styleEl) {
+    styleEl.remove()
+  }
 })
 </script>
 
@@ -512,13 +572,23 @@ onMounted(async () => {
 /* ضبط حجم الصفحة المطبوعة ديناميكياً بحسب مقاس الورق المختار */
 .paper-a4 {
   --page-print-size: A4 portrait;
+  --page-print-margin: 5mm;
 }
 .paper-a5 {
   --page-print-size: A5 portrait;
+  --page-print-margin: 5mm;
+}
+.paper-80mm {
+  --page-print-size: 80mm auto;
+  --page-print-margin: 2mm;
+}
+.paper-58mm {
+  --page-print-size: 58mm auto;
+  --page-print-margin: 1.5mm;
 }
 
 @page {
   size: var(--page-print-size, A4 portrait);
-  margin: 5mm;
+  margin: var(--page-print-margin, 5mm);
 }
 </style>

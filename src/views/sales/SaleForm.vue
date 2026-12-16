@@ -10,6 +10,7 @@ import SaleFooter from './components/SaleFooter.vue'
 import SaleItemsTable from './components/SaleItemsTable.vue'
 import SalePreviewModal from './components/SalePreviewModal.vue'
 import SaleQuickCatalog from './components/SaleQuickCatalog.vue'
+import SaleThermalReceipt from './components/SaleThermalReceipt.vue'
 
 const {
   isEdit,
@@ -29,6 +30,10 @@ const {
   canApplyDiscount,
   refreshDailySummary,
   autoPreviewAfterSave,
+  autoPrintReceipt,
+  receiptWidth,
+  thermalPrintSale,
+  triggerThermalPrint,
   quickSaleMode,
   quickSalePinned,
   isQuickSaleActive,
@@ -75,7 +80,14 @@ const {
   triggerAddNewEmptyLine,
   handleGlobalItemSelect,
   saleStore,
+  settingStore,
 } = useSaleFormLogic()
+
+const DEFAULT_REPORT_LOGO = '/ReportLogo.png'
+const receiptLogoUrl = computed(() => settingStore.companyLogoUrl || DEFAULT_REPORT_LOGO)
+const receiptCompanyName = computed(
+  () => settingStore.companyName || import.meta.env.VITE_COMPANY_NAME || '',
+)
 
 const invoiceLinesCount = computed(() => items.value.filter((row) => Boolean(row.item_id)).length)
 
@@ -144,6 +156,30 @@ onBeforeUnmount(() => {
           <span class="text-[11px]">وضع البيع السريع</span>
         </button>
 
+        <!-- خيار الطباعة التلقائية لفاتورة الرول الصغيرة (يُحفظ في المتصفح) -->
+        <div
+          class="flex items-center gap-1.5 bg-surface-card border border-surface-border px-2.5 py-1 rounded-lg text-xs font-bold text-text-secondary shadow-2xs"
+          title="طباعة فاتورة رول الطابعة الصغيرة تلقائياً بعد كل عملية بيع (يُحفظ في المتصفح)"
+        >
+          <label class="flex items-center gap-1.5 cursor-pointer select-none hover:text-text-primary">
+            <input
+              type="checkbox"
+              v-model="autoPrintReceipt"
+              class="rounded border-surface-border text-primary focus:ring-primary/20 w-3.5 h-3.5 cursor-pointer accent-primary"
+            />
+            <span class="text-[11px]">طباعة رول تلقائية</span>
+          </label>
+          <select
+            v-if="autoPrintReceipt"
+            v-model="receiptWidth"
+            class="bg-surface-ground border border-surface-border rounded px-1.5 py-0.5 text-[10px] font-mono font-bold text-text-primary focus:outline-none focus:border-primary cursor-pointer"
+            title="مقاس ورق رول الطابعة الحرارية"
+          >
+            <option value="80mm">80mm</option>
+            <option value="58mm">58mm</option>
+          </select>
+        </div>
+
         <!-- خيار المعاينة التلقائية بعد الترحيل المباشر -->
         <label
           class="flex items-center gap-1.5 cursor-pointer select-none bg-surface-card border border-surface-border px-2.5 py-1.5 rounded-lg text-xs font-bold text-text-secondary hover:text-text-primary hover:border-primary/50 transition-colors shadow-2xs"
@@ -176,6 +212,25 @@ onBeforeUnmount(() => {
           <span class="text-[11px]">
             آخر فاتورة ({{ lastSavedSale.invoice_number || `#${lastSavedSale.id}` }})
           </span>
+        </button>
+
+        <!-- زر طباعة رول سريعة لآخر فاتورة محفوظة -->
+        <button
+          v-if="lastSavedSale"
+          type="button"
+          @click="triggerThermalPrint(lastSavedSale)"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-primary/35 bg-primary/10 text-primary hover:bg-primary hover:text-white flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
+          title="إعادة طباعة آخر فاتورة على رول الطابعة الحرارية"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
+            />
+          </svg>
+          <span class="text-[11px]">طباعة رول</span>
         </button>
 
         <!-- زر تفعيل وإلغاء وضع ملء الشاشة -->
@@ -257,22 +312,49 @@ onBeforeUnmount(() => {
         </span>
       </div>
 
-      <button
-        v-if="form.invoice_type !== 'return'"
-        type="button"
-        @click="toggleQuickSaleMode"
-        :aria-pressed="quickSaleMode"
-        :class="[
-          'px-2.5 py-1.5 rounded-lg text-xs font-bold border flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer',
-          quickSaleMode
-            ? 'bg-primary text-white border-primary'
-            : 'bg-surface-card border-surface-border text-text-secondary hover:text-text-primary hover:border-primary/50',
-        ]"
-        title="تفعيل أو إيقاف قائمة البيع السريع للتصنيفات والأصناف (يُحفظ في المتصفح)"
-      >
-        <span>⚡</span>
-        <span class="text-[11px]">وضع البيع السريع</span>
-      </button>
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- خيار الطباعة التلقائية لفاتورة الرول الصغيرة في شاشة البيع العادية -->
+        <div
+          v-if="!isEdit"
+          class="flex items-center gap-1.5 bg-surface-card border border-surface-border px-2.5 py-1 rounded-lg text-xs font-bold text-text-secondary shadow-2xs"
+          title="طباعة فاتورة رول الطابعة الصغيرة تلقائياً بعد كل عملية بيع (يُحفظ في المتصفح)"
+        >
+          <label class="flex items-center gap-1.5 cursor-pointer select-none hover:text-text-primary">
+            <input
+              type="checkbox"
+              v-model="autoPrintReceipt"
+              class="rounded border-surface-border text-primary focus:ring-primary/20 w-3.5 h-3.5 cursor-pointer accent-primary"
+            />
+            <span class="text-[11px]">طباعة رول تلقائية</span>
+          </label>
+          <select
+            v-if="autoPrintReceipt"
+            v-model="receiptWidth"
+            class="bg-surface-ground border border-surface-border rounded px-1.5 py-0.5 text-[10px] font-mono font-bold text-text-primary focus:outline-none focus:border-primary cursor-pointer"
+            title="مقاس ورق رول الطابعة الحرارية"
+          >
+            <option value="80mm">80mm</option>
+            <option value="58mm">58mm</option>
+          </select>
+        </div>
+
+        <button
+          v-if="form.invoice_type !== 'return'"
+          type="button"
+          @click="toggleQuickSaleMode"
+          :aria-pressed="quickSaleMode"
+          :class="[
+            'px-2.5 py-1.5 rounded-lg text-xs font-bold border flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer',
+            quickSaleMode
+              ? 'bg-primary text-white border-primary'
+              : 'bg-surface-card border-surface-border text-text-secondary hover:text-text-primary hover:border-primary/50',
+          ]"
+          title="تفعيل أو إيقاف قائمة البيع السريع للتصنيفات والأصناف (يُحفظ في المتصفح)"
+        >
+          <span>⚡</span>
+          <span class="text-[11px]">وضع البيع السريع</span>
+        </button>
+      </div>
     </div>
 
     <!-- تنبيه أخطاء السيرفر إن وجدت -->
@@ -347,6 +429,7 @@ onBeforeUnmount(() => {
           v-model:paymentType="form.payment_type"
           v-model:paymentMode="form.payment_mode"
           v-model:installments="installments"
+          :is-pos="isPos"
           :invoice-type="form.invoice_type"
           :invoice-date="form.invoice_date"
           :is-installments-enabled="isInstallmentsEnabled"
@@ -434,5 +517,23 @@ onBeforeUnmount(() => {
 
     <!-- نافذة معاينة الفاتورة المنبثقة المخصصة للقطات الشاشة والواتساب -->
     <SalePreviewModal v-model="isPreviewModalOpen" :sale="previewSaleData" />
+
+    <!-- حاوية الطباعة الحرارية المباشرة (مخفية على الشاشة وتظهر فقط عند الطباعة) -->
+    <Teleport to="body">
+      <div v-if="thermalPrintSale" class="panda-thermal-print-host hidden">
+        <SaleThermalReceipt
+          :sale="thermalPrintSale"
+          :width="receiptWidth"
+          :logo="receiptLogoUrl"
+          :company-name="receiptCompanyName"
+          :company-phones="settingStore.companyPhones"
+          :company-address="settingStore.companyAddress"
+          :company-tax-number="settingStore.companyTaxNumber"
+          :footer-text="settingStore.printInvoiceFooterText"
+          :show-phone="settingStore.printShowPhone"
+          :show-tax-number="settingStore.printShowTaxNumber"
+        />
+      </div>
+    </Teleport>
   </div>
 </template>

@@ -1,7 +1,108 @@
 <!--src/views/sales/components/SaleFooter.vue-->
 <template>
   <div class="space-y-3 text-right font-sans transition-colors duration-200" dir="rtl">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+    <!-- 0. وضع الطي المدمج للفوتر: يبرز السعر النهائي وطريقة الدفع فقط لتبسيط الشاشة -->
+    <div
+      v-if="isFooterCollapsed"
+      @click="toggleFooterCollapse"
+      class="bg-surface-section rounded-xl border border-surface-border border-t-4 border-t-primary px-3 py-2 shadow-xs flex flex-wrap items-center justify-between gap-2.5 cursor-pointer select-none group transition-all duration-200"
+      title="انقر لتوسيع وعرض تفاصيل الدفع والتسويات ومبيعات اليوم"
+    >
+      <div class="flex flex-wrap items-center gap-2.5">
+        <!-- صندوق الصافي الفعلي البارز -->
+        <div
+          class="inline-flex items-center gap-2.5 bg-primary/10 border border-primary/35 px-3 py-1.5 rounded-xl text-primary shadow-2xs"
+        >
+          <span class="font-black text-xs whitespace-nowrap">الصافي الفعلي:</span>
+          <span class="text-lg sm:text-xl font-mono font-black tracking-tight whitespace-nowrap">
+            {{ formatCurrency(grandTotal) }}
+          </span>
+        </div>
+
+        <!-- شارة طريقة الدفع الحالية -->
+        <span
+          v-if="invoiceType !== 'return'"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-ground border border-surface-border text-text-primary text-[11px] font-bold"
+        >
+          <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+          <span>{{ collapsedPaymentLabel }}</span>
+        </span>
+
+        <!-- شارة الخصم إن وجد -->
+        <span
+          v-if="Number(discountModel) > 0"
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-danger/10 border border-danger/25 text-danger text-[11px] font-mono font-bold"
+        >
+          <span>خصم:</span>
+          <span>{{ formatCurrency(discountModel) }}</span>
+        </span>
+
+        <!-- شارة الضريبة إن وجدت -->
+        <span
+          v-if="Number(taxModel) > 0"
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-info/10 border border-info/25 text-info text-[11px] font-mono font-bold"
+        >
+          <span>ضريبة:</span>
+          <span>{{ formatCurrency(taxModel) }}</span>
+        </span>
+
+        <!-- شارة المتبقي الآجل إن وجد -->
+        <span
+          v-if="invoiceType !== 'return' && remainingAmount > 0"
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-warning/15 border border-warning/35 text-warning text-[11px] font-mono font-bold"
+        >
+          <span>متبقي:</span>
+          <span>{{ formatCurrency(remainingAmount) }}</span>
+        </span>
+      </div>
+
+      <!-- زر توسيع الفوتر -->
+      <button
+        type="button"
+        @click.stop="toggleFooterCollapse"
+        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-card group-hover:bg-primary group-hover:text-white border border-surface-border group-hover:border-primary text-text-secondary text-[11px] font-bold transition-colors shadow-2xs cursor-pointer shrink-0"
+      >
+        <span>عرض التفاصيل</span>
+        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2.2"
+            d="M19 9l-7 7-7-7"
+          />
+        </svg>
+      </button>
+    </div>
+
+    <!-- 0ب. وضع التوسيع الكامل: يعرض كل تفاصيل الفوتر مع شريط علوي لطيّه -->
+    <template v-else>
+      <div
+        class="flex items-center justify-between px-3 py-1.5 bg-surface-section/80 rounded-xl border border-surface-border"
+      >
+        <span class="text-[11px] font-black text-text-secondary flex items-center gap-1.5">
+          <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+          <span>تفاصيل السداد والتسويات وملخص اليوم</span>
+        </span>
+
+        <button
+          type="button"
+          @click="toggleFooterCollapse"
+          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-card/80 hover:bg-primary hover:text-white border border-surface-border hover:border-primary text-text-secondary text-[10px] font-bold transition-colors cursor-pointer"
+          title="طي الفوتر وإظهار السعر النهائي فقط لتبسيط الشاشة (يُحفظ في المتصفح)"
+        >
+          <span>طي الفوتر</span>
+          <svg class="w-3.5 h-3.5 rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2.2"
+              d="M19 9l-7 7-7-7"
+            />
+          </svg>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
       <!-- 1. العمود الأيمن: بطاقة واحدة مدمجة للتسويات والملاحظات (بدون فراغات أو طيّ وهمي) -->
       <div
         :class="adjustmentsColClass"
@@ -528,12 +629,13 @@
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </template>
   </div>
 </template>
 
 <script setup>
-import { computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/authStore'
 import { formatCurrency } from '@/utils/formatters'
 import AppCurrencyInput from '@/components/ui/AppCurrencyInput.vue'
@@ -551,6 +653,7 @@ const installmentsModel = defineModel('installments', { type: Array, default: ()
 const props = defineProps({
   subtotal: { type: Number, required: true },
   grandTotal: { type: Number, required: true },
+  isPos: { type: Boolean, default: false },
   invoiceType: { type: String, default: 'sale' },
   invoiceDate: { type: String, default: '' },
   isInstallmentsEnabled: { type: Boolean, default: false },
@@ -564,6 +667,82 @@ const props = defineProps({
 const emit = defineEmits(['refresh-daily-summary'])
 
 const authStore = useAuthStore()
+
+// إدارة طي الفوتر وحفظ الحالة في المتصفح حسب الوضع (POS / قياسية) دون المساس بالافتراضي للعملاء الحاليين
+const footerStorageKey = computed(() =>
+  props.isPos ? 'panda_pos_footer_collapsed' : 'panda_standard_footer_collapsed',
+)
+
+const isFooterCollapsed = ref(false)
+
+const loadFooterCollapsedPreference = () => {
+  try {
+    const saved = localStorage.getItem(footerStorageKey.value)
+    if (saved !== null) {
+      isFooterCollapsed.value = saved === 'true'
+    }
+  } catch (error) {
+    console.warn('تعذر قراءة حالة طي الفوتر من المتصفح:', error)
+  }
+}
+
+const toggleFooterCollapse = () => {
+  isFooterCollapsed.value = !isFooterCollapsed.value
+  try {
+    localStorage.setItem(footerStorageKey.value, String(isFooterCollapsed.value))
+  } catch (error) {
+    console.warn('تعذر حفظ حالة طي الفوتر في المتصفح:', error)
+  }
+}
+
+watch(footerStorageKey, () => {
+  loadFooterCollapsedPreference()
+})
+
+// الفتح التلقائي للفوتر إذا ظهرت أخطاء تحقق في أي حقل من حقوله
+watch(
+  () => props.validationErrors,
+  (errors) => {
+    if (!errors) return
+    const footerErrorKeys = [
+      'discount_amount',
+      'tax_amount',
+      'notes',
+      'cash_amount',
+      'bank_amount',
+      'grand_total',
+    ]
+    const hasFooterError = Object.keys(errors).some(
+      (key) =>
+        (footerErrorKeys.includes(key) || key.startsWith('installments')) &&
+        Array.isArray(errors[key]) &&
+        errors[key].length > 0,
+    )
+    if (hasFooterError) {
+      isFooterCollapsed.value = false
+    }
+  },
+  { deep: true },
+)
+
+onMounted(() => {
+  loadFooterCollapsedPreference()
+})
+
+const collapsedPaymentLabel = computed(() => {
+  switch (paymentModeModel.value) {
+    case 'bank':
+      return 'دفع بنكي'
+    case 'cash':
+      return 'دفع نقدي'
+    case 'credit':
+      return 'دفع آجل'
+    case 'split':
+      return 'دفع مقسّم'
+    default:
+      return 'بنكي'
+  }
+})
 
 const currentUserName = computed(() => {
   return authStore.user?.full_name || authStore.user?.username || ''
