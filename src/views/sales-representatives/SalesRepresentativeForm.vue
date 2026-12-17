@@ -2,22 +2,25 @@
 <template>
   <form @submit.prevent="handleSubmit" dir="rtl">
     <div class="space-y-4 text-right">
-      <!-- الكود والاسم -->
+      <!-- الكود (للقراءة فقط في وضع التعديل) والاسم -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div>
-          <AppInput
-            id="rep-code"
-            label="كود المندوب"
-            v-model="form.code"
-            placeholder="مثال: REP-001"
-            required
-          />
-          <p v-if="errors.code" class="text-danger text-xs mt-1 font-bold">
-            {{ errors.code }}
-          </p>
+        <div v-if="isEditing">
+          <span
+            id="rep-code-label"
+            class="block text-sm font-medium text-text-secondary mb-1"
+          >
+            كود المندوب
+          </span>
+          <div
+            aria-labelledby="rep-code-label"
+            aria-readonly="true"
+            class="flex items-center w-full h-11 px-3 bg-surface-ground/60 border border-surface-border rounded-lg text-text-secondary font-mono font-bold text-sm select-all cursor-default"
+          >
+            {{ repCode || '-' }}
+          </div>
         </div>
 
-        <div class="md:col-span-2">
+        <div :class="isEditing ? 'md:col-span-2' : 'md:col-span-3'">
           <AppInput
             id="rep-name"
             label="اسم المندوب"
@@ -132,7 +135,7 @@
 </template>
 
 <script setup>
-import { ref, watch, reactive } from 'vue'
+import { ref, watch, reactive, computed } from 'vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 
@@ -150,14 +153,14 @@ const props = defineProps({
 const emit = defineEmits(['submit', 'cancel'])
 
 const errors = reactive({
-  code: '',
   name: '',
   commission_rate: '',
 })
 
+const repCode = ref('')
+
 const createFreshForm = () => ({
   id: null,
-  code: '',
   name: '',
   phone: '',
   email: '',
@@ -170,13 +173,15 @@ const createFreshForm = () => ({
 
 const form = ref(createFreshForm())
 
+const isEditing = computed(() => Boolean(form.value.id))
+
 watch(
   () => props.initialData,
   (newData) => {
     if (newData) {
+      repCode.value = newData.code || ''
       form.value = {
         id: newData.id,
-        code: newData.code || '',
         name: newData.name || '',
         phone: newData.phone || '',
         email: newData.email || '',
@@ -187,6 +192,7 @@ watch(
         notes: newData.notes || '',
       }
     } else {
+      repCode.value = ''
       form.value = createFreshForm()
     }
   },
@@ -194,14 +200,8 @@ watch(
 )
 
 const handleSubmit = () => {
-  errors.code = ''
   errors.name = ''
   errors.commission_rate = ''
-
-  if (!form.value.code || !form.value.code.trim()) {
-    errors.code = 'كود المندوب مطلوب وإلزامي.'
-    return
-  }
 
   if (!form.value.name || !form.value.name.trim()) {
     errors.name = 'اسم المندوب مطلوب وإلزامي.'
@@ -216,7 +216,6 @@ const handleSubmit = () => {
 
   emit('submit', {
     ...form.value,
-    code: form.value.code.trim(),
     name: form.value.name.trim(),
     phone: form.value.phone ? String(form.value.phone).trim() : null,
     email: form.value.email ? String(form.value.email).trim() : null,
