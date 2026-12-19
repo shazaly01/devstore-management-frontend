@@ -29,6 +29,9 @@
             <span class="text-xs text-text-secondary font-mono font-semibold">{{
               item.invoice_date ? String(item.invoice_date).substr(0, 10) : '-'
             }}</span>
+            <span v-if="item.user_name" class="text-[11px] text-text-muted">
+              • {{ item.user_name }}
+            </span>
           </div>
           <span
             v-if="item.notes"
