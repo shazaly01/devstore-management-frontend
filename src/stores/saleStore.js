@@ -119,12 +119,46 @@ export const useSaleStore = defineStore('sale', () => {
     validationErrors.value = null
     try {
       const response = await saleService.update(id, payload)
+      if (response.data?.data) {
+        currentSale.value = response.data.data
+      }
       return response.data
     } catch (err) {
       if (err.response?.status === 422) {
         validationErrors.value = err.response.data.errors
       }
       error.value = err.response?.data?.message || 'فشل في تحديث فاتورة المبيعات.'
+      console.error(err)
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  async function confirmSale(id, payload = {}) {
+    loading.value = true
+    error.value = null
+    validationErrors.value = null
+    try {
+      const response = await saleService.confirm(id, payload)
+      const confirmedData = response.data?.data
+
+      if (confirmedData) {
+        if (currentSale.value && Number(currentSale.value.id) === Number(id)) {
+          currentSale.value = confirmedData
+        }
+        const idx = sales.value.findIndex((s) => Number(s.id) === Number(id))
+        if (idx !== -1) {
+          sales.value[idx] = confirmedData
+        }
+      }
+
+      return response.data
+    } catch (err) {
+      if (err.response?.status === 422) {
+        validationErrors.value = err.response.data.errors || null
+      }
+      error.value = err.response?.data?.message || 'فشل في اعتماد وترحيل فاتورة المبيعات.'
       console.error(err)
       throw err
     } finally {
@@ -181,6 +215,7 @@ export const useSaleStore = defineStore('sale', () => {
     fetchSaleById,
     createSale,
     updateSale,
+    confirmSale,
     deleteSale,
     swapRawMaterials,
   }

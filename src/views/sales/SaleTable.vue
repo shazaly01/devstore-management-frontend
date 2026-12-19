@@ -9,20 +9,32 @@
       @row-click="$emit('row-clicked', $event)"
     >
       <template #cell-id="{ item }">
-        <AppBadge variant="primary" size="sm"> #{{ item.id }} </AppBadge>
+        <AppBadge variant="primary" size="sm">
+          {{ item.invoice_number || `#${item.id}` }}
+        </AppBadge>
       </template>
 
       <template #cell-invoice_info="{ item }">
         <div class="flex flex-col gap-1 py-1 text-right" dir="rtl">
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <AppBadge :variant="isDraft(item) ? 'warning' : 'success'" size="xs">
+              {{ isDraft(item) ? 'مسودة' : 'مؤكدة' }}
+            </AppBadge>
+            <AppBadge v-if="item.source === 'whatsapp'" variant="info" size="xs">
+              واتساب
+            </AppBadge>
             <AppBadge :variant="item.invoice_type === 'sale' ? 'success' : 'danger'" size="xs">
               {{ item.invoice_type === 'sale' ? 'فاتورة مبيعات' : 'مردودات مبيعات' }}
             </AppBadge>
             <span class="text-xs text-text-secondary font-mono font-semibold">{{
-              item.invoice_date.substr(0, 10)
+              item.invoice_date ? String(item.invoice_date).substr(0, 10) : '-'
             }}</span>
           </div>
-          <span v-if="item.notes" class="text-xs text-text-muted max-w-[200px] truncate">
+          <span
+            v-if="item.notes"
+            class="text-xs text-text-muted max-w-[220px] truncate"
+            :title="item.notes"
+          >
             {{ item.notes }}
           </span>
         </div>
@@ -82,6 +94,24 @@
 
       <template #cell-actions="{ item }">
         <div class="flex items-center justify-end space-x-1 space-x-reverse" @click.stop>
+          <!-- زر اعتماد وترحيل المسودة (يظهر فقط للمسودة ولمن يملك sale.confirm) -->
+          <button
+            v-if="canConfirmRow(item)"
+            type="button"
+            @click="$emit('confirm-sale', item)"
+            class="p-1.5 text-success hover:bg-success/10 rounded-lg transition-colors cursor-pointer"
+            title="اعتماد وترحيل مسودة المبيعات نهائياً"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+          </button>
+
           <!-- زر إرسال الفاتورة عبر واتساب -->
           <button
             @click="$emit('send-whatsapp', item)"
@@ -111,9 +141,9 @@
             </svg>
           </button>
 
-          <!-- زر مردود المبيعات -->
+          <!-- زر مردود المبيعات (للفواتير المؤكدة فقط) -->
           <button
-            v-if="item.invoice_type === 'sale'"
+            v-if="item.invoice_type === 'sale' && !isDraft(item) && canReturnRow"
             @click="$emit('return-sale', item)"
             class="p-1.5 text-warning hover:bg-warning/10 rounded-lg transition-colors cursor-pointer"
             title="إصدار مستند مردود مبيعات لهذه الفاتورة"
@@ -144,11 +174,12 @@
             </svg>
           </button>
 
-          <!-- زر التعديل -->
+          <!-- زر التعديل أو الاستعراض حسب الصلاحية وحالة الفاتورة -->
           <button
+            v-if="canEditRow(item)"
             @click="$emit('edit-sale', item)"
             class="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
-            title="تعديل الفاتورة بالكامل"
+            :title="isDraft(item) ? 'مراجعة وتعديل المسودة' : 'تعديل الفاتورة بالكامل'"
           >
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
@@ -160,11 +191,34 @@
             </svg>
           </button>
 
+          <button
+            v-else
+            @click="$emit('edit-sale', item)"
+            class="p-1.5 text-text-secondary hover:bg-surface-ground rounded-lg transition-colors cursor-pointer"
+            title="استعراض تفاصيل الفاتورة"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+              />
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+              />
+            </svg>
+          </button>
+
           <!-- زر الحذف -->
           <button
+            v-if="canDeleteRow"
             @click="$emit('delete-sale', item)"
             class="p-1.5 text-danger hover:bg-danger/10 rounded-lg transition-colors cursor-pointer"
-            title="إلغاء وحذف المستند ماليًا ومخزنيًا"
+            :title="isDraft(item) ? 'حذف المسودة' : 'إلغاء وحذف المستند ماليًا ومخزنيًا'"
           >
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
@@ -185,6 +239,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { useAuthStore } from '@/stores/authStore'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppTable from '@/components/ui/AppTable.vue'
 import AppPagination from '@/components/ui/AppPagination.vue'
@@ -201,12 +256,40 @@ defineEmits([
   'page-change',
   'edit-sale',
   'delete-sale',
+  'confirm-sale',
   'row-clicked',
   'print-sale',
   'return-sale',
   'view-pdf',
   'send-whatsapp',
 ])
+
+const authStore = useAuthStore()
+
+const isDraft = (item) => item?.status === 'draft'
+
+const canDeleteRow = computed(() => !authStore.isReadOnly && authStore.can('sale.delete'))
+const canReturnRow = computed(
+  () => !authStore.isReadOnly && (authStore.can('sale.create') || authStore.can('sale.confirm')),
+)
+
+const canConfirmRow = (item) => {
+  return !authStore.isReadOnly && isDraft(item) && authStore.can('sale.confirm')
+}
+
+const canEditRow = (item) => {
+  if (authStore.isReadOnly) return false
+
+  if (isDraft(item)) {
+    return (
+      authStore.can('sale.draft') ||
+      authStore.can('sale.confirm') ||
+      authStore.can('sale.update')
+    )
+  }
+
+  return authStore.can('sale.update')
+}
 
 const tableHeaders = computed(() => [
   { key: 'id', label: 'المعرف المالي' },

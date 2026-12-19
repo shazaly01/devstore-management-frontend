@@ -31,6 +31,10 @@ export default {
     return apiClient.put(`${resource}/${id}`, payload)
   },
 
+  confirm(id, payload = {}) {
+    return apiClient.post(`${resource}/${id}/confirm`, payload)
+  },
+
   delete(id) {
     return apiClient.delete(`${resource}/${id}`)
   },

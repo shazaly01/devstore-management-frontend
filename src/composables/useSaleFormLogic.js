@@ -323,6 +323,55 @@ export function useSaleFormLogic() {
   // تمييز ما إذا كانت الشاشة مفتوحة في وضع التعديل
   const isEdit = computed(() => !isPos.value && !!route.params.id)
 
+  // حالة الفاتورة ومصدرها وصلاحيات سير العمل (مسودة / مؤكدة)
+  const submittingMode = ref(null)
+  const currentSaleStatus = computed(() => saleStore.currentSale?.status || 'confirmed')
+  const isDraftInvoice = computed(() => isEdit.value && currentSaleStatus.value === 'draft')
+  const isConfirmedInvoice = computed(() => isEdit.value && currentSaleStatus.value === 'confirmed')
+  const isWhatsAppSource = computed(
+    () => isEdit.value && saleStore.currentSale?.source === 'whatsapp',
+  )
+
+  const canDraft = computed(() => {
+    if (authStore.isReadOnly) return false
+    return (
+      authStore.can('sale.draft') ||
+      authStore.can('sale.create') ||
+      authStore.can('sale.confirm')
+    )
+  })
+
+  const canConfirmDirect = computed(() => {
+    if (authStore.isReadOnly) return false
+    return authStore.can('sale.create') || authStore.can('sale.confirm')
+  })
+
+  const canConfirmDraft = computed(() => {
+    if (authStore.isReadOnly) return false
+    return authStore.can('sale.confirm')
+  })
+
+  const canUpdateConfirmed = computed(() => {
+    if (authStore.isReadOnly) return false
+    return authStore.can('sale.update')
+  })
+
+  const showPosDraftButton = computed(() => {
+    if (authStore.isReadOnly) return false
+    return authStore.can('sale.draft') || !canConfirmDirect.value
+  })
+
+  const isReadOnly = computed(() => {
+    if (authStore.isReadOnly) return true
+    if (!isEdit.value) {
+      return !canDraft.value && !canConfirmDirect.value
+    }
+    if (isDraftInvoice.value) {
+      return !canDraft.value && !canConfirmDraft.value && !canUpdateConfirmed.value
+    }
+    return !canUpdateConfirmed.value
+  })
+
   // تحديد ما إذا كانت الشاشة مفتوحة لإنشاء مردود من فاتورة مباعة
   const isReturnFromInvoice = computed(() => !isPos.value && !!route.query.return_from)
 
@@ -2271,7 +2320,23 @@ export function useSaleFormLogic() {
     return true
   }
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (targetStatus = null) => {
+    if (isReadOnly.value) {
+      toast.warning('لا تملك صلاحية تعديل أو حفظ هذا المستند.')
+      return
+    }
+
+    const resolvedStatus =
+      targetStatus === 'draft' || targetStatus === 'confirmed'
+        ? targetStatus
+        : isEdit.value
+          ? currentSaleStatus.value
+          : canConfirmDirect.value
+            ? 'confirmed'
+            : 'draft'
+
+    const isSavingDraft = resolvedStatus === 'draft'
+
     // ضمان إرسال تاريخ اليوم الفعلي في الفواتير الجديدة
     if (!isEdit.value) {
       form.value.invoice_date = getTodayDateString()
@@ -2332,13 +2397,13 @@ export function useSaleFormLogic() {
       }
     }
 
-    // 2. فحص قواعد التشغيلات عند تفعيل النظام فقط (لا يُنفذ نهائياً للعملاء القدامى)
-    if (!validateBatchRowsBeforeSubmit()) {
+    // 2. فحص قواعد التشغيلات عند تفعيل النظام فقط وللفواتير المؤكدة (المسودة لا تخصم مخزوناً بعد)
+    if (!isSavingDraft && !validateBatchRowsBeforeSubmit()) {
       return
     }
 
     // 3. فحص تطابق جدول الأقساط مع المبلغ المتبقي الآجل عند تفعيل النظام فقط
-    if (!validateInstallmentsBeforeSubmit()) {
+    if (!isSavingDraft && !validateInstallmentsBeforeSubmit()) {
       return
     }
 
@@ -2380,6 +2445,7 @@ export function useSaleFormLogic() {
 
     const finalPayload = {
       ...form.value,
+      status: resolvedStatus,
       cost_center_id: authStore.isBranchLocked
         ? authStore.userCostCenterId
         : form.value.cost_center_id
@@ -2442,11 +2508,22 @@ export function useSaleFormLogic() {
       delete finalPayload.bank_amount
     }
 
+    submittingMode.value = resolvedStatus
+
     try {
       if (isEdit.value) {
+        const wasDraft = isDraftInvoice.value
         await saleStore.updateSale(route.params.id, finalPayload)
-        await refreshDailySummary()
-        toast.success('تم تحديث ومزامنة مستند المبيعات بنجاح.')
+        if (!isSavingDraft) {
+          await refreshDailySummary()
+        }
+        toast.success(
+          wasDraft && !isSavingDraft
+            ? 'تم اعتماد وترحيل فاتورة المبيعات وخصم المخزون بنجاح.'
+            : isSavingDraft
+              ? 'تم حفظ تعديلات مسودة المبيعات بنجاح.'
+              : 'تم تحديث ومزامنة مستند المبيعات بنجاح.',
+        )
         router.push('/app/sales')
       } else {
         const response = await saleStore.createSale(finalPayload)
@@ -2485,13 +2562,17 @@ export function useSaleFormLogic() {
 
         lastSavedSale.value = completedSavedSale
 
-        // تحديث ملخص مبيعات اليوم للمستخدم الحالي فوراً بعد حفظ الفاتورة
-        refreshDailySummary()
+        // تحديث ملخص مبيعات اليوم للمستخدم الحالي فوراً بعد حفظ الفاتورة المؤكدة
+        if (!isSavingDraft) {
+          refreshDailySummary()
+        }
 
         toast.success(
-          form.value.invoice_type === 'return'
-            ? 'تم ترحيل مستند مردود المبيعات وإدخال الأرصدة للمخازن بنجاح.'
-            : 'تم ترحيل فاتورة المبيعات بنجاح، والشاشة جاهزة للفاتورة التالية.',
+          isSavingDraft
+            ? 'تم حفظ مسودة فاتورة المبيعات بنجاح بانتظار المراجعة والاعتماد.'
+            : form.value.invoice_type === 'return'
+              ? 'تم ترحيل مستند مردود المبيعات وإدخال الأرصدة للمخازن بنجاح.'
+              : 'تم ترحيل فاتورة المبيعات بنجاح، والشاشة جاهزة للفاتورة التالية.',
         )
 
         // إرسال إشعار عبر قناة البث الحية لتحديث شاشة SalesList في الخلفية
@@ -2503,13 +2584,13 @@ export function useSaleFormLogic() {
           })
         }
 
-        // الطباعة التلقائية لفاتورة الرول الصغيرة إذا كان الخيار مفعلاً في المتصفح
-        if (autoPrintReceipt.value) {
+        // الطباعة التلقائية لفاتورة الرول الصغيرة للفواتير المؤكدة فقط
+        if (!isSavingDraft && autoPrintReceipt.value) {
           await triggerThermalPrint(completedSavedSale)
         }
 
         // إظهار نافذة المعاينة تلقائياً إذا كان الخيار مفعلاً
-        if (autoPreviewAfterSave.value) {
+        if (!isSavingDraft && autoPreviewAfterSave.value) {
           previewSaleData.value = completedSavedSale
           isPreviewModalOpen.value = true
         }
@@ -2523,8 +2604,13 @@ export function useSaleFormLogic() {
       }
     } catch {
       toast.error(saleStore.error || 'فشلت عملية الحفظ، يرجى التحقق من نواقص الكميات والأخطاء.')
+    } finally {
+      submittingMode.value = null
     }
   }
+
+  const handleSaveDraft = () => handleSubmit('draft')
+  const handleConfirmAndSave = () => handleSubmit('confirmed')
 
   const handleCancel = () => {
     if (isPos.value) {
@@ -2557,6 +2643,16 @@ export function useSaleFormLogic() {
     isFormLoaded,
     isHydrating,
     isEdit,
+    submittingMode,
+    isDraftInvoice,
+    isConfirmedInvoice,
+    isWhatsAppSource,
+    isReadOnly,
+    canDraft,
+    canConfirmDirect,
+    canConfirmDraft,
+    canUpdateConfirmed,
+    showPosDraftButton,
     isReturnFromInvoice,
     isPos,
     isFullscreen,
@@ -2616,6 +2712,8 @@ export function useSaleFormLogic() {
     duplicateRowForNewBatch,
     loadItemsFromParentSale,
     handleSubmit,
+    handleSaveDraft,
+    handleConfirmAndSave,
     handleCancel,
     formatNumber,
     unformatNumber,

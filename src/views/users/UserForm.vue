@@ -10,13 +10,22 @@
         required
       />
 
-      <AppInput
-        id="user-username"
-        label="اسم المستخدم"
-        v-model="form.username"
-        placeholder="ادخل اسم المستخدم"
-        required
-      />
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <AppInput
+          id="user-username"
+          label="اسم المستخدم"
+          v-model="form.username"
+          placeholder="ادخل اسم المستخدم"
+          required
+        />
+
+        <AppInput
+          id="user-phone"
+          label="رقم الهاتف / واتساب (اختياري)"
+          v-model="form.phone"
+          placeholder="مثال: 249922621110"
+        />
+      </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <RolesDropdown id="user-role" label="الدور" v-model="form.roles[0]" required />
@@ -55,6 +64,20 @@
             v-model="form.cost_center_id"
             placeholder="عام / كل الفروع (مدير أو محاسب عام)"
           />
+
+          <div v-if="settingStore.isRepresentativesEnabled" class="md:col-span-2">
+            <label
+              for="user-sales-rep"
+              class="block text-sm font-medium text-text-secondary mb-1"
+            >
+              مندوب المبيعات المرتبط (اختياري)
+            </label>
+            <SalesRepresentativesDropdown
+              id="user-sales-rep"
+              v-model="form.sales_representative_id"
+              placeholder="بدون ربط بمندوب مبيعات..."
+            />
+          </div>
         </div>
 
         <!-- خيار تفعيل الرقابة المخزنية والتحقق من الكميات -->
@@ -121,6 +144,7 @@
 
 <script setup>
 import { ref, watch } from 'vue'
+import { useSettingStore } from '@/stores/settingStore'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppDropdown from '@/components/ui/AppDropdown.vue'
@@ -129,6 +153,9 @@ import StoresDropdown from '@/components/forms/StoresDropdown.vue'
 import TreasuriesDropdown from '@/components/forms/TreasuriesDropdown.vue'
 import BanksDropdown from '@/components/forms/BanksDropdown.vue'
 import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
+import SalesRepresentativesDropdown from '@/components/forms/SalesRepresentativesDropdown.vue'
+
+const settingStore = useSettingStore()
 
 const props = defineProps({
   initialData: {
@@ -153,6 +180,7 @@ const form = ref({
   id: null,
   full_name: '',
   username: '',
+  phone: '',
   password: '',
   password_confirmation: '',
   roles: [],
@@ -161,6 +189,7 @@ const form = ref({
   treasury_id: null,
   bank_id: null,
   cost_center_id: null,
+  sales_representative_id: null,
   stock_control: false,
 })
 
@@ -172,6 +201,7 @@ watch(
         id: newData.id,
         full_name: newData.full_name,
         username: newData.username,
+        phone: newData.phone || '',
         password: '',
         password_confirmation: '',
         roles: newData.roles ? newData.roles.map((r) => r.name) : [],
@@ -180,6 +210,9 @@ watch(
         treasury_id: newData.treasury_id || null,
         bank_id: newData.bank_id || null,
         cost_center_id: newData.cost_center_id ? Number(newData.cost_center_id) : null,
+        sales_representative_id: newData.sales_representative_id
+          ? Number(newData.sales_representative_id)
+          : null,
         stock_control: Boolean(newData.stock_control),
       }
     } else {
@@ -187,6 +220,7 @@ watch(
         id: null,
         full_name: '',
         username: '',
+        phone: '',
         password: '',
         password_confirmation: '',
         roles: [],
@@ -195,6 +229,7 @@ watch(
         treasury_id: null,
         bank_id: null,
         cost_center_id: null,
+        sales_representative_id: null,
         stock_control: false,
       }
     }
@@ -205,7 +240,16 @@ watch(
 const handleSubmit = () => {
   const payload = {
     ...form.value,
+    phone: form.value.phone ? String(form.value.phone).trim() : null,
     cost_center_id: form.value.cost_center_id ? Number(form.value.cost_center_id) : null,
+  }
+
+  if (settingStore.isRepresentativesEnabled) {
+    payload.sales_representative_id = form.value.sales_representative_id
+      ? Number(form.value.sales_representative_id)
+      : null
+  } else {
+    delete payload.sales_representative_id
   }
 
   if (payload.id && !payload.password) {

@@ -8,7 +8,7 @@
           استعراض، تتبع، وفلترة حركة المبيعات ومردودات المبيعات ومراقبة تأثيرها اللحظي على الأرصدة.
         </p>
       </div>
-      <AppButton type="button" @click="goToCreatePage">
+      <AppButton v-if="canCreateSale" type="button" @click="goToCreatePage">
         <span class="flex items-center gap-1.5">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path
@@ -25,6 +25,8 @@
 
     <SaleFilters
       v-model:searchQuery="searchQuery"
+      v-model:statusFilter="statusFilter"
+      v-model:sourceFilter="sourceFilter"
       v-model:invoiceTypeFilter="invoiceTypeFilter"
       v-model:storeFilter="storeFilter"
       v-model:customerFilter="customerFilter"
@@ -32,6 +34,8 @@
       v-model:fromDateFilter="fromDateFilter"
       v-model:toDateFilter="toDateFilter"
       @update:searchQuery="onSearch"
+      @update:statusFilter="handlePageChange(1)"
+      @update:sourceFilter="handlePageChange(1)"
       @update:invoiceTypeFilter="handlePageChange(1)"
       @update:storeFilter="handlePageChange(1)"
       @update:customerFilter="handlePageChange(1)"
@@ -47,6 +51,7 @@
       @page-change="handlePageChange"
       @edit-sale="goToEditPage"
       @delete-sale="openDeleteDialog"
+      @confirm-sale="openConfirmDialog"
       @row-clicked="goToEditPage"
       @print-sale="openPrintPage"
       @return-sale="goToReturnPage"
@@ -54,21 +59,30 @@
       @send-whatsapp="sendInvoiceToWhatsApp"
     />
 
+    <!-- نافذة تأكيد اعتماد وترحيل مسودة المبيعات -->
+    <AppConfirmDialog
+      v-model="isConfirmDialogOpen"
+      title="تأكيد اعتماد وترحيل فاتورة المبيعات"
+      :message="confirmDialogMessage"
+      @confirmed="confirmSelectedSale"
+    />
+
     <AppConfirmDialog
       v-model="isDeleteDialogOpen"
       title="تأكيد إلغاء وحذف مستند المبيعات"
-      :message="`هل أنت متأكد تماماً من رغبتك في حذف وإلغاء الفاتورة رقم '#${saleToDelete?.id}'؟ سيترتب على هذا الإجراء تراجع فوري وعكس الأثر المالي في حساب العميل واقتطاع الأرصدة المستردة من المستودع الحاضن.`"
+      :message="deleteDialogMessage"
       @confirmed="deleteSelectedSale"
     />
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSaleStore } from '@/stores/saleStore'
 import { useStoreStore } from '@/stores/storeStore'
 import { useCustomerStore } from '@/stores/customerStore'
+import { useAuthStore } from '@/stores/authStore'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
 
@@ -83,10 +97,22 @@ const toast = useToast()
 const saleStore = useSaleStore()
 const storeStore = useStoreStore()
 const customerStore = useCustomerStore()
+const authStore = useAuthStore()
 
 const { sales, loading, pagination } = storeToRefs(saleStore)
 
+const canCreateSale = computed(() => {
+  if (authStore.isReadOnly) return false
+  return (
+    authStore.can('sale.create') ||
+    authStore.can('sale.draft') ||
+    authStore.can('sale.confirm')
+  )
+})
+
 const searchQuery = ref('')
+const statusFilter = ref('')
+const sourceFilter = ref('')
 const invoiceTypeFilter = ref('')
 const storeFilter = ref('')
 const customerFilter = ref('')
@@ -108,6 +134,8 @@ const onSearch = () => {
 const handlePageChange = (page = 1) => {
   const filters = {
     search: searchQuery.value,
+    status: statusFilter.value,
+    source: sourceFilter.value,
     invoice_type: invoiceTypeFilter.value,
     store_id: storeFilter.value,
     customer_id: customerFilter.value,
@@ -266,8 +294,52 @@ const sendInvoiceToWhatsApp = (sale) => {
   window.open(targetUrl, '_blank')
 }
 
+// --- اعتماد وترحيل المسودة مباشرة من القائمة ---
+const isConfirmDialogOpen = ref(false)
+const saleToConfirm = ref(null)
+
+const confirmDialogMessage = computed(() => {
+  const docNumber = saleToConfirm.value?.invoice_number || `#${saleToConfirm.value?.id || ''}`
+  return `هل أنت متأكد من اعتماد وترحيل مسودة المبيعات رقم "${docNumber}"؟ سيترتب على الاعتماد خصم الكميات من المستودع وتخصيص التشغيلات وإنشاء القيد المحاسبي وتحديث حساب العميل.`
+})
+
+const openConfirmDialog = (sale) => {
+  saleToConfirm.value = sale
+  isConfirmDialogOpen.value = true
+}
+
+const confirmSelectedSale = async () => {
+  if (!saleToConfirm.value) return
+
+  const target = saleToConfirm.value
+  const docNumber = target.invoice_number || `#${target.id}`
+
+  try {
+    await saleStore.confirmSale(target.id)
+    toast.success(`تم اعتماد وترحيل فاتورة المبيعات رقم "${docNumber}" بنجاح.`)
+    await handlePageChange(pagination.value?.current_page || 1)
+  } catch {
+    const errorMessage = saleStore.error || 'فشلت عملية اعتماد وترحيل مسودة المبيعات.'
+    toast.error(errorMessage)
+  } finally {
+    isConfirmDialogOpen.value = false
+    saleToConfirm.value = null
+  }
+}
+
 const isDeleteDialogOpen = ref(false)
 const saleToDelete = ref(null)
+
+const deleteDialogMessage = computed(() => {
+  const target = saleToDelete.value
+  const docNumber = target?.invoice_number || `#${target?.id || ''}`
+
+  if (target?.status === 'draft') {
+    return `هل أنت متأكد تماماً من رغبتك في حذف مسودة المبيعات رقم "${docNumber}"؟`
+  }
+
+  return `هل أنت متأكد تماماً من رغبتك في حذف وإلغاء الفاتورة رقم "${docNumber}"؟ سيترتب على هذا الإجراء تراجع فوري وعكس الأثر المالي في حساب العميل واقتطاع الأرصدة المستردة من المستودع الحاضن.`
+})
 
 const openDeleteDialog = (sale) => {
   saleToDelete.value = sale
@@ -276,9 +348,16 @@ const openDeleteDialog = (sale) => {
 
 const deleteSelectedSale = async () => {
   if (saleToDelete.value) {
+    const docNumber = saleToDelete.value.invoice_number || `#${saleToDelete.value.id}`
+    const wasDraft = saleToDelete.value.status === 'draft'
+
     try {
       await saleStore.deleteSale(saleToDelete.value.id)
-      toast.success(`تم حذف وإلغاء مستند المبيعات رقم '#${saleToDelete.value.id}' وعكس أثره بنجاح.`)
+      toast.success(
+        wasDraft
+          ? `تم حذف مسودة المبيعات رقم "${docNumber}" بنجاح.`
+          : `تم حذف وإلغاء مستند المبيعات رقم "${docNumber}" وعكس أثره بنجاح.`,
+      )
 
       if (sales.value.length === 1 && pagination.value?.current_page > 1) {
         await handlePageChange(pagination.value.current_page - 1)

@@ -116,8 +116,75 @@
       </div>
     </div>
 
-    <!-- الصف الثاني: نطاق التواريخ -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <!-- الصف الثاني: الحالة والمصدر ونطاق التواريخ ومركز التكلفة -->
+    <div
+      class="grid grid-cols-1 sm:grid-cols-2 gap-4"
+      :class="
+        !authStore.isBranchLocked && costCenterStore.hasActiveLeafCenters
+          ? 'lg:grid-cols-5'
+          : 'lg:grid-cols-4'
+      "
+    >
+      <!-- حالة المستند (مسودة / مؤكدة) -->
+      <div class="flex flex-col space-y-1">
+        <label class="text-[11px] font-bold text-text-secondary pr-1">حالة المستند</label>
+        <div
+          class="relative w-full h-11 bg-surface-card border border-surface-border rounded-lg flex items-center transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 shadow-xs"
+        >
+          <span class="absolute right-3 text-warning pointer-events-none z-10">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+          </span>
+          <select
+            v-model="statusFilter"
+            class="block w-full h-full pr-10 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer"
+          >
+            <option value="" class="bg-surface-section text-text-primary">الكل</option>
+            <option value="draft" class="bg-surface-section text-text-primary">
+              مسودة (غير مرحلة)
+            </option>
+            <option value="confirmed" class="bg-surface-section text-text-primary">
+              مؤكدة ومرحّلة
+            </option>
+          </select>
+          <span class="absolute left-3 text-text-muted pointer-events-none text-[10px]">▼</span>
+        </div>
+      </div>
+
+      <!-- مصدر الفاتورة (النظام / واتساب) -->
+      <div class="flex flex-col space-y-1">
+        <label class="text-[11px] font-bold text-text-secondary pr-1">مصدر الفاتورة</label>
+        <div
+          class="relative w-full h-11 bg-surface-card border border-surface-border rounded-lg flex items-center transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 shadow-xs"
+        >
+          <span class="absolute right-3 text-info pointer-events-none z-10">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+              />
+            </svg>
+          </span>
+          <select
+            v-model="sourceFilter"
+            class="block w-full h-full pr-10 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer"
+          >
+            <option value="" class="bg-surface-section text-text-primary">كل المصادر</option>
+            <option value="web" class="bg-surface-section text-text-primary">النظام</option>
+            <option value="whatsapp" class="bg-surface-section text-text-primary">واتساب</option>
+          </select>
+          <span class="absolute left-3 text-text-muted pointer-events-none text-[10px]">▼</span>
+        </div>
+      </div>
+
       <!-- من تاريخ -->
       <div class="flex flex-col space-y-1">
         <label class="text-[11px] font-bold text-text-secondary pr-1">من تاريخ</label>
@@ -190,8 +257,6 @@
           />
         </div>
       </div>
-      <div v-else class="hidden lg:block"></div>
-      <div class="hidden lg:block"></div>
     </div>
   </div>
 </template>
@@ -208,6 +273,8 @@ const authStore = useAuthStore()
 const costCenterStore = useCostCenterStore()
 
 const search = defineModel('searchQuery', { type: String, default: '' })
+const statusFilter = defineModel('statusFilter', { type: String, default: '' })
+const sourceFilter = defineModel('sourceFilter', { type: String, default: '' })
 const invoiceType = defineModel('invoiceTypeFilter', { type: String, default: '' })
 const storeFilter = defineModel('storeFilter', { type: [String, Number], default: '' })
 const customerFilter = defineModel('customerFilter', { type: [String, Number], default: '' })

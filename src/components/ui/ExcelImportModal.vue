@@ -425,8 +425,10 @@ function parseExcelFile(file) {
 
       let defaultSheet = workbook.SheetNames[0]
       for (const sheetName of workbook.SheetNames) {
-        const testRows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' })
-        if (testRows && testRows.length > 0) {
+        const testRows = filterEmptyRows(
+          XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' }),
+        )
+        if (testRows.length > 0) {
           defaultSheet = sheetName
           break
         }
@@ -444,6 +446,14 @@ function parseExcelFile(file) {
   reader.readAsArrayBuffer(file)
 }
 
+function filterEmptyRows(rows) {
+  return rows.filter((row) =>
+    Object.values(row).some(
+      (val) => val !== undefined && val !== null && String(val).trim() !== '',
+    ),
+  )
+}
+
 function onSheetChange() {
   loadSheetData(selectedSheet.value)
 }
@@ -453,9 +463,10 @@ function loadSheetData(sheetName) {
 
   errorMessage.value = null
   const worksheet = cachedWorkbook.Sheets[sheetName]
-  const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: '' })
+  const rawJsonData = XLSX.utils.sheet_to_json(worksheet, { defval: '' })
+  const jsonData = filterEmptyRows(rawJsonData)
 
-  if (!jsonData || jsonData.length === 0) {
+  if (jsonData.length === 0) {
     excelHeaders.value = []
     rawRows.value = []
     errorMessage.value = `ورقة العمل [${sheetName}] فارغة تماماً، يرجى اختيار ورقة أخرى من القائمة المنسدلة أعلاه.`

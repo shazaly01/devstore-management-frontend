@@ -13,6 +13,13 @@
         :is-loading="loading"
         @row-click="openUserModal"
       >
+        <template #cell-phone="{ item }">
+          <span v-if="item.phone" class="font-mono text-xs font-semibold text-text-primary">
+            {{ item.phone }}
+          </span>
+          <span v-else class="text-text-muted text-sm">—</span>
+        </template>
+
         <template #cell-role="{ item }">
           <span
             v-if="item.roles && item.roles.length > 0"
@@ -131,6 +138,7 @@ const tableHeaders = [
   { key: 'id', label: '#' },
   { key: 'full_name', label: 'الاسم الكامل' },
   { key: 'username', label: 'اسم المستخدم' },
+  { key: 'phone', label: 'هاتف / واتساب' },
   { key: 'role', label: 'الدور' },
   { key: 'store', label: 'المخزن الافتراضي' },
   { key: 'treasury', label: 'الخزنة الافتراضية' },

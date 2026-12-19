@@ -14,6 +14,16 @@ import SaleThermalReceipt from './components/SaleThermalReceipt.vue'
 
 const {
   isEdit,
+  submittingMode,
+  isDraftInvoice,
+  isConfirmedInvoice,
+  isWhatsAppSource,
+  isReadOnly,
+  canDraft,
+  canConfirmDirect,
+  canConfirmDraft,
+  canUpdateConfirmed,
+  showPosDraftButton,
   isReturnFromInvoice,
   isFormLoaded,
   isHydrating,
@@ -73,6 +83,8 @@ const {
   duplicateRowForNewBatch,
   loadItemsFromParentSale,
   handleSubmit,
+  handleSaveDraft,
+  handleConfirmAndSave,
   handleCancel,
   formatNumber,
   unformatNumber,
@@ -305,6 +317,23 @@ onBeforeUnmount(() => {
           {{ saleStore.currentSale.invoice_number }}
         </span>
         <span
+          v-if="isEdit"
+          class="px-2.5 py-0.5 text-[11px] font-black rounded-md border"
+          :class="
+            isDraftInvoice
+              ? 'bg-warning/15 text-warning border-warning/35'
+              : 'bg-success/15 text-success border-success/35'
+          "
+        >
+          {{ isDraftInvoice ? 'مسودة - غير مرحلة' : 'مؤكدة ومرحّلة' }}
+        </span>
+        <span
+          v-if="isWhatsAppSource"
+          class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-info/10 text-info border border-info/30"
+        >
+          واردة من واتساب
+        </span>
+        <span
           v-if="isBatchesEnabled"
           class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-info/10 text-info border border-info/30"
         >
@@ -355,6 +384,14 @@ onBeforeUnmount(() => {
           <span class="text-[11px]">وضع البيع السريع</span>
         </button>
       </div>
+    </div>
+
+    <!-- تنبيه وضع القراءة فقط -->
+    <div
+      v-if="isReadOnly"
+      class="p-2.5 bg-warning/10 border border-warning/30 text-warning rounded-lg text-xs font-bold shadow-2xs"
+    >
+      أنت تستعرض هذا المستند بوضع القراءة فقط وفق صلاحيات حسابك الحالية.
     </div>
 
     <!-- تنبيه أخطاء السيرفر إن وجدت -->
@@ -468,12 +505,21 @@ onBeforeUnmount(() => {
       class="fixed bottom-0 right-0 left-0 bg-surface-card border-t border-surface-border p-2.5 shadow-[0_-4px_10px_rgba(0,0,0,0.06)] z-40 flex flex-wrap justify-between items-center gap-2 px-4 sm:px-6"
     >
       <div class="text-xs text-text-secondary font-medium">
-        <span v-if="isPos" class="text-primary font-bold">
+        <span v-if="isDraftInvoice" class="text-warning font-bold">
+          هذه الفاتورة في وضع المسودة ولم يتم خصم المخزون أو ترحيل أي قيد محاسبي بعد.
+        </span>
+        <span v-else-if="isConfirmedInvoice">
+          مستند مبيعات مؤكد ومرحّل؛ أي تعديل سينعكس فوراً على الأرصدة والقيود المالية.
+        </span>
+        <span v-else-if="isPos && canConfirmDirect" class="text-primary font-bold">
           ⚡ وضع الكاشير السريع: ترحيل فوري وتصفير تلقائي للبدء بالفاتورة التالية فوراً.
+        </span>
+        <span v-else-if="isPos && !canConfirmDirect" class="text-warning font-bold">
+          📝 وضع حفظ المسودات: سيتم حفظ الفاتورة كمسودة بانتظار المراجعة والاعتماد.
         </span>
         <span v-else> مستند المبيعات يخضع للمراقبة الجردية والتدقيق اللحظي للأرصدة. </span>
       </div>
-      <div class="flex items-center gap-2 sm:gap-2.5">
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
         <!-- زر معاينة الفاتورة قبل الترحيل لأخذ سكرين شوت -->
         <AppButton
           type="button"
@@ -505,13 +551,79 @@ onBeforeUnmount(() => {
           {{ isPos ? 'إلغاء وخروج' : 'إلغاء وتراجع' }}
         </AppButton>
 
-        <AppButton type="button" size="sm" :disabled="saleStore.loading" @click="handleSubmit">
-          <span v-if="saleStore.loading">جاري ترحيل حركة المبيعات...</span>
-          <span v-else-if="isPos">حفظ الفاتورة والبدء بالتالية ↵</span>
-          <span v-else>{{
-            isEdit ? 'تحديث ومزامنة الفاتورة' : 'ترحيل وإصدار الفاتورة النهائية'
-          }}</span>
-        </AppButton>
+        <!-- أزرار فاتورة جديدة (POS أو شاشة عادية) -->
+        <template v-if="!isEdit && !isReadOnly">
+          <AppButton
+            v-if="(!isPos && canDraft) || (isPos && showPosDraftButton)"
+            type="button"
+            :variant="canConfirmDirect ? 'secondary' : 'primary'"
+            size="sm"
+            :disabled="saleStore.loading"
+            @click="handleSaveDraft"
+          >
+            <span v-if="saleStore.loading && submittingMode === 'draft'">
+              جاري حفظ المسودة...
+            </span>
+            <span v-else>حفظ كمسودة</span>
+          </AppButton>
+
+          <AppButton
+            v-if="canConfirmDirect"
+            type="button"
+            size="sm"
+            :disabled="saleStore.loading"
+            @click="handleConfirmAndSave"
+          >
+            <span v-if="saleStore.loading && submittingMode === 'confirmed'">
+              جاري ترحيل حركة المبيعات...
+            </span>
+            <span v-else-if="isPos">حفظ الفاتورة والبدء بالتالية ↵</span>
+            <span v-else>ترحيل وإصدار الفاتورة النهائية</span>
+          </AppButton>
+        </template>
+
+        <!-- أزرار فاتورة في وضع المسودة -->
+        <template v-else-if="isDraftInvoice && !isReadOnly">
+          <AppButton
+            v-if="canDraft || canConfirmDraft || canUpdateConfirmed"
+            type="button"
+            variant="secondary"
+            size="sm"
+            :disabled="saleStore.loading"
+            @click="handleSaveDraft"
+          >
+            <span v-if="saleStore.loading && submittingMode === 'draft'">
+              جاري تحديث المسودة...
+            </span>
+            <span v-else>حفظ تعديلات المسودة</span>
+          </AppButton>
+
+          <AppButton
+            v-if="canConfirmDraft"
+            type="button"
+            size="sm"
+            :disabled="saleStore.loading"
+            @click="handleConfirmAndSave"
+          >
+            <span v-if="saleStore.loading && submittingMode === 'confirmed'">
+              جاري الاعتماد والترحيل...
+            </span>
+            <span v-else>اعتماد وترحيل الفاتورة</span>
+          </AppButton>
+        </template>
+
+        <!-- زر تعديل فاتورة مؤكدة -->
+        <template v-else-if="isConfirmedInvoice && canUpdateConfirmed && !isReadOnly">
+          <AppButton
+            type="button"
+            size="sm"
+            :disabled="saleStore.loading"
+            @click="handleConfirmAndSave"
+          >
+            <span v-if="saleStore.loading">جاري تحديث المستند...</span>
+            <span v-else>تحديث ومزامنة الفاتورة</span>
+          </AppButton>
+        </template>
       </div>
     </div>
 
