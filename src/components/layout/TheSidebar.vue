@@ -20,7 +20,7 @@
     </div>
 
     <!-- مساحة التمرير والروابط -->
-    <div class="flex flex-1 flex-col justify-between overflow-y-auto mt-2">
+    <div class="sidebar-scroll flex flex-1 flex-col justify-between overflow-y-auto mt-2">
       <nav class="space-y-1 px-4">
         <template v-for="(item, itemIndex) in filteredNavLinks" :key="item.name || itemIndex">
           <!-- فاصل عنوان رئيسي بين الكتل -->
@@ -189,6 +189,18 @@ const moduleThemes = {
       'bg-primary/15 text-primary dark:bg-primary/25 font-bold border-r-2 border-primary rounded-r-none',
     activeDot: 'bg-primary scale-125',
   },
+  // إدارة المخازن وحركاتها (الكهرماني الدافئ)
+  amber: {
+    rootIcon: 'text-amber-500 dark:text-amber-400',
+    iconContainer: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400',
+    groupOpenHeader: 'bg-amber-50/70 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
+    activeGroupHeader: 'text-amber-600 dark:text-amber-400 font-bold',
+    subContainer: 'bg-amber-50/40 dark:bg-amber-950/30 border-r-2 border-amber-500/50',
+    subHeaderColor: 'text-amber-700 dark:text-amber-300',
+    activeSubLink:
+      'bg-amber-100/90 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200 font-bold border-r-2 border-amber-500 rounded-r-none',
+    activeDot: 'bg-amber-500 scale-125',
+  },
   // البيانات الأساسية والتهيئة (السماوي الهادئ)
   sky: {
     rootIcon: 'text-sky-500 dark:text-sky-400',
@@ -321,7 +333,7 @@ const filteredNavLinks = computed(() => {
   return cleanedRoot
 })
 
-const openGroups = ref([])
+const openGroups = ref(['المبيعات والمشتريات'])
 
 const toggleGroup = (groupName) => {
   if (openGroups.value.includes(groupName)) {
@@ -372,5 +384,23 @@ const handleLogout = async () => {
 }
 .nav-group-button:hover {
   @apply bg-surface-ground text-text-primary;
+}
+
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--color-surface-border) / 0.65) transparent;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: rgb(var(--color-surface-border) / 0.6);
+  border-radius: 9999px;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(var(--color-primary) / 0.65);
 }
 </style>

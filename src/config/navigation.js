@@ -5,14 +5,8 @@ import {
   BanknotesIcon,
   DocumentChartBarIcon,
   Cog6ToothIcon,
-  DocumentTextIcon,
   ShoppingCartIcon,
-  ShoppingBagIcon,
   ReceiptRefundIcon,
-  AdjustmentsHorizontalIcon,
-  ArrowsRightLeftIcon,
-  ScissorsIcon,
-  CalendarDaysIcon,
   ArchiveBoxIcon,
 } from '@heroicons/vue/24/outline'
 
@@ -23,11 +17,11 @@ import {
  */
 export const navigationConfig = [
   // ==========================================================================
-  // الكتلة الأولى: العمليات والمدخلات اليومية (Daily Operations)
+  // الكتلة الأولى: الرئيسية والعمليات اليومية (Daily Operations)
   // ==========================================================================
   {
     type: 'header',
-    name: 'العمليات والمدخلات اليومية',
+    name: 'الرئيسية والعمليات اليومية',
   },
   {
     name: 'لوحة التحكم',
@@ -37,75 +31,76 @@ export const navigationConfig = [
     theme: 'primary',
   },
   {
-    name: 'فواتير المبيعات',
-    routeName: 'SalesList',
+    name: 'المبيعات والمشتريات',
     icon: ShoppingCartIcon,
-    permission: 'sale.view',
     theme: 'primary',
+    children: [
+      {
+        name: 'فواتير المبيعات',
+        routeName: 'SalesList',
+        permission: 'sale.view',
+      },
+      {
+        name: 'السدادات والأقساط',
+        routeName: 'InstallmentsList',
+        permission: 'installment.view',
+        requiresSetting: 'sales_enable_installments',
+      },
+      {
+        name: 'فواتير المشتريات',
+        routeName: 'PurchasesList',
+        permission: 'purchase.view',
+      },
+    ],
   },
   {
-    name: 'السدادات والأقساط',
-    routeName: 'InstallmentsList',
-    icon: CalendarDaysIcon,
-    permission: 'installment.view',
-    requiresSetting: 'sales_enable_installments',
-    theme: 'primary',
-  },
-  {
-    name: 'فواتير المشتريات',
-    routeName: 'PurchasesList',
-    icon: ShoppingBagIcon,
-    permission: 'purchase.view',
-    theme: 'primary',
-  },
-  {
-    name: 'أذونات التفكيك والتجزئة',
-    routeName: 'DisassemblyList',
-    icon: ScissorsIcon,
-    permission: 'disassembly.view',
-    theme: 'primary',
-  },
-  {
-    name: 'سندات الصرف',
-    routeName: 'PaymentVouchersList',
-    icon: ReceiptRefundIcon,
-    permission: 'payment_voucher.view',
-    theme: 'primary',
-  },
-  {
-    name: 'سندات القبض',
-    routeName: 'ReceiptVouchersList',
-    icon: ReceiptRefundIcon,
-    permission: 'receipt_voucher.view',
-    theme: 'primary',
-  },
-  {
-    name: 'بضاعة أول المدة',
-    routeName: 'OpeningStocksList',
+    name: 'إدارة المخازن',
     icon: ArchiveBoxIcon,
-    permission: 'opening_stock.view',
-    theme: 'primary',
+    theme: 'amber',
+    children: [
+      {
+        name: 'التحويلات بين المخازن',
+        routeName: 'StockTransfersList',
+        permission: 'stock_transfer.view',
+      },
+      {
+        name: 'التسويات الجردية',
+        routeName: 'StockAdjustmentsList',
+        permission: 'stock_adjustment.view',
+      },
+      {
+        name: 'أذونات التفكيك والتجزئة',
+        routeName: 'DisassemblyList',
+        permission: 'disassembly.view',
+      },
+      {
+        name: 'بضاعة أول المدة',
+        routeName: 'OpeningStocksList',
+        permission: 'opening_stock.view',
+      },
+    ],
   },
   {
-    name: 'التسويات الجردية',
-    routeName: 'StockAdjustmentsList',
-    icon: AdjustmentsHorizontalIcon,
-    permission: 'stock_adjustment.view',
-    theme: 'primary',
-  },
-  {
-    name: 'التحويلات بين المخازن',
-    routeName: 'StockTransfersList',
-    icon: ArrowsRightLeftIcon,
-    permission: 'stock_transfer.view',
-    theme: 'primary',
-  },
-  {
-    name: 'كشف الحساب المساعد',
-    routeName: 'SubLedgerReport',
-    icon: DocumentTextIcon,
-    permission: 'report.sub_ledger',
-    theme: 'primary',
+    name: 'السندات والحركات المالية',
+    icon: ReceiptRefundIcon,
+    theme: 'emerald',
+    children: [
+      {
+        name: 'سندات القبض',
+        routeName: 'ReceiptVouchersList',
+        permission: 'receipt_voucher.view',
+      },
+      {
+        name: 'سندات الصرف',
+        routeName: 'PaymentVouchersList',
+        permission: 'payment_voucher.view',
+      },
+      {
+        name: 'كشف الحساب المساعد',
+        routeName: 'SubLedgerReport',
+        permission: 'report.sub_ledger',
+      },
+    ],
   },
 
   // ==========================================================================
