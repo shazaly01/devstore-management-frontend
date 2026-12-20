@@ -133,7 +133,12 @@ export const navigationConfig = [
       {
         name: 'العملة وسياسات التسعير',
         routeName: 'PricingView',
-        permission: 'pricing.view',
+        permission: [
+          'pricing.bulk-reprice',
+          'pricing.view-radar',
+          'pricing.rollback',
+          'pricing.manage-exchange-rates',
+        ],
       },
       {
         name: 'دليل الأصناف والخدمات',

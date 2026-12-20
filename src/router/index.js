@@ -164,7 +164,14 @@ const routes = [
         path: 'pricing',
         name: 'PricingView',
         component: PricingView,
-        meta: { permission: 'pricing.view' },
+        meta: {
+          permission: [
+            'pricing.bulk-reprice',
+            'pricing.view-radar',
+            'pricing.rollback',
+            'pricing.manage-exchange-rates',
+          ],
+        },
       },
       {
         path: 'customers',

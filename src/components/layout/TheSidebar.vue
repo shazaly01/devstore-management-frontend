@@ -266,12 +266,20 @@ const isNavItemEnabledBySetting = (item) => {
   return Boolean(settingStore.get(item.requiresSetting, false))
 }
 
+const hasNavPermission = (permission) => {
+  if (!permission) return true
+  if (Array.isArray(permission)) {
+    return permission.some((perm) => authStore.can(perm))
+  }
+  return authStore.can(permission)
+}
+
 const filteredNavLinks = computed(() => {
   const filterChildren = (children) => {
     const rawFiltered = children.filter((child) => {
       if (child.type === 'header') return true
       if (!isNavItemEnabledBySetting(child)) return false
-      return authStore.can(child.permission)
+      return hasNavPermission(child.permission)
     })
 
     const cleanedChildren = []

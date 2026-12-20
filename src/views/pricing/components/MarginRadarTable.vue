@@ -31,6 +31,17 @@
           </div>
 
           <AppButton
+            v-if="canReprice"
+            type="button"
+            variant="primary"
+            @click="$emit('reprice-category', selectedCategory)"
+            :disabled="isLoading || items.length === 0"
+            class="text-xs"
+          >
+            معالجة عبر التسعير
+          </AppButton>
+
+          <AppButton
             type="button"
             variant="secondary"
             @click="$emit('refresh')"
@@ -47,7 +58,7 @@
     <AppCard>
       <AppTable
         :headers="tableHeaders"
-        :items="filteredItems"
+        :items="items"
         :is-loading="isLoading"
         :row-clickable="false"
       >
@@ -122,9 +133,19 @@
 
         <!-- سياسة التسعير -->
         <template #cell-pricing_policy="{ item }">
-          <span class="text-xs text-text-muted">
-            {{ item.pricing_policy || 'افتراضي' }}
+          <span class="text-xs text-text-secondary">
+            {{ translatePricingPolicy(item.pricing_policy) }}
           </span>
+        </template>
+
+        <!-- إجراء سريع -->
+        <template #cell-actions="{ item }">
+          <RouterLink
+            :to="{ name: 'ItemEdit', params: { id: item.item_id } }"
+            class="inline-flex items-center px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-surface-ground text-primary border border-surface-border hover:bg-primary/10 transition-colors"
+          >
+            تعديل الصنف
+          </RouterLink>
         </template>
       </AppTable>
     </AppCard>
@@ -143,9 +164,10 @@ const props = defineProps({
   items: { type: Array, default: () => [] },
   categories: { type: Array, default: () => [] },
   isLoading: { type: Boolean, default: false },
+  canReprice: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['filter-change', 'refresh'])
+const emit = defineEmits(['filter-change', 'refresh', 'reprice-category'])
 
 const selectedCategory = ref(null)
 
@@ -156,16 +178,18 @@ const categoryOptions = computed(() => {
   }))
 })
 
-const filteredItems = computed(() => {
-  if (!selectedCategory.value) {
-    return props.items
-  }
-  return props.items.filter((i) => i.category_id === Number(selectedCategory.value))
+const negativeMarginCount = computed(() => {
+  return props.items.filter((i) => i.is_negative_margin).length
 })
 
-const negativeMarginCount = computed(() => {
-  return props.items.filter((i) => i.is_negative_margin || i.current_margin_percentage <= 0).length
-})
+const translatePricingPolicy = (policy) => {
+  const map = {
+    manual: 'تسعير يدوي مستقل',
+    auto_indexed: 'تلقائي مرتبط بالصرف',
+    phased: 'تسعير مرحلي',
+  }
+  return map[policy] || 'يدوي'
+}
 
 const tableHeaders = [
   { key: 'item_info', label: 'الصنف' },
@@ -176,6 +200,7 @@ const tableHeaders = [
   { key: 'min_margin_percentage', label: 'الحد الأدنى' },
   { key: 'margin_gap_percentage', label: 'مقدار العجز (الفجوة)' },
   { key: 'pricing_policy', label: 'سياسة التسعير' },
+  { key: 'actions', label: 'إجراء', class: 'text-left' },
 ]
 
 const handleCategoryFilter = () => {

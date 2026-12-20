@@ -34,7 +34,10 @@
       </div>
 
       <!-- أزرار الإجراءات وشارة التغييرات -->
-      <div class="flex items-center gap-2 self-end sm:self-auto">
+      <div
+        v-if="activeTab !== 'danger'"
+        class="flex items-center gap-2 self-end sm:self-auto"
+      >
         <span
           v-if="isDirty"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-warning/15 text-warning border border-warning/30 rounded-lg text-[10px] font-bold animate-pulse"
@@ -134,10 +137,37 @@
             {{ currentTabItems(tab.key).length }}
           </span>
         </button>
+
+        <!-- تبويب منطقة الخطر (مرئي فقط لصاحب صلاحية setting.reset أو Super Admin) -->
+        <button
+          v-if="canResetSystem"
+          type="button"
+          @click="activeTab = 'danger'"
+          class="h-10 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap cursor-pointer"
+          :class="
+            activeTab === 'danger'
+              ? 'bg-danger text-white shadow-sm'
+              : 'bg-surface-card hover:bg-danger/10 text-danger border border-danger/35'
+          "
+        >
+          <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
+            />
+          </svg>
+          <span>منطقة الخطر</span>
+        </button>
       </div>
+
+      <!-- لوحة تصفير النظام المعزولة داخل تبويب منطقة الخطر -->
+      <SystemResetPanel v-if="activeTab === 'danger' && canResetSystem" />
 
       <!-- بطاقات الحقول للتبويب النشط -->
       <div
+        v-else
         class="p-4 bg-surface-section rounded-xl border border-surface-border shadow-xs space-y-4"
       >
         <div class="border-b border-surface-border pb-2.5">
@@ -185,12 +215,17 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useAuthStore } from '@/stores/authStore'
 import { useSettingStore } from '@/stores/settingStore'
 import { useToast } from 'vue-toastification'
 import SettingFieldRenderer from './components/SettingFieldRenderer.vue'
+import SystemResetPanel from './components/SystemResetPanel.vue'
 
+const authStore = useAuthStore()
 const settingStore = useSettingStore()
 const toast = useToast()
+
+const canResetSystem = computed(() => authStore.can('setting.reset'))
 
 const activeTab = ref('general')
 const localValues = ref({})

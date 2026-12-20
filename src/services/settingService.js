@@ -55,6 +55,24 @@ export default {
   },
 
   /**
+   * معاينة أعداد السجلات التي ستُحذف أو تُصفَّر قبل تنفيذ التصفير
+   * @param {'transactions_only'|'full'} mode
+   */
+  previewSystemReset(mode) {
+    return apiClient.get(`${resource}/reset/preview`, {
+      params: { mode },
+    })
+  },
+
+  /**
+   * تنفيذ عملية تصفير النظام بعد التحقق الثلاثي والنسخ الاحتياطي الإجباري
+   * @param {{ mode: 'transactions_only'|'full', password: string, confirmation_phrase: string }} payload
+   */
+  executeSystemReset(payload) {
+    return apiClient.post(`${resource}/reset`, payload)
+  },
+
+  /**
    * بناء الرابط المباشر لعرض شعار الشركة مع معامل كسر الكاش عند التحديث
    */
   getLogoUrl(logoPath) {

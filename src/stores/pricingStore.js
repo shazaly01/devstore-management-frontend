@@ -5,6 +5,7 @@ import pricingService from '@/services/pricingService'
 export const usePricingStore = defineStore('pricing', () => {
   // --- State ---
   const previewItems = ref([])
+  const previewMeta = ref(null)
   const foreignCostPreviewItems = ref([])
   const radarItems = ref([])
   const batches = ref([])
@@ -38,6 +39,7 @@ export const usePricingStore = defineStore('pricing', () => {
     try {
       const response = await pricingService.preview(payload)
       previewItems.value = response.data.data || response.data
+      previewMeta.value = response.data.meta || null
       return previewItems.value
     } catch (err) {
       if (err.response?.status === 422) {
@@ -61,6 +63,7 @@ export const usePricingStore = defineStore('pricing', () => {
     try {
       const response = await pricingService.apply(payload)
       previewItems.value = []
+      previewMeta.value = null
       return response.data
     } catch (err) {
       if (err.response?.status === 422) {
@@ -228,10 +231,30 @@ export const usePricingStore = defineStore('pricing', () => {
   }
 
   /**
+   * تفريغ جدول معاينة التسعير الجماعي فقط
+   */
+  function clearBulkPreview() {
+    previewItems.value = []
+    previewMeta.value = null
+    validationErrors.value = null
+    error.value = null
+  }
+
+  /**
+   * تفريغ جدول معاينة التكلفة الأجنبية فقط
+   */
+  function clearForeignCostPreview() {
+    foreignCostPreviewItems.value = []
+    validationErrors.value = null
+    error.value = null
+  }
+
+  /**
    * تفريغ جداول المعاينة وتفاصيل الدفعة المحددة
    */
   function clearPreview() {
     previewItems.value = []
+    previewMeta.value = null
     foreignCostPreviewItems.value = []
     currentBatch.value = null
     validationErrors.value = null
@@ -240,6 +263,7 @@ export const usePricingStore = defineStore('pricing', () => {
 
   return {
     previewItems,
+    previewMeta,
     foreignCostPreviewItems,
     radarItems,
     batches,
@@ -259,6 +283,8 @@ export const usePricingStore = defineStore('pricing', () => {
     applyForeignCost,
     fetchRadar,
     fetchHistory,
+    clearBulkPreview,
+    clearForeignCostPreview,
     clearPreview,
   }
 })

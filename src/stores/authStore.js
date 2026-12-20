@@ -81,6 +81,24 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
+    /**
+     * تحديث بيانات المستخدم الحالي من السيرفر (لإزالة أي روابط أو أرصدة قديمة بعد تصفير النظام)
+     */
+    async refreshCurrentUser() {
+      if (!this.token) return null
+      try {
+        const response = await apiClient.get('/user')
+        if (response.data) {
+          this.user = response.data
+          localStorage.setItem('user', JSON.stringify(response.data))
+        }
+        return this.user
+      } catch (error) {
+        console.error('فشل تحديث بيانات المستخدم الحالي:', error)
+        return null
+      }
+    },
+
     async logout() {
       try {
         // محاولة استدعاء الـ API لتسجيل الخروج من السيرفر

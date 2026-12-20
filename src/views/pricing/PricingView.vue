@@ -17,7 +17,10 @@
           :key="curr.id"
           class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-surface-border bg-surface-section shadow-xs"
         >
-          <div class="w-2 h-2 rounded-full bg-success"></div>
+          <div
+            class="w-2 h-2 rounded-full"
+            :class="curr.latest_exchange_rate ? 'bg-success' : 'bg-warning'"
+          ></div>
           <span class="text-xs font-semibold text-text-secondary"
             >{{ curr.name }} ({{ curr.code }}):</span
           >
@@ -29,7 +32,7 @@
         </div>
 
         <AppButton
-          v-if="authStore.can('pricing.manage_exchange_rates')"
+          v-if="canManageExchangeRates"
           type="button"
           variant="secondary"
           @click="isExchangeRateModalOpen = true"
@@ -48,13 +51,43 @@
       </div>
     </div>
 
-    <!-- 2. أزرار التبويبات الرئيسية (Tabbed Navigation) -->
-    <div class="border-b border-surface-border">
-      <nav class="flex space-x-6 space-x-reverse" aria-label="Tabs">
-        <!-- تبويب (1): إعادة التسعير الجماعي -->
+    <!-- شريط توجيهي لطيف يظهر بعد تحديث سعر الصرف مباشرة -->
+    <div
+      v-if="recentRatePrompt && canBulkReprice"
+      class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 px-4 py-3 rounded-xl border border-success/30 bg-success/10 text-xs"
+    >
+      <div class="text-text-primary">
+        تم تحديث سعر صرف <strong>{{ recentRatePrompt.name }}</strong> إلى
+        <strong class="font-mono text-success">{{ formatNumber(recentRatePrompt.rate) }}</strong>
+        ومزامنته مع فلاتر المعاينة تلقائياً.
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <AppButton
+          type="button"
+          size="sm"
+          variant="success"
+          @click="previewUpdatedCurrency"
+        >
+          معاينة أصناف {{ recentRatePrompt.code }} الآن
+        </AppButton>
         <button
           type="button"
-          @click="activeTab = 'bulk'"
+          @click="recentRatePrompt = null"
+          class="px-2 py-1 text-text-muted hover:text-text-primary cursor-pointer"
+        >
+          إغلاق
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. أزرار التبويبات الرئيسية (Tabbed Navigation) -->
+    <div class="border-b border-surface-border overflow-x-auto">
+      <nav class="flex space-x-6 space-x-reverse whitespace-nowrap" aria-label="Tabs">
+        <!-- تبويب (1): إعادة التسعير الجماعي -->
+        <button
+          v-if="canBulkReprice"
+          type="button"
+          @click="switchTab('bulk')"
           :class="[
             'pb-3 px-1 text-sm font-bold border-b-2 transition-all flex items-center gap-2 cursor-pointer',
             activeTab === 'bulk'
@@ -81,8 +114,9 @@
 
         <!-- تبويب (2): تأصيل وتهيئة التكلفة الأجنبية -->
         <button
+          v-if="canBulkReprice"
           type="button"
-          @click="activeTab = 'foreign_cost'"
+          @click="switchTab('foreign_cost')"
           :class="[
             'pb-3 px-1 text-sm font-bold border-b-2 transition-all flex items-center gap-2 cursor-pointer',
             activeTab === 'foreign_cost'
@@ -109,6 +143,7 @@
 
         <!-- تبويب (3): رادار تآكل الهوامش -->
         <button
+          v-if="canViewRadar"
           type="button"
           @click="switchTab('radar')"
           :class="[
@@ -137,6 +172,7 @@
 
         <!-- تبويب (4): أرشيف مجموعات التسعير والتراجع -->
         <button
+          v-if="canViewHistory"
           type="button"
           @click="switchTab('history')"
           :class="[
@@ -162,30 +198,70 @@
     <!-- 3. المحتوى المتغير للتبويبات -->
 
     <!-- تبويب (1): محرك إعادة التسعير الجماعي -->
-    <div v-show="activeTab === 'bulk'" class="space-y-6">
+    <div v-if="canBulkReprice" v-show="activeTab === 'bulk'" class="space-y-6">
       <BulkRepriceFilter
+        ref="bulkFilterRef"
         :categories="categories"
         :currencies="currencies"
         :is-loading="pricingStore.loading"
         :validation-errors="pricingStore.validationErrors"
+        :latest-rate-update="latestRateUpdate"
         @preview="handlePreview"
         @reset="handleResetPreview"
       />
 
+      <!-- تنبيه واضح إذا كانت جميع الأصناف مستبعدة لعدم ربطها بالعملة المختارة -->
+      <div
+        v-if="
+          previewItems.length === 0 &&
+          !pricingStore.loading &&
+          previewMeta &&
+          (previewMeta.excluded_no_foreign_cost_items > 0 ||
+            previewMeta.excluded_other_currency_items > 0 ||
+            previewMeta.excluded_by_policy_items > 0)
+        "
+        class="p-6 rounded-xl border border-warning/40 bg-warning/10 text-right space-y-3"
+      >
+        <h3 class="text-sm font-bold text-text-primary">
+          لم تظهر أصناف للمعاينة لأن النظام حماك من خلط العملات
+        </h3>
+        <ul class="text-xs text-text-secondary space-y-1 list-disc pr-5">
+          <li v-if="previewMeta.excluded_no_foreign_cost_items > 0">
+            تم استبعاد <strong>{{ previewMeta.excluded_no_foreign_cost_items }}</strong> صنف غير مربوط
+            بعملة أجنبية أو بدون تكلفة أجنبية مسجلة.
+          </li>
+          <li v-if="previewMeta.excluded_other_currency_items > 0">
+            تم استبعاد <strong>{{ previewMeta.excluded_other_currency_items }}</strong> صنف مرتبط
+            بعملة أجنبية مختلفة عن العملة المختارة.
+          </li>
+          <li v-if="previewMeta.excluded_by_policy_items > 0">
+            تم استبعاد <strong>{{ previewMeta.excluded_by_policy_items }}</strong> صنف بسبب فلتر
+            سياسة التسعير المختار.
+          </li>
+        </ul>
+        <div v-if="previewMeta.excluded_no_foreign_cost_items > 0" class="pt-1">
+          <AppButton type="button" size="sm" @click="switchTab('foreign_cost')">
+            الانتقال إلى تبويب تثبيت تكلفة العملة للأصناف
+          </AppButton>
+        </div>
+      </div>
+
       <BulkRepriceTable
         v-if="previewItems.length > 0"
         :preview-data="previewItems"
+        :preview-meta="previewMeta"
         :is-loading="pricingStore.loading"
         :is-saving="isApplying"
-        :selected-currency-id="appliedCriteria.currency_id"
-        :selected-exchange-rate="appliedCriteria.exchange_rate"
-        :selected-category-id="appliedCriteria.category_id"
+        :applied-criteria="appliedCriteria"
+        :categories="categories"
+        :currencies="currencies"
         @apply="handleApplyPricing"
         @cancel="handleResetPreview"
+        @go-foreign-cost="switchTab('foreign_cost')"
       />
 
       <div
-        v-else-if="!pricingStore.loading"
+        v-else-if="!pricingStore.loading && !previewMeta"
         class="p-12 text-center rounded-xl border-2 border-dashed border-surface-border bg-surface-ground/30"
       >
         <div
@@ -203,18 +279,19 @@
         <h3 class="text-base font-bold text-text-primary">جدول المعاينة جاهز</h3>
         <p class="text-xs text-text-muted mt-1 max-w-md mx-auto">
           قم بتحديد معيار إعادة التسعير (سعر الصرف، النسبة، أو هامش الربح) من الشريط أعلاه واضغط على
-          "معاينة الأسعار المقترحة" لمراجعة التعديلات واعتمادها.
+          "معاينة الأسعار المقترحة" لمراجعة التعديلات واعتمادها بأمان.
         </p>
       </div>
     </div>
 
     <!-- تبويب (2): تأصيل وتهيئة التكلفة بالعملة الأجنبية -->
-    <div v-show="activeTab === 'foreign_cost'" class="space-y-6">
+    <div v-if="canBulkReprice" v-show="activeTab === 'foreign_cost'" class="space-y-6">
       <ForeignCostFilter
         :categories="categories"
         :currencies="currencies"
         :is-loading="pricingStore.loading"
         :validation-errors="pricingStore.validationErrors"
+        :latest-rate-update="latestRateUpdate"
         @preview="handleForeignCostPreview"
         @reset="handleResetForeignCostPreview"
       />
@@ -226,6 +303,7 @@
         :is-saving="isApplyingForeignCost"
         :selected-currency-id="appliedForeignCriteria.currency_id"
         :selected-exchange-rate="appliedForeignCriteria.exchange_rate"
+        :currencies="currencies"
         @apply="handleApplyForeignCost"
         @cancel="handleResetForeignCostPreview"
       />
@@ -249,24 +327,26 @@
         <h3 class="text-base font-bold text-text-primary">أداة تأصيل التكلفة الأجنبية جاهزة</h3>
         <p class="text-xs text-text-muted mt-1 max-w-md mx-auto">
           اختر طريقة الاحتساب وسعر الصرف المرجعي واضغط على "توليد ومطابقة التكاليف" لحساب التكلفة
-          بالعملة الأجنبية لكافة الأصناف دفعة واحدة.
+          بالعملة الأجنبية وربطها بالأصناف دون المساس بأسعار البيع الحالية.
         </p>
       </div>
     </div>
 
     <!-- تبويب (3): رادار تآكل الهوامش -->
-    <div v-show="activeTab === 'radar'">
+    <div v-if="canViewRadar" v-show="activeTab === 'radar'">
       <MarginRadarTable
         :items="radarItems"
         :categories="categories"
         :is-loading="pricingStore.loading"
+        :can-reprice="canBulkReprice"
         @filter-change="loadRadarData"
-        @refresh="loadRadarData"
+        @refresh="loadRadarData(activeRadarFilters)"
+        @reprice-category="handleRepriceFromRadar"
       />
     </div>
 
     <!-- تبويب (4): أرشيف المجموعات وسجل التراجع -->
-    <div v-show="activeTab === 'history'">
+    <div v-if="canViewHistory" v-show="activeTab === 'history'">
       <PriceHistoryTable
         :batches="batches"
         :pagination="batchesPagination"
@@ -302,7 +382,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
 
@@ -327,13 +407,32 @@ const pricingStore = usePricingStore()
 const exchangeRateStore = useExchangeRateStore()
 const categoryStore = useCategoryStore()
 
-const { previewItems, foreignCostPreviewItems, radarItems, batches, batchesPagination } =
-  storeToRefs(pricingStore)
+const {
+  previewItems,
+  previewMeta,
+  foreignCostPreviewItems,
+  radarItems,
+  batches,
+  batchesPagination,
+} = storeToRefs(pricingStore)
 
 const { currencies } = storeToRefs(exchangeRateStore)
 const { categories } = storeToRefs(categoryStore)
 
-const activeTab = ref('bulk')
+const canBulkReprice = computed(() => authStore.can('pricing.bulk-reprice'))
+const canViewRadar = computed(() => authStore.can('pricing.view-radar'))
+const canViewHistory = computed(() => authStore.can('pricing.bulk-reprice'))
+const canManageExchangeRates = computed(() => authStore.can('pricing.manage-exchange-rates'))
+
+const resolveInitialTab = () => {
+  if (canBulkReprice.value) return 'bulk'
+  if (canViewRadar.value) return 'radar'
+  if (canViewHistory.value) return 'history'
+  return 'bulk'
+}
+
+const activeTab = ref(resolveInitialTab())
+const bulkFilterRef = ref(null)
 const isExchangeRateModalOpen = ref(false)
 const isRollbackModalOpen = ref(false)
 const selectedRollbackBatch = ref(null)
@@ -341,18 +440,31 @@ const isApplying = ref(false)
 const isApplyingForeignCost = ref(false)
 const isRollingBack = ref(false)
 
-const appliedCriteria = ref({
+const radarLoaded = ref(false)
+const radarDirty = ref(false)
+const batchesLoaded = ref(false)
+const batchesDirty = ref(false)
+const activeRadarFilters = ref({})
+const activeBatchesFilters = ref({})
+const latestRateUpdate = ref(null)
+const recentRatePrompt = ref(null)
+
+const defaultAppliedCriteria = () => ({
   category_id: null,
+  criterion_type: 'exchange_rate',
   currency_id: null,
   exchange_rate: null,
+  rounding_rule: 'none',
+  update_cost: true,
+  update_item_margins: false,
 })
+
+const appliedCriteria = ref(defaultAppliedCriteria())
 
 const appliedForeignCriteria = ref({
   currency_id: null,
   exchange_rate: null,
 })
-
-const activeBatchesFilters = ref({})
 
 const activeForeignCurrencies = computed(() => {
   return (currencies.value || []).filter((c) => !c.is_default && c.is_active)
@@ -360,23 +472,36 @@ const activeForeignCurrencies = computed(() => {
 
 const switchTab = (tab) => {
   activeTab.value = tab
-  if (tab === 'radar' && radarItems.value.length === 0) {
-    loadRadarData()
-  } else if (tab === 'history' && batches.value.length === 0) {
+  if (tab === 'radar' && (!radarLoaded.value || radarDirty.value)) {
+    loadRadarData(activeRadarFilters.value)
+  } else if (tab === 'history' && (!batchesLoaded.value || batchesDirty.value)) {
     loadBatchesData(1)
   }
 }
 
 const loadRadarData = (filters = {}) => {
-  pricingStore.fetchRadar(filters).catch(() => {
-    toast.error('حدث خطأ أثناء جلب بيانات رادار الهوامش.')
-  })
+  activeRadarFilters.value = filters
+  pricingStore
+    .fetchRadar(filters)
+    .then(() => {
+      radarLoaded.value = true
+      radarDirty.value = false
+    })
+    .catch(() => {
+      toast.error('حدث خطأ أثناء جلب بيانات رادار الهوامش.')
+    })
 }
 
 const loadBatchesData = (page = 1) => {
-  pricingStore.fetchBatches(page, activeBatchesFilters.value).catch(() => {
-    toast.error('حدث خطأ أثناء تحميل أرشيف مجموعات التسعير.')
-  })
+  pricingStore
+    .fetchBatches(page, activeBatchesFilters.value)
+    .then(() => {
+      batchesLoaded.value = true
+      batchesDirty.value = false
+    })
+    .catch(() => {
+      toast.error('حدث خطأ أثناء تحميل أرشيف مجموعات التسعير.')
+    })
 }
 
 const handleBatchesFilter = (filters) => {
@@ -384,20 +509,35 @@ const handleBatchesFilter = (filters) => {
   loadBatchesData(1)
 }
 
+const markRadarAndHistoryStale = () => {
+  radarDirty.value = true
+  batchesDirty.value = true
+  if (activeTab.value === 'radar' && canViewRadar.value) {
+    loadRadarData(activeRadarFilters.value)
+  }
+  if (activeTab.value === 'history' && canViewHistory.value) {
+    loadBatchesData(1)
+  }
+}
+
 // معالجات التسعير الجماعي
 const handlePreview = async (payload) => {
   appliedCriteria.value = {
     category_id: payload.category_id || null,
+    criterion_type: payload.criterion_type || 'exchange_rate',
     currency_id: payload.currency_id || null,
     exchange_rate: payload.exchange_rate || null,
+    rounding_rule: payload.rounding_rule || 'none',
+    update_cost: payload.update_cost !== undefined ? Boolean(payload.update_cost) : true,
+    update_item_margins: Boolean(payload.update_item_margins),
   }
 
   try {
     const items = await pricingStore.fetchPreview(payload)
     if (items.length === 0) {
-      toast.info('لم يتم العثور على أصناف تطابق معايير التسعير المحددة.')
+      toast.info('لم يتم العثور على أصناف مطابقة لمعايير التسعير والعملة المحددة.')
     } else {
-      toast.success(`تم احتساب مقترحات الأسعار بنجاح لـ (${items.length}) صنف.`)
+      toast.success(`تم احتساب مقترحات الأسعار بنجاح لـ (${items.length}) وحدة.`)
     }
   } catch (err) {
     if (err.response?.status !== 422) {
@@ -407,12 +547,8 @@ const handlePreview = async (payload) => {
 }
 
 const handleResetPreview = () => {
-  pricingStore.clearPreview()
-  appliedCriteria.value = {
-    category_id: null,
-    currency_id: null,
-    exchange_rate: null,
-  }
+  pricingStore.clearBulkPreview()
+  appliedCriteria.value = defaultAppliedCriteria()
 }
 
 const handleApplyPricing = async (payload) => {
@@ -423,13 +559,19 @@ const handleApplyPricing = async (payload) => {
       category_id: appliedCriteria.value.category_id || payload.category_id || null,
     }
     const response = await pricingStore.applyReprice(repricePayload)
-    toast.success(response.message || 'تم اعتماد وتطبيق مجموعة الأسعار الجديدة بنجاح!')
+    const marginsNote =
+      response.updated_margins_count > 0
+        ? ` (وتحديث هوامش ${response.updated_margins_count} صنف)`
+        : ''
+    toast.success(
+      `${response.message || 'تم اعتماد وتطبيق الأسعار الجديدة بنجاح!'}${marginsNote}`,
+    )
     handleResetPreview()
-    if (activeTab.value === 'history') {
-      loadBatchesData(1)
-    }
+    markRadarAndHistoryStale()
   } catch (err) {
-    if (err.response?.status !== 422) {
+    if (err.response?.status === 422) {
+      toast.error(pricingStore.error || 'لم يتم تنفيذ أي تعديل، راجع البيانات المحددة.')
+    } else {
       toast.error(pricingStore.error || 'حدث خطأ أثناء حفظ وتطبيق مجموعة الأسعار.')
     }
   } finally {
@@ -447,7 +589,7 @@ const handleForeignCostPreview = async (payload) => {
   try {
     const items = await pricingStore.fetchForeignCostPreview(payload)
     if (items.length === 0) {
-      toast.info('جميع الأصناف مؤصلة مسبقاً أو لا توجد أصناف تطابق الشروط.')
+      toast.info('جميع الوحدات مؤصلة مسبقاً أو لا توجد أصناف تطابق الشروط.')
     } else {
       toast.success(`تم توليد واحتساب التكاليف الأجنبية لـ (${items.length}) وحدة.`)
     }
@@ -459,7 +601,7 @@ const handleForeignCostPreview = async (payload) => {
 }
 
 const handleResetForeignCostPreview = () => {
-  pricingStore.clearPreview()
+  pricingStore.clearForeignCostPreview()
   appliedForeignCriteria.value = {
     currency_id: null,
     exchange_rate: null,
@@ -470,8 +612,9 @@ const handleApplyForeignCost = async (payload) => {
   isApplyingForeignCost.value = true
   try {
     const response = await pricingStore.applyForeignCost(payload)
-    toast.success(response.message || 'تم تثبيت التكلفة الأجنبية لكافة الأصناف بنجاح!')
+    toast.success(response.message || 'تم تثبيت التكلفة الأجنبية للأصناف المحددة بنجاح!')
     handleResetForeignCostPreview()
+    radarDirty.value = true
   } catch (err) {
     if (err.response?.status !== 422) {
       toast.error(pricingStore.error || 'حدث خطأ أثناء حفظ التكلفة الأجنبية.')
@@ -495,11 +638,10 @@ const handleConfirmRollback = async (payload) => {
     )
     isRollbackModalOpen.value = false
     selectedRollbackBatch.value = null
+    radarDirty.value = true
     loadBatchesData(batchesPagination.value?.current_page || 1)
   } catch (err) {
-    if (err.response?.status !== 422) {
-      toast.error(pricingStore.error || 'فشلت عملية التراجع عن مجموعة التسعير.')
-    }
+    toast.error(pricingStore.error || 'فشلت عملية التراجع عن مجموعة التسعير.')
   } finally {
     isRollingBack.value = false
   }
@@ -510,10 +652,53 @@ const handleSaveExchangeRate = async (payload) => {
     const res = await exchangeRateStore.createExchangeRate(payload)
     toast.success(res.message || 'تم تحديث وتسجيل سعر الصرف بنجاح.')
     isExchangeRateModalOpen.value = false
+
+    const updatedCurrency = currencies.value.find(
+      (c) => Number(c.id) === Number(payload.currency_id),
+    )
+    latestRateUpdate.value = {
+      currency_id: Number(payload.currency_id),
+      rate: Number(payload.rate),
+      timestamp: Date.now(),
+    }
+
+    if (updatedCurrency) {
+      recentRatePrompt.value = {
+        currency_id: Number(payload.currency_id),
+        name: updatedCurrency.name,
+        code: updatedCurrency.code,
+        rate: Number(payload.rate),
+      }
+    }
+
+    radarDirty.value = true
+    if (activeTab.value === 'radar' && canViewRadar.value) {
+      loadRadarData(activeRadarFilters.value)
+    }
   } catch (err) {
     if (err.response?.status !== 422) {
       toast.error(exchangeRateStore.error || 'حدث خطأ أثناء تسجيل سعر الصرف.')
     }
+  }
+}
+
+const previewUpdatedCurrency = async () => {
+  if (!recentRatePrompt.value) return
+  const target = { ...recentRatePrompt.value }
+  recentRatePrompt.value = null
+  activeTab.value = 'bulk'
+  await nextTick()
+  if (bulkFilterRef.value?.applyCurrencyAndPreview) {
+    bulkFilterRef.value.applyCurrencyAndPreview(target.currency_id, target.rate)
+  }
+}
+
+const handleRepriceFromRadar = async (categoryId) => {
+  if (!canBulkReprice.value) return
+  activeTab.value = 'bulk'
+  await nextTick()
+  if (bulkFilterRef.value?.applyCategoryFilter) {
+    bulkFilterRef.value.applyCategoryFilter(categoryId || null)
   }
 }
 
@@ -528,5 +713,10 @@ const formatNumber = (val) => {
 onMounted(() => {
   exchangeRateStore.fetchCurrencies().catch(() => {})
   categoryStore.fetchCategories(1, { per_page: 1000 }).catch(() => {})
+  if (activeTab.value === 'radar' && canViewRadar.value) {
+    loadRadarData()
+  } else if (activeTab.value === 'history' && canViewHistory.value) {
+    loadBatchesData(1)
+  }
 })
 </script>

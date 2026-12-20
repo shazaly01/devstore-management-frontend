@@ -30,8 +30,8 @@
           :show-clear="false"
         />
         <p class="text-[11px] text-text-muted mt-1">
-          * (تلقائي مرتبط بالصرف): يتيح تحديث أسعار بيع هذا الصنف آلياً في شاشة تحديث الأسعار بمجرد
-          تغير الصرف.
+          * (تلقائي مرتبط بسعر الصرف): يتيح تحديث سعر البيع تلقائياً عند اعتماد فاتورة مشتريات،
+          ويمكن فلترة هذه الأصناف وحدها في شاشة تحديث أسعار البيع.
         </p>
         <div
           v-if="itemStore.validationErrors && itemStore.validationErrors.pricing_policy"
@@ -75,7 +75,8 @@
           </span>
         </div>
         <p class="text-[11px] text-text-muted mt-1">
-          * يمنع نظام نقاط البيع والفواتير من منح خصومات تتجاوز هذا الهامش لحماية الأرباح.
+          * يُستخدم في فواتير المشتريات لمنع اعتماد هامش أقل من المطلوب، وفي كاشف الأصناف الخاسرة
+          (رادار الهوامش) للتنبيه المبكر.
         </p>
         <div
           v-if="itemStore.validationErrors && itemStore.validationErrors.min_margin_percentage"
@@ -128,6 +129,7 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { useItemStore } from '@/stores/itemStore'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppInput from '@/components/ui/AppInput.vue'
@@ -140,11 +142,16 @@ const props = defineProps({
 const emit = defineEmits(['update:formState', 'clear-error'])
 const itemStore = useItemStore()
 
-const pricingPolicies = [
-  { id: 'manual', name: 'تسعير يدوي مستقل' },
-  { id: 'auto_indexed', name: 'تلقائي مرتبط بسعر الصرف' },
-  { id: 'phased', name: 'تسعير مرحلي / شرائح' },
-]
+const pricingPolicies = computed(() => {
+  const options = [
+    { id: 'manual', name: 'تسعير يدوي مستقل' },
+    { id: 'auto_indexed', name: 'تلقائي مرتبط بسعر الصرف' },
+  ]
+  if (props.formState.pricing_policy === 'phased') {
+    options.push({ id: 'phased', name: 'تسعير مرحلي / شرائح (قديم)' })
+  }
+  return options
+})
 
 const roundingRules = [
   { id: 'none', name: 'بدون تقريب (الكسور المباشرة)' },

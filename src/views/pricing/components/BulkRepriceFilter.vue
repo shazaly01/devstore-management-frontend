@@ -61,6 +61,9 @@
             required
             @change="onCurrencySelected"
           />
+          <p class="text-[11px] text-primary mt-1 font-medium">
+            محصور بالأصناف المرتبطة بهذه العملة فقط لمنع خلط العملات.
+          </p>
           <div v-if="validationErrors?.currency_id">
             <p
               v-for="(error, index) in validationErrors.currency_id"
@@ -83,6 +86,9 @@
             required
             @update:model-value="clearBackendError('exchange_rate')"
           />
+          <p v-if="selectedCurrencyMissingRate" class="text-[11px] text-warning mt-1 font-semibold">
+            لا يوجد سعر صرف مسجل لهذه العملة بعد — أدخله يدوياً أو حدّثه من الأعلى.
+          </p>
           <div v-if="validationErrors?.exchange_rate">
             <p
               v-for="(error, index) in validationErrors.exchange_rate"
@@ -117,18 +123,21 @@
           </div>
         </div>
 
-        <!-- د. هامش الربح المخصص (اختياري لسعر الصرف وتضخم التكلفة) -->
+        <!-- د. هامش الربح الموحد المؤقت (اختياري لسعر الصرف وتضخم التكلفة) -->
         <div v-if="form.criterion_type === 'exchange_rate' || form.criterion_type === 'percentage'">
           <AppInput
             id="reprice-profit-margin"
             type="number"
             step="0.1"
             min="0"
-            label="هامش ربح مخصص (%) (اختياري)"
+            label="هامش ربح موحّد (اختياري)"
             v-model="form.profit_margin"
-            placeholder="افتراضي: هامش كل صنف"
+            placeholder="اتركه فارغاً لاحترام هامش كل صنف"
             @input="clearBackendError('profit_margin')"
           />
+          <p v-if="form.profit_margin !== ''" class="text-[11px] text-warning mt-1 font-medium">
+            سيُستخدم للحسبة فقط ما لم تفعّل خيار حفظ الهامش في البطاقات بالأسفل.
+          </p>
           <div v-if="validationErrors?.profit_margin">
             <p
               v-for="(error, index) in validationErrors.profit_margin"
@@ -186,6 +195,66 @@
             </p>
           </div>
         </div>
+
+        <!-- 5. فلتر سياسة التسعير -->
+        <div>
+          <AppDropdown
+            id="reprice-policy"
+            label="نطاق سياسة التسعير"
+            v-model="form.pricing_policy"
+            :options="policyOptions"
+            placeholder="كل الأصناف"
+            :show-clear="false"
+          />
+        </div>
+      </div>
+
+      <!-- خيارات الأمان الواضحة عند التطبيق -->
+      <div
+        class="p-3 rounded-xl bg-surface-ground/50 border border-surface-border grid grid-cols-1 md:grid-cols-2 gap-3"
+      >
+        <label
+          v-if="form.criterion_type !== 'target_margin'"
+          class="flex items-start gap-2.5 cursor-pointer select-none"
+        >
+          <input
+            type="checkbox"
+            v-model="form.update_cost"
+            class="mt-0.5 rounded border-surface-border text-primary focus:ring-primary w-4 h-4 cursor-pointer"
+          />
+          <div class="text-xs leading-relaxed">
+            <span class="font-bold text-text-primary block">تحديث التكلفة المحلية مع سعر البيع</span>
+            <span class="text-[11px] text-text-muted">
+              عند إلغاء التحديد سيتم تعديل سعر البيع فقط وتبقى التكلفة المحلية المسجلة كما هي.
+            </span>
+          </div>
+        </label>
+
+        <label class="flex items-start gap-2.5 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            v-model="form.update_item_margins"
+            class="mt-0.5 rounded border-surface-border text-warning focus:ring-warning w-4 h-4 cursor-pointer"
+          />
+          <div class="text-xs leading-relaxed">
+            <span
+              class="font-bold block"
+              :class="form.update_item_margins ? 'text-warning' : 'text-text-primary'"
+            >
+              حفظ الهامش الجديد كهامش دائم في بطاقات الأصناف
+            </span>
+            <span
+              class="text-[11px] block"
+              :class="form.update_item_margins ? 'text-warning font-medium' : 'text-text-muted'"
+            >
+              {{
+                form.update_item_margins
+                  ? 'تنبيه: سيستبدل الهامش الفردي المسجل لكل صنف مشمول (يمكن استعادته عبر التراجع).'
+                  : 'موصى به: اتركه غير محدد لحماية الهوامش الفردية القديمة للأصناف.'
+              }}
+            </span>
+          </div>
+        </label>
       </div>
 
       <!-- أزرار الإجراءات -->
@@ -235,6 +304,7 @@ const props = defineProps({
   currencies: { type: Array, default: () => [] },
   isLoading: { type: Boolean, default: false },
   validationErrors: { type: Object, default: null },
+  latestRateUpdate: { type: Object, default: null },
 })
 
 const emit = defineEmits(['preview', 'reset'])
@@ -246,12 +316,19 @@ const criterionOptions = [
 ]
 
 const roundingOptions = [
+  { id: 'item_default', name: 'حسب قاعدة تقريب كل صنف' },
   { id: 'none', name: 'بدون تقريب (القيمة الفعلية)' },
   { id: 'nearest_50', name: 'لأقرب 50 وحدة نقدية' },
   { id: 'nearest_100', name: 'لأقرب 100 وحدة نقدية' },
   { id: 'nearest_500', name: 'لأقرب 500 وحدة نقدية' },
-  { id: 'psychological_90', name: 'تسعير نفسي (ينتهي بـ .90)' },
-  { id: 'psychological_900', name: 'تسعير نفسي (ينتهي بـ .900)' },
+  { id: 'psychological_90', name: 'تسعير نفسي (ينتهي بـ 90)' },
+  { id: 'psychological_900', name: 'تسعير نفسي (ينتهي بـ 900)' },
+]
+
+const policyOptions = [
+  { id: 'all', name: 'كل الأصناف ضمن النطاق' },
+  { id: 'auto_indexed', name: 'المرتبطة تلقائياً بالصرف فقط' },
+  { id: 'manual', name: 'التسعير اليدوي فقط' },
 ]
 
 const defaultForm = () => ({
@@ -262,7 +339,10 @@ const defaultForm = () => ({
   percentage: '',
   profit_margin: '',
   target_margin: '',
-  rounding_rule: 'none',
+  rounding_rule: 'item_default',
+  pricing_policy: 'all',
+  update_cost: true,
+  update_item_margins: false,
 })
 
 const form = ref(defaultForm())
@@ -281,11 +361,21 @@ const currencyOptions = computed(() => {
   }))
 })
 
+const selectedCurrencyMissingRate = computed(() => {
+  if (!form.value.currency_id || form.value.criterion_type !== 'exchange_rate') return false
+  const selected = props.currencies.find((c) => Number(c.id) === Number(form.value.currency_id))
+  return Boolean(selected && !selected.latest_exchange_rate)
+})
+
 const onCurrencySelected = (currencyId) => {
   clearBackendError('currency_id')
-  const selected = props.currencies.find((c) => c.id === currencyId)
+  clearBackendError('exchange_rate')
+  const selected = props.currencies.find((c) => Number(c.id) === Number(currencyId))
   if (selected && selected.latest_exchange_rate) {
     form.value.exchange_rate = selected.latest_exchange_rate.rate
+  } else {
+    // تصفير السعر السابق حتى لا يُضرب سعر الصنف بعملة أخرى بالخطأ
+    form.value.exchange_rate = ''
   }
 }
 
@@ -297,6 +387,11 @@ const handleCriterionChange = (newType) => {
       form.value.currency_id = nonDefault.id
       onCurrencySelected(nonDefault.id)
     }
+  }
+  if (newType === 'target_margin') {
+    form.value.update_cost = false
+  } else {
+    form.value.update_cost = true
   }
 }
 
@@ -311,11 +406,16 @@ const handlePreviewSubmit = () => {
     category_id: form.value.category_id ? Number(form.value.category_id) : null,
     criterion_type: form.value.criterion_type,
     rounding_rule: form.value.rounding_rule,
+    pricing_policy: form.value.pricing_policy || 'all',
+    update_cost:
+      form.value.criterion_type === 'target_margin' ? false : Boolean(form.value.update_cost),
+    update_item_margins: Boolean(form.value.update_item_margins),
   }
 
   if (form.value.criterion_type === 'exchange_rate') {
     payload.currency_id = form.value.currency_id ? Number(form.value.currency_id) : null
     payload.exchange_rate = form.value.exchange_rate ? Number(form.value.exchange_rate) : null
+    payload.only_linked_currency = true
     if (form.value.profit_margin !== '') {
       payload.profit_margin = Number(form.value.profit_margin)
     }
@@ -334,8 +434,33 @@ const handlePreviewSubmit = () => {
 
 const resetFilters = () => {
   form.value = defaultForm()
+  if (props.currencies.length > 0) {
+    const foreign = props.currencies.find((c) => !c.is_default) || props.currencies[0]
+    if (foreign) {
+      form.value.currency_id = foreign.id
+      onCurrencySelected(foreign.id)
+    }
+  }
   emit('reset')
 }
+
+const applyCurrencyAndPreview = (currencyId, rate) => {
+  form.value.criterion_type = 'exchange_rate'
+  form.value.currency_id = Number(currencyId)
+  form.value.exchange_rate = Number(rate)
+  form.value.update_cost = true
+  handlePreviewSubmit()
+}
+
+const applyCategoryFilter = (categoryId) => {
+  form.value.category_id = categoryId ? Number(categoryId) : null
+  handlePreviewSubmit()
+}
+
+defineExpose({
+  applyCurrencyAndPreview,
+  applyCategoryFilter,
+})
 
 watch(
   () => props.currencies,
@@ -353,5 +478,18 @@ watch(
     }
   },
   { immediate: true },
+)
+
+watch(
+  () => props.latestRateUpdate,
+  (update) => {
+    if (!update) return
+    if (
+      form.value.criterion_type === 'exchange_rate' &&
+      Number(form.value.currency_id) === Number(update.currency_id)
+    ) {
+      form.value.exchange_rate = update.rate
+    }
+  },
 )
 </script>

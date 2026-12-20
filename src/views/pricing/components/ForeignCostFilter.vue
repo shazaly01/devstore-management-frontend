@@ -82,6 +82,9 @@
             required
             @update:model-value="clearBackendError('exchange_rate')"
           />
+          <p v-if="selectedCurrencyMissingRate" class="text-[11px] text-warning mt-1 font-semibold">
+            لا يوجد سعر صرف مسجل لهذه العملة بعد — أدخله يدوياً أو حدّثه من الأعلى.
+          </p>
           <div v-if="validationErrors?.exchange_rate">
             <p
               v-for="(error, index) in validationErrors.exchange_rate"
@@ -206,14 +209,15 @@ const props = defineProps({
   currencies: { type: Array, default: () => [] },
   isLoading: { type: Boolean, default: false },
   validationErrors: { type: Object, default: null },
+  latestRateUpdate: { type: Object, default: null },
 })
 
 const emit = defineEmits(['preview', 'reset'])
 
 const methodOptions = [
   { id: 'from_cost_rate', name: 'تحويل مباشر من التكلفة الحالية وسعر الصرف' },
-  { id: 'reverse_from_price_margin', name: 'هندسة عكسية من سعر البيع وهامش الربح' },
-  { id: 'ratio_from_price', name: 'تحديد كنسبة مئوية من سعر البيع' },
+  { id: 'reverse_from_price_margin', name: 'هندسة عكسية من سعر البيع ونسبة الربح على التكلفة' },
+  { id: 'ratio_from_price', name: 'تحديد كنسبة خصم من سعر البيع' },
 ]
 
 const defaultForm = () => ({
@@ -242,11 +246,21 @@ const currencyOptions = computed(() => {
   }))
 })
 
+const selectedCurrencyMissingRate = computed(() => {
+  if (!form.value.currency_id) return false
+  const selected = props.currencies.find((c) => Number(c.id) === Number(form.value.currency_id))
+  return Boolean(selected && !selected.latest_exchange_rate)
+})
+
 const onCurrencySelected = (currencyId) => {
   clearBackendError('currency_id')
-  const selected = props.currencies.find((c) => c.id === currencyId)
+  clearBackendError('exchange_rate')
+  const selected = props.currencies.find((c) => Number(c.id) === Number(currencyId))
   if (selected && selected.latest_exchange_rate) {
     form.value.exchange_rate = selected.latest_exchange_rate.rate
+  } else {
+    // تصفير سعر الصرف السابق لمنع ترحيل سعر عملة أخرى بالخطأ
+    form.value.exchange_rate = ''
   }
 }
 
@@ -281,6 +295,13 @@ const handlePreviewSubmit = () => {
 
 const resetFilters = () => {
   form.value = defaultForm()
+  if (props.currencies.length > 0) {
+    const foreign = props.currencies.find((c) => !c.is_default) || props.currencies[0]
+    if (foreign) {
+      form.value.currency_id = foreign.id
+      onCurrencySelected(foreign.id)
+    }
+  }
   emit('reset')
 }
 
@@ -296,5 +317,15 @@ watch(
     }
   },
   { immediate: true },
+)
+
+watch(
+  () => props.latestRateUpdate,
+  (update) => {
+    if (!update) return
+    if (Number(form.value.currency_id) === Number(update.currency_id)) {
+      form.value.exchange_rate = update.rate
+    }
+  },
 )
 </script>

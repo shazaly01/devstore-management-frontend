@@ -96,6 +96,13 @@
             />
           </div>
         </div>
+        <p
+          v-if="isForeignCurrency && selectedCurrencyMissingRate && !customExchangeRate"
+          class="text-[11px] text-warning font-semibold"
+        >
+          تنبيه: لا يوجد سعر صرف مسجل لـ ({{ selectedCurrencyInfo?.name }}) بعد — يتم استخدام القيمة
+          1 مؤقتاً. أدخل سعر الصرف يدوياً أو سجّله من شاشة العملة وسياسات التسعير.
+        </p>
       </div>
 
       <!-- 4. كبسولة التسعير التبادلي المزدوج (أجنبي ⇄ محلي) وهامش وسعر البيع -->
@@ -483,6 +490,18 @@ const selectedCurrencyInfo = computed(() => {
 
 const isForeignCurrency = computed(() => {
   return !!selectedCurrencyInfo.value
+})
+
+const selectedCurrencyMissingRate = computed(() => {
+  if (!props.formState.purchase_currency_id) return false
+  const curr = currencyStore.currencies.find((c) => c.id === props.formState.purchase_currency_id)
+  if (!curr) return false
+  return !(
+    curr.latest_exchange_rate?.rate ||
+    curr.latestExchangeRate?.rate ||
+    curr.exchange_rate ||
+    curr.rate
+  )
 })
 
 const activeExchangeRate = computed(() => {

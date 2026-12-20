@@ -313,6 +313,7 @@
                     <th class="p-3">السعر المعتمد</th>
                     <th class="p-3">التكلفة السابقة</th>
                     <th class="p-3">التكلفة الجديدة</th>
+                    <th class="p-3">الهامش بالبطاقة</th>
                     <th class="p-3">نسبة التغيير</th>
                   </tr>
                 </thead>
@@ -340,6 +341,19 @@
                     </td>
                     <td class="p-3 font-semibold text-text-primary">
                       {{ detail.new_cost !== null ? formatNumber(detail.new_cost) : '-' }}
+                    </td>
+                    <td class="p-3 text-[11px]">
+                      <span
+                        v-if="
+                          detail.old_profit_margin !== null &&
+                          detail.new_profit_margin !== null
+                        "
+                        class="text-warning font-bold"
+                      >
+                        {{ formatNumber(detail.old_profit_margin) }}% &larr;
+                        {{ formatNumber(detail.new_profit_margin) }}%
+                      </span>
+                      <span v-else class="text-text-muted">لم يتغير</span>
                     </td>
                     <td class="p-3">
                       <span
