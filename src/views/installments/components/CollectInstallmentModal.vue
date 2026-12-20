@@ -7,29 +7,29 @@
     @click.self="closeModal"
   >
     <div
-      class="relative w-full max-w-lg bg-surface-card rounded-2xl border border-surface-border shadow-2xl overflow-hidden text-right font-sans animate-scale-in"
+      class="relative w-full max-w-lg bg-surface-section rounded-2xl border border-surface-border border-t-4 border-t-primary shadow-2xl overflow-hidden text-right font-sans animate-scale-in"
     >
       <!-- الترويسة -->
       <div
-        class="px-4 py-3 bg-surface-header border-b border-surface-border flex items-center justify-between"
+        class="px-4 sm:px-5 py-3 bg-surface-header border-b border-surface-border flex items-center justify-between"
       >
-        <div class="flex items-center gap-2">
-          <span class="w-2 h-4 rounded-full bg-primary inline-block"></span>
-          <h2 class="text-sm font-black text-text-primary">تحصيل دفعة وإصدار سند قبض</h2>
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-5 rounded-full bg-primary inline-block shrink-0"></span>
+          <h2 class="text-sm sm:text-base font-black text-text-primary">تحصيل دفعة وإصدار سند قبض</h2>
         </div>
 
         <button
           type="button"
           @click="closeModal"
           :disabled="installmentStore.collecting"
-          class="p-1 text-text-muted hover:text-text-primary rounded-lg transition-colors cursor-pointer"
+          class="p-1.5 text-text-muted hover:text-text-primary hover:bg-surface-card/80 rounded-lg transition-colors cursor-pointer"
           title="إغلاق (Esc)"
         >
-          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path
               stroke-linecap="round"
               stroke-linejoin="round"
-              stroke-width="2"
+              stroke-width="2.2"
               d="M6 18L18 6M6 6l12 12"
             />
           </svg>
@@ -37,47 +37,47 @@
       </div>
 
       <!-- ملخص القسط المستهدف -->
-      <div class="p-4 space-y-3.5">
+      <div class="p-4 sm:p-5 space-y-3.5">
         <div
-          class="p-3 rounded-xl bg-surface-ground border border-surface-border space-y-2 text-xs"
+          class="p-3 rounded-xl bg-surface-ground/75 border border-surface-border/90 shadow-inner space-y-2.5 text-xs"
         >
           <div class="flex items-center justify-between gap-2">
             <div>
-              <span class="text-[10px] font-bold text-text-muted block">العميل المدين</span>
-              <span class="font-black text-text-primary text-sm">
+              <span class="text-[11px] font-medium text-text-muted block mb-0.5">العميل المدين</span>
+              <span class="font-bold text-text-primary text-sm">
                 {{ installment.customer_name || 'غير محدد' }}
               </span>
             </div>
 
             <div class="text-left">
-              <span class="text-[10px] font-bold text-text-muted block">الفاتورة / القسط</span>
-              <span class="font-mono font-black text-primary">
+              <span class="text-[11px] font-medium text-text-muted block mb-0.5">الفاتورة / القسط</span>
+              <span class="font-mono tabular-nums font-bold text-primary">
                 {{ installment.invoice_number }} • {{ installment.label }}
               </span>
             </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-2 pt-2 border-t border-surface-border/70 text-center">
-            <div class="p-1.5 rounded-lg bg-surface-card border border-surface-border/60">
-              <span class="text-[10px] text-text-muted block">تاريخ الاستحقاق</span>
+          <div class="grid grid-cols-3 gap-2 pt-2.5 border-t border-surface-border/60 text-center">
+            <div class="p-1.5 rounded-lg bg-surface-section border border-surface-border/70">
+              <span class="text-[11px] font-medium text-text-muted block">تاريخ الاستحقاق</span>
               <span
-                class="font-mono font-bold text-xs"
+                class="font-mono tabular-nums font-bold text-xs"
                 :class="installment.is_overdue ? 'text-danger' : 'text-text-primary'"
               >
                 {{ installment.due_date }}
               </span>
             </div>
 
-            <div class="p-1.5 rounded-lg bg-surface-card border border-surface-border/60">
-              <span class="text-[10px] text-text-muted block">قيمة القسط</span>
-              <span class="font-mono font-bold text-xs text-text-primary">
+            <div class="p-1.5 rounded-lg bg-surface-section border border-surface-border/70">
+              <span class="text-[11px] font-medium text-text-muted block">قيمة القسط</span>
+              <span class="font-mono tabular-nums font-bold text-xs text-text-primary">
                 {{ formatCurrency(installment.amount) }}
               </span>
             </div>
 
-            <div class="p-1.5 rounded-lg bg-warning/10 border border-warning/30">
-              <span class="text-[10px] text-warning font-bold block">المتبقي للتحصيل</span>
-              <span class="font-mono font-black text-xs text-warning">
+            <div class="p-1.5 rounded-lg bg-warning/10 border border-warning/35">
+              <span class="text-[11px] font-semibold text-warning/90 block">المتبقي للتحصيل</span>
+              <span class="font-mono tabular-nums font-black text-xs text-warning">
                 {{ formatCurrency(installment.remaining_amount) }}
               </span>
             </div>
@@ -85,38 +85,76 @@
         </div>
 
         <!-- نموذج التحصيل -->
-        <form @submit.prevent="handleSubmit" class="space-y-3">
+        <form @submit.prevent="handleSubmit" class="space-y-3.5">
           <!-- طريقة التحصيل + التاريخ -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-[11px] font-bold text-text-secondary mb-1">
+              <label class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5 pr-0.5">
                 طريقة التحصيل <span class="text-danger">*</span>
               </label>
-              <select
-                v-model="form.payment_method"
-                @change="handlePaymentMethodChange"
-                class="w-full h-9 px-3 bg-surface-ground border border-surface-border rounded-lg text-xs font-bold text-text-primary focus:border-primary focus:outline-none cursor-pointer"
-                required
+              <div
+                class="relative w-full h-10 bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 rounded-lg flex items-center shadow-inner transition-all duration-200 hover:border-primary/60 focus-within:bg-surface-section focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
               >
-                <option value="bank">بنكي (حساب مصرفي / بنكك)</option>
-                <option value="cash">نقدي (خزينة)</option>
-              </select>
-              <p v-if="getError('payment_method')" class="text-danger text-[10px] font-bold mt-0.5">
+                <span
+                  class="absolute right-3 inset-y-0 flex items-center text-primary pointer-events-none z-10"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2"
+                      d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
+                    />
+                  </svg>
+                </span>
+
+                <select
+                  v-model="form.payment_method"
+                  @change="handlePaymentMethodChange"
+                  class="block w-full h-full pr-9 pl-8 bg-transparent text-text-primary focus:outline-none text-sm font-bold appearance-none cursor-pointer"
+                  required
+                >
+                  <option value="bank" class="bg-surface-section text-text-primary">
+                    بنكي (حساب مصرفي / بنكك)
+                  </option>
+                  <option value="cash" class="bg-surface-section text-text-primary">
+                    نقدي (خزينة)
+                  </option>
+                </select>
+
+                <span
+                  class="absolute left-3 inset-y-0 flex items-center text-text-muted pointer-events-none"
+                >
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      stroke-width="2.2"
+                      d="M19 9l-7 7-7-7"
+                    />
+                  </svg>
+                </span>
+              </div>
+              <p v-if="getError('payment_method')" class="text-danger text-[10px] font-bold mt-1 pr-0.5">
                 {{ getError('payment_method') }}
               </p>
             </div>
 
             <div>
-              <label class="block text-[11px] font-bold text-text-secondary mb-1">
+              <label class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5 pr-0.5">
                 تاريخ التحصيل <span class="text-danger">*</span>
               </label>
-              <input
-                type="date"
-                v-model="form.payment_date"
-                class="w-full h-9 px-3 bg-surface-ground border border-surface-border rounded-lg font-mono font-bold text-xs text-text-primary focus:border-primary focus:outline-none cursor-pointer"
-                required
-              />
-              <p v-if="getError('payment_date')" class="text-danger text-[10px] font-bold mt-0.5">
+              <div
+                class="relative w-full h-10 bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 rounded-lg flex items-center shadow-inner transition-all duration-200 hover:border-primary/60 focus-within:bg-surface-section focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+              >
+                <input
+                  type="date"
+                  v-model="form.payment_date"
+                  class="block w-full h-full px-3 bg-transparent text-text-primary focus:outline-none text-sm font-mono font-bold text-right cursor-pointer"
+                  required
+                />
+              </div>
+              <p v-if="getError('payment_date')" class="text-danger text-[10px] font-bold mt-1 pr-0.5">
                 {{ getError('payment_date') }}
               </p>
             </div>
@@ -124,83 +162,150 @@
 
           <!-- الخزينة أو الحساب البنكي المستلم -->
           <div>
-            <label class="block text-[11px] font-bold text-text-secondary mb-1">
-              {{ form.payment_method === 'cash' ? 'الخزينة المستلمة' : 'الحساب البنكي المستلم' }}
-              <span class="text-danger">*</span>
-            </label>
-            <div
-              v-if="form.payment_method === 'cash' && authStore.isTreasuryLocked"
-              class="relative w-full h-9 px-3 bg-surface-ground/75 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none cursor-not-allowed"
-              title="الخزينة مثبتة لهذا المستخدم ولا يمكن تغييرها"
-            >
-              <span class="truncate">{{ lockedTreasuryName }}</span>
-              <span class="text-[10px] text-text-muted font-medium shrink-0">مثبتة للمستخدم</span>
+            <div class="flex items-center justify-between gap-2 mb-1.5 pr-0.5">
+              <label class="text-xs font-semibold text-text-muted tracking-wide">
+                {{ form.payment_method === 'cash' ? 'الخزينة المستلمة' : 'الحساب البنكي المستلم' }}
+                <span class="text-danger">*</span>
+              </label>
+              <span
+                v-if="isFundAccountLocked"
+                class="text-[11px] text-text-muted font-medium shrink-0"
+              >
+                {{ form.payment_method === 'cash' ? 'مثبتة للمستخدم' : 'مثبت للمستخدم' }}
+              </span>
             </div>
             <div
-              v-else-if="form.payment_method === 'bank' && authStore.isBankLocked"
-              class="relative w-full h-9 px-3 bg-surface-ground/75 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none cursor-not-allowed"
-              title="الحساب البنكي مثبت لهذا المستخدم ولا يمكن تغييره"
+              class="relative w-full h-10 rounded-lg flex items-center transition-all duration-200 overflow-hidden"
+              :class="
+                isFundAccountLocked
+                  ? 'bg-surface-ground/50 border border-dashed border-surface-border cursor-not-allowed'
+                  : 'bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 shadow-inner hover:border-primary/60 focus-within:bg-surface-section focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20'
+              "
             >
-              <span class="truncate">{{ lockedBankName }}</span>
-              <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
-            </div>
-            <div
-              v-else
-              class="relative w-full h-9 bg-surface-ground border border-surface-border rounded-lg flex items-center px-1 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
-            >
-              <TreasuriesDropdown
-                v-if="form.payment_method === 'cash'"
-                id="collect-treasury-id"
-                v-model="selectedFundId"
-                label=""
-                variant="sales"
-                class="w-full bg-transparent modal-embedded-dropdown"
-              />
-              <BanksDropdown
-                v-else
-                id="collect-bank-id"
-                v-model="selectedFundId"
-                label=""
-                variant="sales"
-                class="w-full bg-transparent modal-embedded-dropdown"
-              />
+              <span
+                class="absolute right-3 inset-y-0 flex items-center pointer-events-none z-10"
+                :class="isFundAccountLocked ? 'text-text-muted' : 'text-primary'"
+              >
+                <svg
+                  v-if="isFundAccountLocked"
+                  class="w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                  />
+                </svg>
+                <svg
+                  v-else-if="form.payment_method === 'bank'"
+                  class="w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M3 10h18M5 10v8m4-8v8m6-8v8m4-8v8M2 20h20M12 3L2 8h20L12 3z"
+                  />
+                </svg>
+                <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
+                  />
+                </svg>
+              </span>
+
+              <div
+                v-if="form.payment_method === 'cash' && authStore.isTreasuryLocked"
+                class="w-full h-full pr-9 pl-3 flex items-center select-none cursor-not-allowed"
+                title="الخزينة مثبتة لهذا المستخدم ولا يمكن تغييرها"
+              >
+                <span class="text-sm font-bold text-text-primary truncate">{{
+                  lockedTreasuryName
+                }}</span>
+              </div>
+              <div
+                v-else-if="form.payment_method === 'bank' && authStore.isBankLocked"
+                class="w-full h-full pr-9 pl-3 flex items-center select-none cursor-not-allowed"
+                title="الحساب البنكي مثبت لهذا المستخدم ولا يمكن تغييره"
+              >
+                <span class="text-sm font-bold text-text-primary truncate">{{
+                  lockedBankName
+                }}</span>
+              </div>
+              <div v-else class="w-full h-full pr-9 pl-1 flex items-center">
+                <TreasuriesDropdown
+                  v-if="form.payment_method === 'cash'"
+                  id="collect-treasury-id"
+                  v-model="selectedFundId"
+                  label=""
+                  variant="sales"
+                  class="w-full bg-transparent modal-embedded-dropdown"
+                />
+                <BanksDropdown
+                  v-else
+                  id="collect-bank-id"
+                  v-model="selectedFundId"
+                  label=""
+                  variant="sales"
+                  class="w-full bg-transparent modal-embedded-dropdown"
+                />
+              </div>
             </div>
             <p
               v-if="getError('treasury_id') || getError('bank_id')"
-              class="text-danger text-[10px] font-bold mt-0.5"
+              class="text-danger text-[10px] font-bold mt-1 pr-0.5"
             >
               {{ getError('treasury_id') || getError('bank_id') }}
             </p>
           </div>
 
           <!-- المبلغ المحصّل -->
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label for="collect-amount" class="text-[11px] font-black text-text-primary">
+          <div class="border-t border-surface-border/60 pt-3.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap mb-1.5 pr-0.5">
+              <label
+                for="collect-amount"
+                class="text-xs font-semibold text-text-muted tracking-wide"
+              >
                 المبلغ المحصّل <span class="text-danger">*</span>
               </label>
               <button
                 type="button"
                 @click="fillFullRemaining"
-                class="text-[10px] font-bold text-primary hover:underline cursor-pointer"
+                class="text-[11px] font-bold text-primary hover:underline cursor-pointer"
               >
                 تحصيل كامل المتبقي ({{ formatCurrency(installment.remaining_amount) }})
               </button>
             </div>
 
             <div
-              class="relative w-full h-10 bg-primary/10 border border-primary/40 rounded-xl flex items-center px-2.5 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25"
+              class="relative w-full h-12 bg-primary/10 border border-primary/45 rounded-xl flex items-center gap-3 px-3.5 shadow-inner transition-all duration-200 hover:border-primary focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25"
             >
               <AppCurrencyInput
                 id="collect-amount"
                 v-model="form.amount"
                 :precision="2"
                 variant="sales"
-                input-class="h-9 !px-1 !text-left !font-mono !font-black !text-base !text-primary"
+                placeholder="0.00"
+                input-class="h-10 !px-1 !text-right !font-mono !tabular-nums !font-extrabold !text-xl !text-primary placeholder:!font-normal placeholder:!text-text-muted/55"
                 required
               />
+              <span
+                class="shrink-0 text-xs font-bold text-primary bg-primary/15 border border-primary/30 px-2.5 py-1 rounded-md select-none"
+              >
+                {{ DEFAULT_CURRENCY }}
+              </span>
             </div>
-            <p v-if="getError('amount')" class="text-danger text-[10px] font-bold mt-0.5">
+            <p v-if="getError('amount')" class="text-danger text-[10px] font-bold mt-1 pr-0.5">
               {{ getError('amount') }}
             </p>
           </div>
@@ -230,7 +335,7 @@
 
           <!-- مندوب التحصيل (يظهر فقط عند تفعيل نظام المناديب) -->
           <div v-if="settingStore.isRepresentativesEnabled">
-            <label class="block text-[11px] font-bold text-text-secondary mb-1">
+            <label class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5 pr-0.5">
               مندوب التحصيل (اختياري)
             </label>
             <SalesRepresentativesDropdown
@@ -251,7 +356,7 @@
             </div>
             <p
               v-if="getError('sales_representative_id')"
-              class="text-danger text-[10px] font-bold mt-0.5"
+              class="text-danger text-[10px] font-bold mt-1 pr-0.5"
             >
               {{ getError('sales_representative_id') }}
             </p>
@@ -259,17 +364,24 @@
 
           <!-- ملاحظات السند -->
           <div>
-            <label for="collect-notes" class="block text-[11px] font-bold text-text-secondary mb-1">
+            <label
+              for="collect-notes"
+              class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5 pr-0.5"
+            >
               ملاحظات سند القبض (اختياري)
             </label>
-            <textarea
-              id="collect-notes"
-              v-model="form.notes"
-              rows="2"
-              placeholder="مثال: سداد دفعة عبر بنكك إشعار رقم..."
-              class="w-full p-2.5 bg-surface-ground border border-surface-border rounded-lg text-xs text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none resize-none"
-            ></textarea>
-            <p v-if="getError('notes')" class="text-danger text-[10px] font-bold mt-0.5">
+            <div
+              class="relative w-full bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 rounded-lg p-2.5 shadow-inner transition-all duration-200 hover:border-primary/60 focus-within:bg-surface-section focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+            >
+              <textarea
+                id="collect-notes"
+                v-model="form.notes"
+                rows="2"
+                placeholder="مثال: سداد دفعة عبر بنكك إشعار رقم..."
+                class="block w-full min-h-[54px] bg-transparent text-text-primary focus:outline-none text-sm font-medium leading-relaxed placeholder:text-text-muted/60 placeholder:font-normal resize-none text-right"
+              ></textarea>
+            </div>
+            <p v-if="getError('notes')" class="text-danger text-[10px] font-bold mt-1 pr-0.5">
               {{ getError('notes') }}
             </p>
           </div>
@@ -313,7 +425,7 @@ import { useBankStore } from '@/stores/bankStore'
 import { useInstallmentStore } from '@/stores/installmentStore'
 import { useSettingStore } from '@/stores/settingStore'
 import { useSalesRepresentativeStore } from '@/stores/salesRepresentativeStore'
-import { formatCurrency } from '@/utils/formatters'
+import { formatCurrency, DEFAULT_CURRENCY } from '@/utils/formatters'
 import { useToast } from 'vue-toastification'
 
 import TreasuriesDropdown from '@/components/forms/TreasuriesDropdown.vue'
@@ -380,6 +492,13 @@ const previewCollectionCommission = computed(() => {
   const rate = Number(selectedCollectorRepObj.value.commission_rate || 0)
   const amt = Math.max(0, Number(form.value.amount || 0))
   return rate > 0 && amt > 0 ? Math.round(amt * (rate / 100) * 100) / 100 : 0
+})
+
+const isFundAccountLocked = computed(() => {
+  return (
+    (form.value.payment_method === 'cash' && authStore.isTreasuryLocked) ||
+    (form.value.payment_method === 'bank' && authStore.isBankLocked)
+  )
 })
 
 const lockedTreasuryName = computed(() => {
@@ -572,6 +691,15 @@ const handleSubmit = async () => {
   animation: scaleIn 0.15s ease-out forwards;
 }
 
+:global(.dark input[type='date']::-webkit-calendar-picker-indicator) {
+  filter: invert(1);
+}
+
+input[type='date']::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.6;
+}
+
 :deep(.modal-embedded-dropdown .p-dropdown),
 :deep(.modal-embedded-dropdown [data-pc-name='dropdown']),
 :deep(.modal-embedded-dropdown [data-pc-section='root']),
@@ -581,14 +709,13 @@ const handleSubmit = async () => {
   border: none !important;
   box-shadow: none !important;
   outline: none !important;
-  height: 36px !important;
-  min-height: 36px !important;
+  height: 38px !important;
+  min-height: 38px !important;
 }
 
 :deep(.modal-embedded-dropdown .p-dropdown-label),
 :deep(.modal-embedded-dropdown [data-pc-section='input']) {
-  font-size: 0.75rem !important;
-  font-weight: 700 !important;
+  font-size: 0.875rem !important;
   padding: 0 0.25rem !important;
   display: flex !important;
   align-items: center !important;

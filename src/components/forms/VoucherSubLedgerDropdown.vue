@@ -1,18 +1,49 @@
 <!--src/components/forms/VoucherSubLedgerDropdown.vue-->
 <template>
   <div class="relative w-full">
-    <!-- عنوان الحقل -->
-    <label v-if="label" class="block text-xs font-bold text-text-secondary mb-1.5 pr-1">
-      {{ label }}
-    </label>
+    <!-- عنوان الحقل مع عرض الرصيد اللحظي بجانبه عند الاختيار -->
+    <div v-if="label || (props.subLedgerId && currentSelectedBalance !== null)" class="flex items-center justify-between gap-2 flex-wrap mb-1.5 pr-0.5">
+      <label v-if="label" class="text-xs font-semibold text-text-muted tracking-wide">
+        {{ label }} <span v-if="required" class="text-danger">*</span>
+      </label>
+
+      <div
+        v-if="props.subLedgerId && currentSelectedBalance !== null"
+        class="flex items-center gap-1 text-[11px] font-bold animate-fade-in"
+      >
+        <span class="text-text-muted font-medium">الرصيد:</span>
+        <span
+          class="font-mono tabular-nums"
+          :class="
+            currentSelectedBalance < 0
+              ? 'text-rose-600 dark:text-rose-400'
+              : 'text-emerald-600 dark:text-emerald-400'
+          "
+        >
+          {{ Number(currentSelectedBalance).toLocaleString() }} جنيه
+          <template v-if="normalizedSubLedgerType === 'sales_representative'">
+            ({{
+              Number(currentSelectedBalance) > 0
+                ? 'مستحق للمندوب'
+                : Number(currentSelectedBalance) < 0
+                  ? 'سلفة على المندوب'
+                  : 'متزن'
+            }})
+          </template>
+        </span>
+      </div>
+    </div>
 
     <!-- الإطار الرئيسي للمنسدلة -->
     <div
-      class="relative w-full h-11 bg-surface-ground border border-surface-border rounded-lg flex items-center transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 cursor-pointer shadow-sm"
+      class="relative w-full h-10 bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 rounded-lg flex items-center shadow-inner transition-all duration-200 hover:border-primary/60 focus-within:bg-surface-section focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 cursor-pointer"
       @click="toggleDropdown"
     >
-      <span class="absolute right-3 text-text-muted pointer-events-none z-10">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <span
+        class="absolute right-3 inset-y-0 flex items-center pointer-events-none z-10"
+        :class="selectedLedgerName ? 'text-primary' : 'text-text-muted'"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path
             stroke-linecap="round"
             stroke-linejoin="round"
@@ -26,37 +57,21 @@
         type="text"
         readonly
         :value="selectedLedgerName"
-        placeholder="اضغط لاختيار الحساب المساعد (مورد، عميل، مصروف)..."
-        class="block w-full h-full pr-10 pl-10 bg-transparent text-text-primary focus:outline-none text-xs font-bold placeholder:text-text-muted cursor-pointer text-right"
-        required
+        placeholder="اختر الحساب المساعد (مورد، عميل، مصروف)..."
+        class="block w-full h-full pr-9 pl-9 bg-transparent text-text-primary focus:outline-none text-sm placeholder:text-text-muted/60 placeholder:font-normal cursor-pointer text-right truncate"
+        :class="selectedLedgerName ? 'font-bold' : 'font-normal'"
+        :required="required"
       />
 
-      <span class="absolute left-4 text-text-muted pointer-events-none text-[10px]">▼</span>
-    </div>
-
-    <!-- شريط عرض الرصيد اللحظي للحساب المختار -->
-    <div
-      v-if="props.subLedgerId && currentSelectedBalance !== null"
-      class="mt-1.5 flex items-center justify-end pl-1 text-[11px] font-bold animate-fade-in"
-    >
-      <span class="text-text-muted ml-1">الرصيد الحالي للحساب المحدد:</span>
-      <span
-        :class="
-          currentSelectedBalance < 0
-            ? 'text-rose-600 dark:text-rose-400'
-            : 'text-emerald-600 dark:text-emerald-400'
-        "
-      >
-        {{ Number(currentSelectedBalance).toLocaleString() }} جنيه
-        <template v-if="normalizedSubLedgerType === 'sales_representative'">
-          ({{
-            Number(currentSelectedBalance) > 0
-              ? 'مستحق للمندوب'
-              : Number(currentSelectedBalance) < 0
-                ? 'سلفة على المندوب'
-                : 'متزن'
-          }})
-        </template>
+      <span class="absolute left-3 inset-y-0 flex items-center text-text-muted pointer-events-none">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2.2"
+            d="M19 9l-7 7-7-7"
+          />
+        </svg>
       </span>
     </div>
 
@@ -259,6 +274,7 @@ const props = defineProps({
   voucherType: { type: String, default: '' },
   accounts: { type: Array, required: true },
   validationErrors: { type: Object, default: null },
+  required: { type: Boolean, default: true },
 })
 
 const emit = defineEmits(['update:subLedgerType', 'update:subLedgerId', 'update:accountId'])

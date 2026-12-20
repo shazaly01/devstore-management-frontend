@@ -107,6 +107,7 @@
 │   ├── installmentService.js
 │   ├── itemService.js
 │   ├── journalEntryService.js
+│   ├── lookupService.js
 │   ├── materialConsumptionService.js
 │   ├── openingStockService.js
 │   ├── priceListService.js
@@ -144,6 +145,7 @@
 │   ├── installmentStore.js
 │   ├── itemStore.js
 │   ├── journalEntryStore.js
+│   ├── lookupStore.js
 │   ├── materialConsumptionStore.js
 │   ├── openingStockStore.js
 │   ├── pricingStore.js

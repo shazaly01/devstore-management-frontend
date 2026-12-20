@@ -18,19 +18,17 @@
     </div>
 
     <!-- الصف الأول: طريقة الدفع + تاريخ السند -->
-    <div
-      class="p-3 bg-surface-header/60 rounded-xl border border-surface-border shadow-2xs grid grid-cols-1 md:grid-cols-2 gap-2.5"
-    >
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
       <!-- طريقة الدفع والنقدية -->
       <div class="relative w-full">
-        <label class="block text-[11px] font-bold text-text-secondary mb-1 pr-1">
-          طريقة الدفع والنقدية <span class="text-danger">*</span>
+        <label class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5 pr-0.5">
+          طريقة الدفع <span class="text-danger">*</span>
         </label>
         <div
-          class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+          class="relative w-full h-10 bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 rounded-lg flex items-center shadow-inner transition-all duration-200 hover:border-primary/60 focus-within:bg-surface-section focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
         >
           <span
-            class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
+            class="absolute right-3 inset-y-0 flex items-center text-primary pointer-events-none z-10"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
@@ -45,7 +43,7 @@
           <select
             v-model="form.payment_method"
             @change="handlePaymentMethodChange"
-            class="block w-full h-full pr-8 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer"
+            class="block w-full h-full pr-9 pl-8 bg-transparent text-text-primary focus:outline-none text-sm font-bold appearance-none cursor-pointer"
             required
           >
             <option value="cash" class="bg-surface-section text-text-primary">نقدي (خزينة)</option>
@@ -55,51 +53,44 @@
           </select>
 
           <span
-            class="absolute left-3 inset-y-0 flex items-center text-text-muted pointer-events-none text-[9px]"
+            class="absolute left-3 inset-y-0 flex items-center text-text-muted pointer-events-none"
           >
-            ▼
-          </span>
-        </div>
-        <p
-          v-if="validationErrors?.payment_method"
-          class="text-danger text-[10px] font-bold mt-0.5 pr-1"
-        >
-          {{ validationErrors.payment_method[0] }}
-        </p>
-      </div>
-
-      <!-- تاريخ السند ووقت الاستحقاق -->
-      <div class="relative w-full">
-        <label class="block text-[11px] font-bold text-text-secondary mb-1 pr-1">
-          تاريخ السند ووقت الاستحقاق <span class="text-danger">*</span>
-        </label>
-        <div
-          class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
-        >
-          <input
-            type="date"
-            v-model="form.voucher_date"
-            class="block w-full h-full pr-3 pl-24 bg-transparent text-text-primary focus:outline-none text-xs font-mono font-bold text-right cursor-pointer"
-            required
-          />
-
-          <span
-            class="absolute left-2.5 inset-y-0 flex items-center text-text-muted pointer-events-none gap-1 text-xs z-10"
-          >
-            <span class="font-medium text-[10px]">تاريخ القيد</span>
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path
                 stroke-linecap="round"
                 stroke-linejoin="round"
-                stroke-width="2"
-                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                stroke-width="2.2"
+                d="M19 9l-7 7-7-7"
               />
             </svg>
           </span>
         </div>
         <p
+          v-if="validationErrors?.payment_method"
+          class="text-danger text-[10px] font-bold mt-1 pr-0.5"
+        >
+          {{ validationErrors.payment_method[0] }}
+        </p>
+      </div>
+
+      <!-- تاريخ السند -->
+      <div class="relative w-full">
+        <label class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5 pr-0.5">
+          تاريخ السند <span class="text-danger">*</span>
+        </label>
+        <div
+          class="relative w-full h-10 bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 rounded-lg flex items-center shadow-inner transition-all duration-200 hover:border-primary/60 focus-within:bg-surface-section focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+        >
+          <input
+            type="date"
+            v-model="form.voucher_date"
+            class="block w-full h-full px-3 bg-transparent text-text-primary focus:outline-none text-sm font-mono font-bold text-right cursor-pointer"
+            required
+          />
+        </div>
+        <p
           v-if="validationErrors?.voucher_date || validationErrors?.entry_date"
-          class="text-danger text-[10px] font-bold mt-0.5 pr-1"
+          class="text-danger text-[10px] font-bold mt-1 pr-0.5"
         >
           {{ validationErrors.voucher_date?.[0] || validationErrors.entry_date?.[0] }}
         </p>
@@ -107,21 +98,40 @@
     </div>
 
     <!-- أطراف القيد المحاسبي -->
-    <div
-      class="p-3 bg-surface-section rounded-xl border border-surface-border shadow-2xs space-y-2.5"
-    >
+    <div class="border-t border-surface-border/60 pt-3.5 space-y-3">
       <!-- الطرف الأول لقناة النقدية: (صرف من / إيراد لـ) -->
       <div class="relative w-full">
-        <label class="block text-[11px] font-bold text-text-secondary mb-1 pr-1">
-          {{ fundAccountLabel }}
-        </label>
+        <div class="flex items-center justify-between gap-2 mb-1.5 pr-0.5">
+          <label class="text-xs font-semibold text-text-muted tracking-wide">
+            {{ fundAccountLabel }} <span class="text-danger">*</span>
+          </label>
+          <span
+            v-if="isFundAccountLocked"
+            class="text-[11px] text-text-muted font-medium shrink-0"
+          >
+            {{ form.payment_method === 'cash' ? 'مثبتة للمستخدم' : 'مثبت للمستخدم' }}
+          </span>
+        </div>
         <div
-          class="relative w-full h-9 bg-surface-card border border-primary/50 focus-within:border-primary rounded-lg flex items-center shadow-2xs transition-all focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
+          class="relative w-full h-10 rounded-lg flex items-center transition-all duration-200 overflow-hidden"
+          :class="
+            isFundAccountLocked
+              ? 'bg-surface-ground/50 border border-dashed border-surface-border cursor-not-allowed'
+              : 'bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 shadow-inner hover:border-primary/60 focus-within:bg-surface-section focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20'
+          "
         >
           <span
-            class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
+            class="absolute right-3 inset-y-0 flex items-center pointer-events-none z-10"
+            :class="isFundAccountLocked ? 'text-text-muted' : 'text-primary'"
           >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <!-- أيقونة القفل تظهر فقط عند تثبيت البنك/الخزينة فعلياً للمستخدم -->
+            <svg
+              v-if="isFundAccountLocked"
+              class="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
               <path
                 stroke-linecap="round"
                 stroke-linejoin="round"
@@ -129,28 +139,50 @@
                 d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
               />
             </svg>
+            <!-- أيقونة بنك -->
+            <svg
+              v-else-if="form.payment_method === 'bank'"
+              class="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M3 10h18M5 10v8m4-8v8m6-8v8m4-8v8M2 20h20M12 3L2 8h20L12 3z"
+              />
+            </svg>
+            <!-- أيقونة خزينة -->
+            <svg v-else class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
+              />
+            </svg>
           </span>
           <div
             v-if="form.payment_method === 'cash' && authStore.isTreasuryLocked"
-            class="w-full h-full pr-8 pl-2 flex items-center justify-between bg-surface-ground/75 select-none cursor-not-allowed"
+            class="w-full h-full pr-9 pl-3 flex items-center select-none cursor-not-allowed"
             title="الخزينة مثبتة لهذا المستخدم ولا يمكن تغييرها"
           >
-            <span class="text-xs font-bold text-text-primary truncate">{{
+            <span class="text-sm font-bold text-text-primary truncate">{{
               lockedTreasuryName
             }}</span>
-            <span class="text-[10px] text-text-muted font-medium shrink-0">مثبتة للمستخدم</span>
           </div>
           <div
             v-else-if="form.payment_method === 'bank' && authStore.isBankLocked"
-            class="w-full h-full pr-8 pl-2 flex items-center justify-between bg-surface-ground/75 select-none cursor-not-allowed"
+            class="w-full h-full pr-9 pl-3 flex items-center select-none cursor-not-allowed"
             title="الحساب البنكي مثبت لهذا المستخدم ولا يمكن تغييره"
           >
-            <span class="text-xs font-bold text-text-primary truncate">{{
+            <span class="text-sm font-bold text-text-primary truncate">{{
               lockedBankName
             }}</span>
-            <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
           </div>
-          <div v-else class="w-full h-full pr-8 pl-1 flex items-center">
+          <div v-else class="w-full h-full pr-9 pl-1 flex items-center">
             <TreasuriesDropdown
               v-if="form.payment_method === 'cash'"
               id="fund-treasury-id"
@@ -171,7 +203,7 @@
         </div>
         <p
           v-if="validationErrors?.fund_account_id"
-          class="text-danger text-[10px] font-bold mt-0.5 pr-1"
+          class="text-danger text-[10px] font-bold mt-1 pr-0.5"
         >
           {{ validationErrors.fund_account_id[0] }}
         </p>
@@ -193,26 +225,58 @@
         v-if="authStore.isBranchLocked || costCenterStore.hasActiveLeafCenters || form.cost_center_id"
         class="relative w-full"
       >
-        <label class="block text-[11px] font-bold text-text-secondary mb-1 pr-1">
-          مركز التكلفة / الفرع
+        <div class="flex items-center justify-between gap-2 mb-1.5 pr-0.5">
+          <label class="text-xs font-semibold text-text-muted tracking-wide">
+            مركز التكلفة / الفرع
+            <span
+              v-if="!authStore.isBranchLocked && costCenterStore.hasActiveLeafCenters"
+              class="text-danger"
+              >*</span
+            >
+          </label>
           <span
-            v-if="!authStore.isBranchLocked && costCenterStore.hasActiveLeafCenters"
-            class="text-danger"
-            >*</span
+            v-if="authStore.isBranchLocked"
+            class="text-[11px] text-text-muted font-medium shrink-0"
           >
-        </label>
+            مثبت تلقائياً
+          </span>
+        </div>
         <div
           v-if="authStore.isBranchLocked"
-          class="relative w-full h-9 px-3 bg-surface-ground/70 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none"
+          class="relative w-full h-10 pr-9 pl-3 bg-surface-ground/50 border border-dashed border-surface-border rounded-lg flex items-center text-sm font-bold text-text-primary select-none cursor-not-allowed"
         >
-          <span>{{ authStore.userCostCenter?.name || 'مركز التكلفة المحدد للمستخدم' }}</span>
-          <span class="text-[10px] text-text-muted font-medium">مثبت تلقائياً</span>
+          <span class="absolute right-3 inset-y-0 flex items-center text-text-muted pointer-events-none">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+              />
+            </svg>
+          </span>
+          <span class="truncate">{{
+            authStore.userCostCenter?.name || 'مركز التكلفة المحدد للمستخدم'
+          }}</span>
         </div>
         <div
           v-else
-          class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
+          class="relative w-full h-10 bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 rounded-lg flex items-center shadow-inner transition-all duration-200 hover:border-primary/60 focus-within:bg-surface-section focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
         >
-          <div class="w-full h-full px-2 flex items-center">
+          <span
+            class="absolute right-3 inset-y-0 flex items-center pointer-events-none z-10"
+            :class="form.cost_center_id ? 'text-primary' : 'text-text-muted'"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
+              />
+            </svg>
+          </span>
+          <div class="w-full h-full pr-9 pl-1 flex items-center">
             <CostCentersDropdown
               id="voucher-cost-center-id"
               v-model="form.cost_center_id"
@@ -227,7 +291,7 @@
         </div>
         <p
           v-if="validationErrors?.cost_center_id"
-          class="text-danger text-[10px] font-bold mt-0.5 pr-1"
+          class="text-danger text-[10px] font-bold mt-1 pr-0.5"
         >
           {{ validationErrors.cost_center_id[0] }}
         </p>
@@ -238,7 +302,7 @@
         v-if="settingStore.isRepresentativesEnabled && form.voucher_type === 'receipt' && isCustomerTarget"
         class="relative w-full"
       >
-        <label class="block text-[11px] font-bold text-text-secondary mb-1 pr-1">
+        <label class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5 pr-0.5">
           مندوب التحصيل (اختياري)
         </label>
         <SalesRepresentativesDropdown
@@ -259,7 +323,7 @@
         </div>
         <p
           v-if="validationErrors?.sales_representative_id"
-          class="text-danger text-[10px] font-bold mt-0.5 pr-1"
+          class="text-danger text-[10px] font-bold mt-1 pr-0.5"
         >
           {{ validationErrors.sales_representative_id[0] }}
         </p>
@@ -333,31 +397,33 @@
     </div>
 
     <!-- القيمة المالية والبيان التفصيلي -->
-    <div
-      class="p-3 bg-surface-section rounded-xl border border-surface-border shadow-2xs space-y-2.5"
-    >
+    <div class="border-t border-surface-border/60 pt-3.5 space-y-3">
       <!-- القيمة المالية البارزة -->
-      <div class="w-full max-w-xs">
+      <div class="w-full">
         <label
           for="voucher-amount"
-          class="block text-[11px] font-black text-text-primary mb-1 pr-1"
+          class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5 pr-0.5"
         >
-          المبلغ المالي المعتمد <span class="text-danger">*</span>
+          المبلغ المالي <span class="text-danger">*</span>
         </label>
         <div
-          class="relative w-full h-10 bg-primary/10 border border-primary/40 rounded-xl flex items-center shadow-2xs transition-all duration-200 hover:border-primary focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25 px-2.5"
+          class="relative w-full h-12 bg-primary/10 border border-primary/45 rounded-xl flex items-center gap-3 px-3.5 shadow-inner transition-all duration-200 hover:border-primary focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25"
         >
-          <span class="text-primary font-mono font-black text-xs ml-2 select-none">#</span>
           <AppCurrencyInput
             id="voucher-amount"
             v-model="form.amount"
             variant="sales"
             placeholder="0.00"
-            input-class="h-9 !px-1 !text-left !font-mono !font-black !text-base !text-primary"
+            input-class="h-10 !px-1 !text-right !font-mono !tabular-nums !font-extrabold !text-xl !text-primary placeholder:!font-normal placeholder:!text-text-muted/55"
             required
           />
+          <span
+            class="shrink-0 text-xs font-bold text-primary bg-primary/15 border border-primary/30 px-2.5 py-1 rounded-md select-none"
+          >
+            {{ DEFAULT_CURRENCY }}
+          </span>
         </div>
-        <p v-if="validationErrors?.amount" class="text-danger text-[10px] font-bold mt-0.5 pr-1">
+        <p v-if="validationErrors?.amount" class="text-danger text-[10px] font-bold mt-1 pr-0.5">
           {{ validationErrors.amount[0] }}
         </p>
       </div>
@@ -366,22 +432,22 @@
       <div class="relative w-full">
         <label
           for="voucher-notes"
-          class="block text-[11px] font-bold text-text-secondary mb-1 pr-1"
+          class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5 pr-0.5"
         >
-          البيان والشرح التفصيلي للمستند
+          البيان والتفاصيل
         </label>
         <div
-          class="relative w-full bg-surface-card border border-surface-border rounded-lg p-2 transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 shadow-2xs"
+          class="relative w-full bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 rounded-lg p-2.5 shadow-inner transition-all duration-200 hover:border-primary/60 focus-within:bg-surface-section focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
         >
           <textarea
             id="voucher-notes"
             v-model="form.notes"
-            placeholder="اكتب هنا تفاصيل سبب الصرف أو القبض بشكل دقيق لدعم التقرير المالي المحاسبي..."
+            placeholder="اكتب سبب الصرف أو القبض بشكل مختصر وواضح..."
             rows="2"
-            class="block w-full min-h-[58px] bg-transparent text-text-primary focus:outline-none text-xs font-medium placeholder:text-text-muted resize-none text-right"
+            class="block w-full min-h-[56px] bg-transparent text-text-primary focus:outline-none text-sm font-medium leading-relaxed placeholder:text-text-muted/60 placeholder:font-normal resize-none text-right"
           ></textarea>
         </div>
-        <p v-if="validationErrors?.notes" class="text-danger text-[10px] font-bold mt-0.5 pr-1">
+        <p v-if="validationErrors?.notes" class="text-danger text-[10px] font-bold mt-1 pr-0.5">
           {{ validationErrors.notes[0] }}
         </p>
       </div>
@@ -438,7 +504,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useCostCenterStore } from '@/stores/costCenterStore'
 import { useCustomerStore } from '@/stores/customerStore'
 import { useSalesRepresentativeStore } from '@/stores/salesRepresentativeStore'
-import { formatCurrency } from '@/utils/formatters'
+import { formatCurrency, DEFAULT_CURRENCY } from '@/utils/formatters'
 
 import TreasuriesDropdown from '@/components/forms/TreasuriesDropdown.vue'
 import BanksDropdown from '@/components/forms/BanksDropdown.vue'
@@ -530,17 +596,24 @@ const canSaveConfirmed = computed(() => {
 
 const showCustomerInstallmentsPreview = ref(false)
 
+const isFundAccountLocked = computed(() => {
+  return (
+    (form.value.payment_method === 'cash' && authStore.isTreasuryLocked) ||
+    (form.value.payment_method === 'bank' && authStore.isBankLocked)
+  )
+})
+
 const fundAccountLabel = computed(() => {
   const isCash = form.value.payment_method === 'cash'
   if (form.value.voucher_type === 'payment') {
-    return isCash ? 'صرف من الخزنة *' : 'صرف من البنك *'
+    return isCash ? 'صرف من الخزنة' : 'صرف من البنك'
   } else {
-    return isCash ? 'إيراد للخزنة *' : 'إيراد للبنك *'
+    return isCash ? 'إيراد للخزنة' : 'إيراد للبنك'
   }
 })
 
 const targetAccountLabel = computed(() => {
-  return form.value.voucher_type === 'payment' ? 'إلى حساب *' : 'من حساب *'
+  return form.value.voucher_type === 'payment' ? 'إلى حساب' : 'من حساب'
 })
 
 const lockedTreasuryName = computed(() => {
@@ -874,14 +947,13 @@ input[type='date']::-webkit-calendar-picker-indicator {
   border: none !important;
   box-shadow: none !important;
   outline: none !important;
-  height: 36px !important;
-  min-height: 36px !important;
+  height: 38px !important;
+  min-height: 38px !important;
 }
 
 :deep(.header-embedded-dropdown .p-dropdown-label),
 :deep(.header-embedded-dropdown [data-pc-section='input']) {
-  font-size: 0.75rem !important;
-  font-weight: 700 !important;
+  font-size: 0.875rem !important;
   padding: 0 0.25rem !important;
   display: flex !important;
   align-items: center !important;
