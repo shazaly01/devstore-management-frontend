@@ -1,6 +1,22 @@
 <!--src/views/vouchers/VoucherForm.vue-->
 <template>
-  <form @submit.prevent="handleSubmit" class="space-y-3 text-right font-sans" dir="rtl">
+  <form @submit.prevent="handleSubmit()" class="space-y-3 text-right font-sans" dir="rtl">
+    <!-- تنبيه واضح عند تعديل مسودة سند غير معتمد -->
+    <div
+      v-if="isEditingDraft"
+      class="px-3 py-2 rounded-xl bg-warning/15 border border-warning/40 text-warning text-xs font-bold flex items-center gap-2"
+    >
+      <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4c-.77-1.33-2.69-1.33-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z"
+        />
+      </svg>
+      <span>هذا السند مسودة ولم يؤثر بعد على الأرصدة أو القيود اليومية أو تسوية الأقساط.</span>
+    </div>
+
     <!-- الصف الأول: طريقة الدفع + تاريخ السند -->
     <div
       class="p-3 bg-surface-header/60 rounded-xl border border-surface-border shadow-2xs grid grid-cols-1 md:grid-cols-2 gap-2.5"
@@ -372,7 +388,7 @@
     </div>
 
     <!-- أزرار التحكم -->
-    <div class="flex justify-end items-center gap-2.5 border-t border-surface-border pt-3 mt-1">
+    <div class="flex flex-wrap justify-end items-center gap-2.5 border-t border-surface-border pt-3 mt-1">
       <AppButton
         type="button"
         variant="secondary"
@@ -382,9 +398,29 @@
       >
         إلغاء المعاملة
       </AppButton>
-      <AppButton type="submit" size="sm" :disabled="isSaving">
+      <AppButton
+        v-if="canSaveAsDraft"
+        type="button"
+        variant="outline"
+        size="sm"
+        class="!border-warning !text-warning hover:!bg-warning/10"
+        @click="handleSubmit('draft')"
+        :disabled="isSaving"
+      >
+        <span v-if="isSaving">جاري الحفظ...</span>
+        <span v-else>{{ isEditingDraft ? 'تحديث المسودة' : 'حفظ كمسودة' }}</span>
+      </AppButton>
+      <AppButton
+        v-if="canSaveConfirmed"
+        type="button"
+        size="sm"
+        @click="handleSubmit('confirmed')"
+        :disabled="isSaving"
+      >
         <span v-if="isSaving">جاري ترحيل السند...</span>
-        <span v-else>حفظ واعتماد المستند المالي</span>
+        <span v-else>{{
+          isEditingConfirmed ? 'تحديث السند المعتمد' : 'حفظ واعتماد المستند المالي'
+        }}</span>
       </AppButton>
     </div>
   </form>
@@ -449,6 +485,48 @@ const salesRepStore = useSalesRepresentativeStore()
 const { banks } = storeToRefs(bankStore)
 const { treasuries } = storeToRefs(treasuryStore)
 const { customerOpenInstallments } = storeToRefs(installmentStore)
+
+const permissionPrefix = computed(() =>
+  form.value.voucher_type === 'receipt' ? 'receipt_voucher' : 'payment_voucher',
+)
+
+const isEditingDraft = computed(
+  () => Boolean(form.value.id) && props.initialData?.status === 'draft',
+)
+
+const isEditingConfirmed = computed(
+  () => Boolean(form.value.id) && props.initialData?.status !== 'draft',
+)
+
+const canSaveAsDraft = computed(() => {
+  const prefix = permissionPrefix.value
+  if (!form.value.id) {
+    return (
+      authStore.can(`${prefix}.draft`) ||
+      authStore.can(`${prefix}.create`) ||
+      authStore.can(`${prefix}.confirm`)
+    )
+  }
+  if (isEditingDraft.value) {
+    return (
+      authStore.can(`${prefix}.draft`) ||
+      authStore.can(`${prefix}.confirm`) ||
+      authStore.can(`${prefix}.update`)
+    )
+  }
+  return false
+})
+
+const canSaveConfirmed = computed(() => {
+  const prefix = permissionPrefix.value
+  if (!form.value.id) {
+    return authStore.can(`${prefix}.create`) || authStore.can(`${prefix}.confirm`)
+  }
+  if (isEditingDraft.value) {
+    return authStore.can(`${prefix}.confirm`)
+  }
+  return authStore.can(`${prefix}.update`)
+})
 
 const showCustomerInstallmentsPreview = ref(false)
 
@@ -669,6 +747,7 @@ watch(
       form.value = {
         id: newData.id,
         voucher_type: newData.voucher_type || 'payment',
+        status: newData.status || 'confirmed',
         account_id: newData.account_id || '',
         cost_center_id: authStore.isBranchLocked
           ? authStore.userCostCenterId
@@ -685,7 +764,7 @@ watch(
         amount: newData.amount !== undefined ? newData.amount : '',
         voucher_date: formattedDate || createFreshForm().voucher_date,
         notes: newData.notes || '',
-        auto_settle_installments: hasLinkedPayments,
+        auto_settle_installments: hasLinkedPayments || Boolean(newData.auto_settle_installments),
       }
     } else {
       form.value = createFreshForm()
@@ -712,9 +791,17 @@ const handlePaymentMethodChange = () => {
   form.value.bank_id = null
 }
 
-const handleSubmit = () => {
+const handleSubmit = (requestedStatus = null) => {
+  const targetStatus =
+    requestedStatus || (canSaveConfirmed.value ? 'confirmed' : canSaveAsDraft.value ? 'draft' : null)
+
+  if (!targetStatus) return
+  if (targetStatus === 'draft' && !canSaveAsDraft.value) return
+  if (targetStatus === 'confirmed' && !canSaveConfirmed.value) return
+
   const submissionData = {
     ...form.value,
+    status: targetStatus,
     cost_center_id: authStore.isBranchLocked
       ? authStore.userCostCenterId
       : form.value.cost_center_id

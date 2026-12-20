@@ -27,4 +27,8 @@ export default {
   delete(id) {
     return apiClient.delete(`${resource}/${id}`)
   },
+
+  confirm(id) {
+    return apiClient.post(`${resource}/${id}/confirm`)
+  },
 }

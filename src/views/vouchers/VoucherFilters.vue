@@ -67,6 +67,39 @@
         </div>
       </div>
 
+      <!-- 2ب. حالة السند (مؤكد / مسودة) -->
+      <div class="flex flex-col space-y-1">
+        <label class="text-[11px] font-bold text-text-secondary pr-1">حالة السند</label>
+        <div
+          class="relative w-full h-11 bg-surface-ground border border-surface-border rounded-lg flex items-center transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 shadow-sm"
+        >
+          <span class="absolute right-3 text-primary pointer-events-none z-10">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+          </span>
+          <select
+            :value="statusFilter"
+            @change="$emit('update:statusFilter', $event.target.value)"
+            class="block w-full h-full pr-10 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer"
+          >
+            <option value="" class="bg-surface-section text-text-primary">الكل (مؤكد ومسودة)</option>
+            <option value="confirmed" class="bg-surface-section text-text-primary">
+              مؤكدة ومرحّلة فقط
+            </option>
+            <option value="draft" class="bg-surface-section text-text-primary">
+              مسودات بانتظار الاعتماد
+            </option>
+          </select>
+          <span class="absolute left-3 text-text-muted pointer-events-none text-[10px]">▼</span>
+        </div>
+      </div>
+
       <!-- 3. طريقة الدفع -->
       <div class="flex flex-col space-y-1">
         <label class="text-[11px] font-bold text-text-secondary pr-1">طريقة الدفع</label>
@@ -132,6 +165,10 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  statusFilter: {
+    type: String,
+    default: '',
+  },
   paymentMethodFilter: {
     type: String,
     default: '',
@@ -149,6 +186,7 @@ const props = defineProps({
 defineEmits([
   'update:searchQuery',
   'update:voucherTypeFilter',
+  'update:statusFilter',
   'update:paymentMethodFilter',
   'update:costCenterFilter',
 ])
@@ -161,10 +199,10 @@ const showCostCenterFilter = computed(
 )
 
 const gridColsClass = computed(() => {
-  const count = 2 + (props.hideTypeFilter ? 0 : 1) + (showCostCenterFilter.value ? 1 : 0)
-  if (count >= 4) return 'sm:grid-cols-2 lg:grid-cols-4'
-  if (count === 3) return 'sm:grid-cols-2 lg:grid-cols-3'
-  return 'sm:grid-cols-2'
+  const count = 3 + (props.hideTypeFilter ? 0 : 1) + (showCostCenterFilter.value ? 1 : 0)
+  if (count >= 5) return 'sm:grid-cols-2 lg:grid-cols-5'
+  if (count === 4) return 'sm:grid-cols-2 lg:grid-cols-4'
+  return 'sm:grid-cols-2 lg:grid-cols-3'
 })
 
 onMounted(() => {

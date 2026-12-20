@@ -10,11 +10,13 @@
     <VoucherFilters
       v-model:searchQuery="searchQuery"
       v-model:voucherTypeFilter="voucherTypeFilter"
+      v-model:statusFilter="statusFilter"
       v-model:paymentMethodFilter="paymentMethodFilter"
       v-model:costCenterFilter="costCenterFilter"
       :hide-type-filter="!!forcedType"
       @update:searchQuery="onSearch"
       @update:voucherTypeFilter="handlePageChange(1)"
+      @update:statusFilter="handlePageChange(1)"
       @update:paymentMethodFilter="handlePageChange(1)"
       @update:costCenterFilter="handlePageChange(1)"
     />
@@ -27,6 +29,7 @@
       @page-change="handlePageChange"
       @edit-voucher="openVoucherModal"
       @delete-voucher="openDeleteDialog"
+      @confirm-voucher="openConfirmDialog"
       @row-clicked="openVoucherModal"
       @print-voucher="openVoucherPrintPage"
     />
@@ -40,6 +43,13 @@
       :validation-errors="validationErrors"
       :is-type-disabled="!!forcedType"
       @save="handleSaveVoucher"
+    />
+
+    <AppConfirmDialog
+      v-model="isConfirmDialogOpen"
+      title="تأكيد اعتماد وترحيل مسودة السند المالي"
+      :message="`هل أنت متأكد من اعتماد وترحيل السند رقم '${voucherToConfirm?.voucher_number}'؟ سيؤدي ذلك إلى توليد القيد اليومي وتحديث الأرصدة وتسوية الأقساط (إن كانت محددة).`"
+      @confirmed="confirmSelectedVoucher"
     />
 
     <AppConfirmDialog
@@ -80,6 +90,7 @@ const toast = useToast()
 
 const searchQuery = ref('')
 const voucherTypeFilter = ref('')
+const statusFilter = ref('')
 const paymentMethodFilter = ref('')
 const costCenterFilter = ref(authStore.isBranchLocked ? authStore.userCostCenterId : null)
 let searchTimeout = null
@@ -90,11 +101,28 @@ const accounts = ref([])
 const getPermissionPrefix = (type) =>
   type === 'receipt' ? 'receipt_voucher' : 'payment_voucher'
 
+const canCreateType = (prefix) =>
+  authStore.can(`${prefix}.create`) ||
+  authStore.can(`${prefix}.draft`) ||
+  authStore.can(`${prefix}.confirm`)
+
+const canEditVoucher = (voucher) => {
+  const prefix = getPermissionPrefix(voucher.voucher_type)
+  if (voucher.status === 'draft') {
+    return (
+      authStore.can(`${prefix}.draft`) ||
+      authStore.can(`${prefix}.confirm`) ||
+      authStore.can(`${prefix}.update`)
+    )
+  }
+  return authStore.can(`${prefix}.update`)
+}
+
 const canCreateCurrentType = computed(() => {
   if (props.forcedType) {
-    return authStore.can(`${getPermissionPrefix(props.forcedType)}.create`)
+    return canCreateType(getPermissionPrefix(props.forcedType))
   }
-  return authStore.can('payment_voucher.create') || authStore.can('receipt_voucher.create')
+  return canCreateType('payment_voucher') || canCreateType('receipt_voucher')
 })
 
 // احتساب عنوان الشاشة بدقة متناهية بناءً على سياق الراوتر
@@ -116,6 +144,7 @@ const handlePageChange = (page = 1) => {
   const filters = {
     search: searchQuery.value,
     voucher_type: props.forcedType || voucherTypeFilter.value,
+    status: statusFilter.value,
     payment_method: paymentMethodFilter.value,
     cost_center_id: costCenterFilter.value || '',
   }
@@ -131,6 +160,7 @@ watch(
   () => {
     searchQuery.value = ''
     voucherTypeFilter.value = ''
+    statusFilter.value = ''
     paymentMethodFilter.value = ''
     costCenterFilter.value = authStore.isBranchLocked ? authStore.userCostCenterId : null
     handlePageChange(1)
@@ -152,7 +182,7 @@ const isModalOpen = ref(false)
 const selectedVoucher = ref(null)
 
 const openVoucherModal = (voucher = null) => {
-  if (voucher && !authStore.can(`${getPermissionPrefix(voucher.voucher_type)}.update`)) {
+  if (voucher && !canEditVoucher(voucher)) {
     toast.error('ليس لديك الصلاحية الأمنية الكافية لتعديل هذا السند المالي.')
     return
   }
@@ -168,11 +198,12 @@ const openVoucherModal = (voucher = null) => {
     selectedVoucher.value = { ...voucher }
   } else {
     const defaultType =
-      props.forcedType || (authStore.can('payment_voucher.create') ? 'payment' : 'receipt')
+      props.forcedType || (canCreateType('payment_voucher') ? 'payment' : 'receipt')
     // [حقن ذكي]: تهيئة السند الجديد وتثبيت نوعه تلقائياً بناءً على نوع الشاشة المفتوحة حالياً
     selectedVoucher.value = {
       id: null,
       voucher_type: defaultType,
+      status: 'confirmed',
     }
   }
   isModalOpen.value = true
@@ -180,12 +211,21 @@ const openVoucherModal = (voucher = null) => {
 
 const handleSaveVoucher = async (formData) => {
   try {
+    const isDraftTarget = formData.status === 'draft'
     if (formData.id) {
       await voucherStore.updateVoucher(formData.id, formData)
-      toast.success(`تم تحديث السند المالي رقم '${formData.voucher_number || formData.id}' بنجاح.`)
+      toast.success(
+        isDraftTarget
+          ? `تم تحديث مسودة السند رقم '${formData.voucher_number || formData.id}' بنجاح.`
+          : `تم تحديث واعتماد السند المالي رقم '${formData.voucher_number || formData.id}' بنجاح.`,
+      )
     } else {
       await voucherStore.createVoucher(formData)
-      toast.success('تم إنشاء السند المالي الموحد واعتماده في النظام بنجاح.')
+      toast.success(
+        isDraftTarget
+          ? 'تم حفظ مسودة السند المالي بنجاح بانتظار المراجعة والاعتماد.'
+          : 'تم إنشاء السند المالي الموحد واعتماده في النظام بنجاح.',
+      )
     }
 
     await handlePageChange(pagination.value?.current_page || 1)
@@ -197,6 +237,28 @@ const handleSaveVoucher = async (formData) => {
         entryDateError || voucherStore.error || 'حدث خطأ أثناء معالجة القيود اليومية للسند.'
       toast.error(errorMessage)
     }
+  }
+}
+
+const isConfirmDialogOpen = ref(false)
+const voucherToConfirm = ref(null)
+
+const openConfirmDialog = (voucher) => {
+  voucherToConfirm.value = voucher
+  isConfirmDialogOpen.value = true
+}
+
+const confirmSelectedVoucher = async () => {
+  if (!voucherToConfirm.value) return
+  try {
+    await voucherStore.confirmVoucher(voucherToConfirm.value.id)
+    toast.success(`تم اعتماد وترحيل السند المالي '${voucherToConfirm.value.voucher_number}' بنجاح.`)
+    await handlePageChange(pagination.value?.current_page || 1)
+  } catch {
+    toast.error(voucherStore.error || 'فشلت عملية اعتماد وترحيل السند المالي.')
+  } finally {
+    isConfirmDialogOpen.value = false
+    voucherToConfirm.value = null
   }
 }
 

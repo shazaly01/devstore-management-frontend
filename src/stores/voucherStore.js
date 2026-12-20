@@ -108,6 +108,21 @@ export const useVoucherStore = defineStore('voucher', () => {
     }
   }
 
+  async function confirmVoucher(id) {
+    loading.value = true
+    error.value = null
+    try {
+      const response = await voucherService.confirm(id)
+      return response.data
+    } catch (err) {
+      error.value = err.response?.data?.message || 'فشل في اعتماد وترحيل السند المالي.'
+      console.error(err)
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
   return {
     vouchers,
     pagination,
@@ -120,5 +135,6 @@ export const useVoucherStore = defineStore('voucher', () => {
     createVoucher,
     updateVoucher,
     deleteVoucher,
+    confirmVoucher,
   }
 })

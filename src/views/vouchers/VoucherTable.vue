@@ -10,9 +10,14 @@
     >
       <template #cell-voucher_info="{ item }">
         <div class="flex flex-col gap-1 py-1 text-right" dir="rtl">
-          <span class="font-bold text-text-primary text-base font-mono leading-tight">
-            {{ item.voucher_number }}
-          </span>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-bold text-text-primary text-base font-mono leading-tight">
+              {{ item.voucher_number }}
+            </span>
+            <AppBadge :variant="isDraft(item) ? 'warning' : 'success'" size="xs">
+              {{ isDraft(item) ? 'مسودة' : 'مؤكد' }}
+            </AppBadge>
+          </div>
           <span class="text-xs text-text-muted"> مسلسل رقم: {{ item.voucher_sequence }} </span>
         </div>
       </template>
@@ -78,15 +83,38 @@
           <span class="text-[11px] text-text-muted mt-0.5">
             بواسطة: {{ item.user_name || '-' }}
           </span>
+          <span
+            v-if="!isDraft(item) && item.confirmed_by_name"
+            class="text-[10px] text-success mt-0.5"
+          >
+            اعتمد: {{ item.confirmed_by_name }}
+          </span>
         </div>
       </template>
 
       <template #cell-actions="{ item }">
         <div class="flex items-center justify-end space-x-1 space-x-reverse" @click.stop>
           <button
+            v-if="canConfirmRow(item)"
+            type="button"
+            @click="$emit('confirm-voucher', item)"
+            class="p-1.5 text-success hover:bg-success/10 rounded-lg transition-colors cursor-pointer"
+            title="اعتماد وترحيل مسودة السند نهائياً"
+          >
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+          </button>
+
+          <button
             @click="$emit('print-voucher', item)"
             class="p-1.5 text-text-secondary hover:text-text-primary hover:bg-surface-ground rounded-lg transition-colors cursor-pointer"
-            title="طباعة السند المالي المعتمد A5"
+            :title="isDraft(item) ? 'طباعة مسودة السند (غير معتمد)' : 'طباعة السند المالي المعتمد A5'"
           >
             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
@@ -99,10 +127,10 @@
           </button>
 
           <button
-            v-if="authStore.can(`${getPermissionPrefix(item.voucher_type)}.update`)"
+            v-if="canEditRow(item)"
             @click="$emit('edit-voucher', item)"
             class="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
-            title="تعديل السند المالي"
+            :title="isDraft(item) ? 'تعديل مسودة السند' : 'تعديل السند المالي'"
           >
             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
@@ -153,12 +181,36 @@ const props = defineProps({
   hideTypeColumn: { type: Boolean, default: false },
 })
 
-defineEmits(['page-change', 'edit-voucher', 'delete-voucher', 'row-clicked', 'print-voucher'])
+defineEmits([
+  'page-change',
+  'edit-voucher',
+  'delete-voucher',
+  'confirm-voucher',
+  'row-clicked',
+  'print-voucher',
+])
 
 const authStore = useAuthStore()
 
 const getPermissionPrefix = (type) =>
   type === 'receipt' ? 'receipt_voucher' : 'payment_voucher'
+
+const isDraft = (item) => item?.status === 'draft'
+
+const canConfirmRow = (item) =>
+  isDraft(item) && authStore.can(`${getPermissionPrefix(item.voucher_type)}.confirm`)
+
+const canEditRow = (item) => {
+  const prefix = getPermissionPrefix(item.voucher_type)
+  if (isDraft(item)) {
+    return (
+      authStore.can(`${prefix}.draft`) ||
+      authStore.can(`${prefix}.confirm`) ||
+      authStore.can(`${prefix}.update`)
+    )
+  }
+  return authStore.can(`${prefix}.update`)
+}
 
 const tableHeaders = computed(() => {
   const headers = [{ key: 'voucher_info', label: 'رقم السند المالي', class: 'w-[150px]' }]

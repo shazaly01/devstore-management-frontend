@@ -23,6 +23,14 @@
 
     <!-- السند المالي الاحترافي بهيكل الدفاتر المحاسبية الرسمية المعزولة -->
     <div v-else class="voucher-master-frame shadow-md">
+      <!-- شارة واضحة عند طباعة مسودة غير معتمدة -->
+      <div
+        v-if="currentVoucher.status === 'draft'"
+        class="mb-3 py-1.5 px-3 text-center text-xs font-black rounded border-2 border-dashed border-amber-500 bg-amber-50 text-amber-800"
+      >
+        مسودة غير معتمدة — لم تُرحّل بعد إلى دفتر اليومية ولم تؤثر على الأرصدة
+      </div>
+
       <!-- أولاً: الترويسة العلوية المتوازنة -->
       <table class="w-full header-table mb-4">
         <tr>
@@ -69,7 +77,11 @@
                 <tr>
                   <td class="pl-2 text-slate-500">رقم اليومية:</td>
                   <td class="font-mono text-xs text-slate-900 text-left">
-                    #{{ currentVoucher.journal_entry_no || currentVoucher.id }}
+                    {{
+                      currentVoucher.status === 'draft'
+                        ? 'مسودة (غير مرحّل)'
+                        : `#${currentVoucher.journal_entry_no || currentVoucher.id}`
+                    }}
                   </td>
                 </tr>
               </table>

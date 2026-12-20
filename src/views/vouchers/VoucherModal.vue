@@ -51,6 +51,17 @@
               >
                 {{ voucher?.voucher_type === 'receipt' ? 'قبض مالي' : 'صرف مالي' }}
               </span>
+              <span
+                v-if="voucher?.id"
+                class="text-[10px] px-2 py-0.5 rounded-full font-bold border whitespace-nowrap"
+                :class="
+                  voucher?.status === 'draft'
+                    ? 'bg-warning/15 text-warning border-warning/35'
+                    : 'bg-success/15 text-success border-success/35'
+                "
+              >
+                {{ voucher?.status === 'draft' ? 'مسودة' : 'مؤكد' }}
+              </span>
             </div>
 
             <button
