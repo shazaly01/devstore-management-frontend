@@ -209,6 +209,17 @@
           v-model="form.sales_representative_id"
           placeholder="اختر المندوب المحصّل (اختياري)..."
         />
+        <div
+          v-if="selectedCollectorRepObj && Number(form.amount || 0) > 0"
+          class="mt-1.5 flex items-center justify-between px-2.5 py-1 rounded-lg bg-surface-ground border border-surface-border text-[11px]"
+        >
+          <span class="text-text-secondary">
+            عمولة التحصيل المتوقعة ({{ Number(selectedCollectorRepObj.commission_rate || 0).toFixed(2) }}%):
+          </span>
+          <span class="font-mono font-black text-primary">
+            {{ formatCurrency(previewCollectionCommission) }}
+          </span>
+        </div>
         <p
           v-if="validationErrors?.sales_representative_id"
           class="text-danger text-[10px] font-bold mt-0.5 pr-1"
@@ -369,6 +380,7 @@ import { useInstallmentStore } from '@/stores/installmentStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useCostCenterStore } from '@/stores/costCenterStore'
 import { useCustomerStore } from '@/stores/customerStore'
+import { useSalesRepresentativeStore } from '@/stores/salesRepresentativeStore'
 import { formatCurrency } from '@/utils/formatters'
 
 import TreasuriesDropdown from '@/components/forms/TreasuriesDropdown.vue'
@@ -411,6 +423,7 @@ const installmentStore = useInstallmentStore()
 const authStore = useAuthStore()
 const costCenterStore = useCostCenterStore()
 const customerStore = useCustomerStore()
+const salesRepStore = useSalesRepresentativeStore()
 
 const { banks } = storeToRefs(bankStore)
 const { treasuries } = storeToRefs(treasuryStore)
@@ -457,6 +470,19 @@ const form = ref(createFreshForm())
 const isCustomerTarget = computed(() => {
   const normalized = String(form.value.sub_ledger_type || '').toLowerCase()
   return normalized === 'customer' || normalized === 'client' || normalized.endsWith('\\customer')
+})
+
+const selectedCollectorRepObj = computed(() => {
+  const id = Number(form.value.sales_representative_id)
+  if (!id) return null
+  return salesRepStore.salesRepresentatives?.find((r) => Number(r.id) === id) || null
+})
+
+const previewCollectionCommission = computed(() => {
+  if (!selectedCollectorRepObj.value) return 0
+  const rate = Number(selectedCollectorRepObj.value.commission_rate || 0)
+  const amt = Math.max(0, Number(form.value.amount || 0))
+  return rate > 0 && amt > 0 ? Math.round(amt * (rate / 100) * 100) / 100 : 0
 })
 
 const showInstallmentSettlementBox = computed(() => {

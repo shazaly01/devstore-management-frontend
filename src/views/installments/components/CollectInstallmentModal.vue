@@ -221,6 +221,17 @@
               v-model="form.sales_representative_id"
               placeholder="تلقائي حسب الفاتورة/العميل (أو اختر مندوباً)..."
             />
+            <div
+              v-if="selectedCollectorRepObj && Number(form.amount || 0) > 0"
+              class="mt-1.5 flex items-center justify-between px-2.5 py-1 rounded-lg bg-surface-ground border border-surface-border text-[11px]"
+            >
+              <span class="text-text-secondary">
+                عمولة التحصيل المتوقعة ({{ Number(selectedCollectorRepObj.commission_rate || 0).toFixed(2) }}%):
+              </span>
+              <span class="font-mono font-black text-primary">
+                {{ formatCurrency(previewCollectionCommission) }}
+              </span>
+            </div>
             <p
               v-if="getError('sales_representative_id')"
               class="text-danger text-[10px] font-bold mt-0.5"
@@ -284,6 +295,7 @@ import { useTreasuryStore } from '@/stores/treasuryStore'
 import { useBankStore } from '@/stores/bankStore'
 import { useInstallmentStore } from '@/stores/installmentStore'
 import { useSettingStore } from '@/stores/settingStore'
+import { useSalesRepresentativeStore } from '@/stores/salesRepresentativeStore'
 import { formatCurrency } from '@/utils/formatters'
 import { useToast } from 'vue-toastification'
 
@@ -306,6 +318,7 @@ const treasuryStore = useTreasuryStore()
 const bankStore = useBankStore()
 const installmentStore = useInstallmentStore()
 const settingStore = useSettingStore()
+const salesRepStore = useSalesRepresentativeStore()
 
 const { treasuries } = storeToRefs(treasuryStore)
 const { banks } = storeToRefs(bankStore)
@@ -338,6 +351,19 @@ const excessAmount = computed(() => {
 })
 
 const hasExcessAmount = computed(() => excessAmount.value > 0.009)
+
+const selectedCollectorRepObj = computed(() => {
+  const id = Number(form.value.sales_representative_id)
+  if (!id) return null
+  return salesRepStore.salesRepresentatives?.find((r) => Number(r.id) === id) || null
+})
+
+const previewCollectionCommission = computed(() => {
+  if (!selectedCollectorRepObj.value) return 0
+  const rate = Number(selectedCollectorRepObj.value.commission_rate || 0)
+  const amt = Math.max(0, Number(form.value.amount || 0))
+  return rate > 0 && amt > 0 ? Math.round(amt * (rate / 100) * 100) / 100 : 0
+})
 
 const syncFundSelection = () => {
   if (!selectedFundId.value) {

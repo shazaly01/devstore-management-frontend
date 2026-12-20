@@ -59,11 +59,33 @@
         />
       </div>
 
-      <!-- نسبة العمولة والرصيد الافتتاحي -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- نسب العمولة (البيع والتحصيل) والرصيد الافتتاحي -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <label
+            for="rep-sales-commission-rate"
+            class="block text-sm font-medium text-text-secondary mb-1"
+          >
+            عمولة عمل الفاتورة / البيع (%)
+          </label>
+          <input
+            id="rep-sales-commission-rate"
+            type="number"
+            step="0.01"
+            min="0"
+            max="100"
+            v-model="form.sales_commission_rate"
+            placeholder="0.00"
+            class="block w-full h-11 px-3 bg-surface-ground border border-surface-border rounded-lg text-text-primary font-mono font-bold text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all"
+          />
+          <p v-if="errors.sales_commission_rate" class="text-danger text-xs mt-1 font-bold">
+            {{ errors.sales_commission_rate }}
+          </p>
+        </div>
+
         <div>
           <label for="rep-commission-rate" class="block text-sm font-medium text-text-secondary mb-1">
-            نسبة العمولة على التحصيل (%)
+            عمولة التحصيل (%)
           </label>
           <input
             id="rep-commission-rate"
@@ -82,7 +104,7 @@
 
         <div>
           <label for="rep-opening-balance" class="block text-sm font-medium text-text-secondary mb-1">
-            الرصيد الافتتاحي (موجب: له / سالب: عليه)
+            الرصيد الافتتاحي (له + / عليه -)
           </label>
           <input
             id="rep-opening-balance"
@@ -94,6 +116,10 @@
           />
         </div>
       </div>
+      <p class="text-[11px] text-text-muted -mt-2">
+        يمكن تفعيل نسبة البيع أو التحصيل أو كلتيهما معاً؛ ترك أي نسبة 0% يعطّل هذا النوع من العمولة
+        تلقائياً للمندوب.
+      </p>
 
       <!-- الملاحظات -->
       <div>
@@ -155,6 +181,7 @@ const emit = defineEmits(['submit', 'cancel'])
 const errors = reactive({
   name: '',
   commission_rate: '',
+  sales_commission_rate: '',
 })
 
 const repCode = ref('')
@@ -166,6 +193,7 @@ const createFreshForm = () => ({
   email: '',
   territory: '',
   commission_rate: 0,
+  sales_commission_rate: 0,
   opening_balance: 0,
   is_active: true,
   notes: '',
@@ -187,6 +215,7 @@ watch(
         email: newData.email || '',
         territory: newData.territory || '',
         commission_rate: newData.commission_rate ?? 0,
+        sales_commission_rate: newData.sales_commission_rate ?? 0,
         opening_balance: newData.opening_balance ?? 0,
         is_active: newData.is_active !== undefined ? Boolean(newData.is_active) : true,
         notes: newData.notes || '',
@@ -202,6 +231,7 @@ watch(
 const handleSubmit = () => {
   errors.name = ''
   errors.commission_rate = ''
+  errors.sales_commission_rate = ''
 
   if (!form.value.name || !form.value.name.trim()) {
     errors.name = 'اسم المندوب مطلوب وإلزامي.'
@@ -210,7 +240,13 @@ const handleSubmit = () => {
 
   const rate = Number(form.value.commission_rate || 0)
   if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
-    errors.commission_rate = 'نسبة العمولة يجب أن تكون بين 0 و 100.'
+    errors.commission_rate = 'نسبة عمولة التحصيل يجب أن تكون بين 0 و 100.'
+    return
+  }
+
+  const salesRate = Number(form.value.sales_commission_rate || 0)
+  if (!Number.isFinite(salesRate) || salesRate < 0 || salesRate > 100) {
+    errors.sales_commission_rate = 'نسبة عمولة عمل الفاتورة يجب أن تكون بين 0 و 100.'
     return
   }
 
@@ -221,6 +257,7 @@ const handleSubmit = () => {
     email: form.value.email ? String(form.value.email).trim() : null,
     territory: form.value.territory ? String(form.value.territory).trim() : null,
     commission_rate: rate,
+    sales_commission_rate: salesRate,
     opening_balance:
       form.value.opening_balance !== '' && form.value.opening_balance !== null
         ? Number(form.value.opening_balance)

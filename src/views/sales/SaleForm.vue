@@ -419,6 +419,8 @@ onBeforeUnmount(() => {
           :lock-date="true"
           :loading-parent-items="loadingParentItems"
           :is-return-locked="isReturnFromInvoice || (isEdit && form.invoice_type === 'return')"
+          :grand-total="headerGrandTotal"
+          :is-hydrating="isHydrating"
           @load-parent-items="loadItemsFromParentSale"
         />
 

@@ -133,10 +133,19 @@
               </AppButton>
             </div>
 
-            <div class="text-xs text-text-muted font-bold">
-              نسبة العمولة الحالية:
-              <span class="font-mono font-black text-primary mr-1">
-                {{ Number(repInfo?.commission_rate || 0).toFixed(2) }}%
+            <div class="flex flex-wrap items-center gap-3 text-xs text-text-muted font-bold">
+              <span>
+                عمولة البيع:
+                <span class="font-mono font-black text-info mr-1">
+                  {{ Number(repInfo?.sales_commission_rate || 0).toFixed(2) }}%
+                </span>
+              </span>
+              <span class="text-surface-border">|</span>
+              <span>
+                عمولة التحصيل:
+                <span class="font-mono font-black text-primary mr-1">
+                  {{ Number(repInfo?.commission_rate || 0).toFixed(2) }}%
+                </span>
               </span>
             </div>
           </div>
@@ -188,8 +197,9 @@
                 <div class="text-lg font-black font-mono text-primary mt-1">
                   {{ formatCurrency(summary.earned_commission || 0) }}
                 </div>
-                <div class="text-[10px] text-text-muted mt-0.5">
-                  من {{ summary.commission_items_count || 0 }} عملية بيع وتحصيل
+                <div class="text-[10px] text-text-muted mt-0.5 font-mono">
+                  بيع: {{ formatCurrency(summary.earned_sales_commission || 0) }} • تحصيل:
+                  {{ formatCurrency(summary.earned_collection_commission || 0) }}
                 </div>
               </div>
 
@@ -356,8 +366,8 @@
                       <th class="px-3 py-2.5">العميل</th>
                       <th class="px-3 py-2.5">قيمة المستند</th>
                       <th class="px-3 py-2.5">المحصّل الفعلي</th>
-                      <th class="px-3 py-2.5">النسبة</th>
-                      <th class="px-3 py-2.5">العمولة</th>
+                      <th class="px-3 py-2.5">تفصيل العمولة</th>
+                      <th class="px-3 py-2.5">إجمالي العمولة</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-surface-border bg-surface-card">
@@ -368,19 +378,27 @@
                     >
                       <td class="px-3 py-2.5 font-mono font-bold text-primary">{{ row.document_number }}</td>
                       <td class="px-3 py-2.5">
-                        <AppBadge
-                          :variant="
-                            row.source_type === 'return'
-                              ? 'danger'
-                              : row.source_type === 'receipt_voucher'
-                                ? 'info'
-                                : 'success'
-                          "
-                          size="xs"
-                          pill
-                        >
-                          {{ row.source_type_lbl }}
-                        </AppBadge>
+                        <div class="flex flex-col gap-1 items-start">
+                          <AppBadge
+                            :variant="
+                              row.source_type === 'return'
+                                ? 'danger'
+                                : row.source_type === 'receipt_voucher'
+                                  ? 'info'
+                                  : 'success'
+                            "
+                            size="xs"
+                            pill
+                          >
+                            {{ row.source_type_lbl }}
+                          </AppBadge>
+                          <span
+                            v-if="row.commission_type_lbl"
+                            class="text-[10px] font-bold text-text-muted"
+                          >
+                            {{ row.commission_type_lbl }}
+                          </span>
+                        </div>
                       </td>
                       <td class="px-3 py-2.5 font-mono text-text-muted">{{ row.date || '-' }}</td>
                       <td class="px-3 py-2.5 font-bold text-text-primary">{{ row.customer_name }}</td>
@@ -390,8 +408,30 @@
                       <td class="px-3 py-2.5 font-mono font-bold text-info">
                         {{ formatCurrency(row.collected_amount) }}
                       </td>
-                      <td class="px-3 py-2.5 font-mono text-text-muted">
-                        {{ Number(row.commission_rate || 0).toFixed(2) }}%
+                      <td class="px-3 py-2.5 font-mono text-[11px] text-text-secondary">
+                        <div class="flex flex-col gap-0.5">
+                          <span v-if="Number(row.sales_commission_amount || 0) !== 0">
+                            بيع ({{ Number(row.sales_commission_rate || 0).toFixed(2) }}%):
+                            <strong class="text-info">{{
+                              formatCurrency(row.sales_commission_amount)
+                            }}</strong>
+                          </span>
+                          <span v-if="Number(row.collection_commission_amount || 0) !== 0">
+                            تحصيل ({{ Number(row.collection_commission_rate || 0).toFixed(2) }}%):
+                            <strong class="text-primary">{{
+                              formatCurrency(row.collection_commission_amount)
+                            }}</strong>
+                          </span>
+                          <span
+                            v-if="
+                              Number(row.sales_commission_amount || 0) === 0 &&
+                              Number(row.collection_commission_amount || 0) === 0
+                            "
+                            class="text-text-muted"
+                          >
+                            {{ Number(row.commission_rate || 0).toFixed(2) }}%
+                          </span>
+                        </div>
                       </td>
                       <td
                         class="px-3 py-2.5 font-mono font-black"
@@ -467,7 +507,13 @@
                   <span class="font-bold text-text-primary">{{ repInfo?.territory || 'غير محدد' }}</span>
                 </div>
                 <div class="flex justify-between">
-                  <span class="text-text-muted">نسبة العمولة:</span>
+                  <span class="text-text-muted">نسبة عمولة عمل الفاتورة (البيع):</span>
+                  <span class="font-mono font-bold text-info">
+                    {{ Number(repInfo?.sales_commission_rate || 0).toFixed(2) }}%
+                  </span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-text-muted">نسبة عمولة التحصيل:</span>
                   <span class="font-mono font-bold text-primary">
                     {{ Number(repInfo?.commission_rate || 0).toFixed(2) }}%
                   </span>

@@ -124,6 +124,10 @@
           {{ formatCurrency(summary.total_earned_commission) }}
         </div>
         <div class="text-[11px] text-text-muted mt-1 font-mono">
+          بيع: {{ formatCurrency(summary.total_earned_sales_commission || 0) }} • تحصيل:
+          {{ formatCurrency(summary.total_earned_collection_commission || 0) }}
+        </div>
+        <div class="text-[10px] text-text-muted mt-0.5 font-mono">
           مصروف: {{ formatCurrency(summary.total_paid_out_amount) }}
           <template v-if="Number(summary.total_recovered_amount || 0) > 0">
             • مسترد: {{ formatCurrency(summary.total_recovered_amount) }}
@@ -163,8 +167,14 @@
               <span class="font-bold text-text-primary">{{ item.name }}</span>
             </div>
             <span class="text-[11px] text-text-muted">
-              {{ item.territory || 'بدون منطقة' }} • عمولة
-              <span class="font-mono font-bold">{{ Number(item.commission_rate || 0).toFixed(2) }}%</span>
+              {{ item.territory || 'بدون منطقة' }} • بيع
+              <span class="font-mono font-bold text-info"
+                >{{ Number(item.sales_commission_rate || 0).toFixed(2) }}%</span
+              >
+              • تحصيل
+              <span class="font-mono font-bold text-primary"
+                >{{ Number(item.commission_rate || 0).toFixed(2) }}%</span
+              >
             </span>
           </div>
         </template>
@@ -192,9 +202,15 @@
         </template>
 
         <template #cell-earned_commission="{ item }">
-          <span class="font-mono font-black text-warning text-xs">
-            {{ formatCurrency(item.earned_commission) }}
-          </span>
+          <div class="flex flex-col text-right font-mono text-xs">
+            <span class="font-black text-warning">
+              {{ formatCurrency(item.earned_commission) }}
+            </span>
+            <span class="text-[10px] text-text-muted">
+              بيع: {{ formatCurrency(item.earned_sales_commission || 0) }} | تحصيل:
+              {{ formatCurrency(item.earned_collection_commission || 0) }}
+            </span>
+          </div>
         </template>
 
         <template #cell-paid_out_amount="{ item }">

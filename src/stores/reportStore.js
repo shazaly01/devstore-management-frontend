@@ -170,6 +170,8 @@ export const useReportStore = defineStore('report', () => {
     total_returns_amount: 0,
     total_net_sales: 0,
     total_net_collections: 0,
+    total_earned_sales_commission: 0,
+    total_earned_collection_commission: 0,
     total_earned_commission: 0,
     total_paid_out_amount: 0,
     total_current_balance: 0,

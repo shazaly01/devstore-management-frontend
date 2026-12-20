@@ -50,9 +50,20 @@
       </template>
 
       <template #cell-commission_rate="{ item }">
-        <span class="font-mono font-bold text-sm text-primary">
-          {{ Number(item.commission_rate || 0).toFixed(2) }}%
-        </span>
+        <div class="flex flex-col gap-0.5 text-right font-mono text-xs" dir="rtl">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[10px] font-sans text-text-muted">بيع:</span>
+            <span class="font-bold text-info">
+              {{ Number(item.sales_commission_rate || 0).toFixed(2) }}%
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[10px] font-sans text-text-muted">تحصيل:</span>
+            <span class="font-bold text-primary">
+              {{ Number(item.commission_rate || 0).toFixed(2) }}%
+            </span>
+          </div>
+        </div>
       </template>
 
       <template #cell-customers_count="{ item }">
@@ -224,7 +235,7 @@ const tableHeaders = computed(() => {
     { key: 'id', label: '#' },
     { key: 'rep_info', label: 'بيانات المندوب', class: 'min-w-[220px]' },
     { key: 'territory', label: 'المنطقة / الخط' },
-    { key: 'commission_rate', label: 'نسبة العمولة' },
+    { key: 'commission_rate', label: 'نسب العمولات' },
     { key: 'customers_count', label: 'العملاء المسندون' },
     { key: 'financials', label: 'الموقف المالي', class: 'min-w-[160px]' },
     { key: 'status', label: 'الحالة' },

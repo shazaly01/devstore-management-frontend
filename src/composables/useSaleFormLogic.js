@@ -405,6 +405,8 @@ export function useSaleFormLogic() {
     payment_mode: 'bank',
     customer_id: '',
     sales_representative_id: null,
+    collection_representative_id: null,
+    collector_follows_sales_rep: true,
     invoice_date: getTodayDateString(),
     payment_type: 'card',
     discount_amount: 0,
@@ -1733,6 +1735,12 @@ export function useSaleFormLogic() {
             ? 'bank'
             : 'credit',
       customer_id: parentSale.customer_id,
+      sales_representative_id: parentSale.sales_representative_id || null,
+      collection_representative_id: parentSale.collection_representative_id || null,
+      collector_follows_sales_rep: parentSale.collection_representative_id
+        ? Number(parentSale.collection_representative_id) ===
+          Number(parentSale.sales_representative_id)
+        : false,
       invoice_date: getTodayDateString(),
       payment_type: parentSale.payment_type,
       discount_amount: 0,
@@ -1864,6 +1872,17 @@ export function useSaleFormLogic() {
     applyUserFinancialLocks()
 
     form.value.customer_id = resolveDefaultCustomer()
+    form.value.collector_follows_sales_rep = true
+    if (settingStore.isRepresentativesEnabled && form.value.customer_id) {
+      const defCust = customerStore.customers?.find(
+        (c) => Number(c.id) === Number(form.value.customer_id),
+      )
+      form.value.sales_representative_id = defCust?.sales_representative_id || null
+      form.value.collection_representative_id = form.value.sales_representative_id
+    } else {
+      form.value.sales_representative_id = null
+      form.value.collection_representative_id = null
+    }
 
     if (form.value.store_id) {
       await itemStore.fetchItems(1, {
@@ -2084,6 +2103,10 @@ export function useSaleFormLogic() {
           payment_mode: existingPayment.paymentMode,
           customer_id: cur.customer_id,
           sales_representative_id: cur.sales_representative_id || null,
+          collection_representative_id: cur.collection_representative_id || null,
+          collector_follows_sales_rep: cur.collection_representative_id
+            ? Number(cur.collection_representative_id) === Number(cur.sales_representative_id)
+            : existingPayment.cashAmount + existingPayment.bankAmount <= 0,
           invoice_date: cur.invoice_date.substr(0, 10),
           payment_type: cur.payment_type,
           discount_amount: cur.discount_amount || 0,
@@ -2196,13 +2219,16 @@ export function useSaleFormLogic() {
       applyUserFinancialLocks()
 
       form.value.customer_id = resolveDefaultCustomer()
+      form.value.collector_follows_sales_rep = true
       if (settingStore.isRepresentativesEnabled && form.value.customer_id) {
         const defCust = customerStore.customers?.find(
           (c) => Number(c.id) === Number(form.value.customer_id),
         )
         form.value.sales_representative_id = defCust?.sales_representative_id || null
+        form.value.collection_representative_id = form.value.sales_representative_id
       } else {
         form.value.sales_representative_id = null
+        form.value.collection_representative_id = null
       }
     }
 
@@ -2494,12 +2520,25 @@ export function useSaleFormLogic() {
 
     const currentCustomer = customerStore.customers?.find((c) => c.id === form.value.customer_id)
 
-    // payment_mode حالة واجهة فقط، ولا تُرسل إلى الخادم.
+    // payment_mode و collector_follows_sales_rep حالات واجهة فقط، ولا تُرسل إلى الخادم.
     delete finalPayload.payment_mode
+    delete finalPayload.collector_follows_sales_rep
 
-    // عزل تام: لا يُرسل حقل المندوب إذا كان نظام المناديب معطلاً
+    // عزل تام: لا تُرسل حقول المناديب إذا كان نظام المناديب معطلاً
     if (!settingStore.isRepresentativesEnabled) {
       delete finalPayload.sales_representative_id
+      delete finalPayload.collection_representative_id
+    } else {
+      const hasImmediateCollection =
+        finalPayload.invoice_type === 'return'
+          ? ['cash', 'card'].includes(finalPayload.payment_type)
+          : roundCurrency(finalPayload.cash_amount) + roundCurrency(finalPayload.bank_amount) > 0
+
+      finalPayload.collection_representative_id = hasImmediateCollection
+        ? form.value.collection_representative_id
+          ? Number(form.value.collection_representative_id)
+          : null
+        : null
     }
 
     // لا تُرسل حقول الدفع الجديدة في المرتجعات، للحفاظ على مسارها الحالي.

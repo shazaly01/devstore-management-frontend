@@ -151,13 +151,38 @@
           }}</span>
         </span>
 
-        <!-- شارة المندوب (تظهر فقط عند تفعيل نظام المناديب) -->
+        <!-- شارة المندوب والمحصّل (تظهر فقط عند تفعيل نظام المناديب) -->
         <span
           v-if="settingStore.isRepresentativesEnabled && selectedSalesRepName"
           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-card border border-primary/35 text-text-primary text-[11px] font-bold shadow-2xs"
         >
+          <span class="w-1.5 h-1.5 rounded-full bg-info"></span>
+          <span>مندوب البيع: {{ selectedSalesRepName }}</span>
+        </span>
+
+        <span
+          v-if="
+            settingStore.isRepresentativesEnabled &&
+            hasImmediateCollection &&
+            selectedCollectionRepName &&
+            selectedCollectionRepName !== selectedSalesRepName
+          "
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-card border border-primary/35 text-text-primary text-[11px] font-bold shadow-2xs"
+        >
           <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
-          <span>المندوب: {{ selectedSalesRepName }}</span>
+          <span>المحصّل: {{ selectedCollectionRepName }}</span>
+        </span>
+
+        <span
+          v-else-if="
+            settingStore.isRepresentativesEnabled &&
+            hasImmediateCollection &&
+            !selectedCollectionRepName &&
+            selectedSalesRepName
+          "
+          class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-surface-card/75 border border-dashed border-surface-border text-text-muted text-[11px] font-bold"
+        >
+          <span>تحصيل مباشر (بدون محصّل)</span>
         </span>
 
         <!-- شارة التاريخ -->
@@ -717,102 +742,208 @@
         </div>
       </div>
 
-      <!-- شريط مركز التكلفة والمندوب (يظهر فقط عند تفعيل أي منهما) -->
+      <!-- شريط مركز التكلفة ومندوب البيع ومندوب التحصيل الفوري (يظهر فقط عند تفعيل أي منهما) -->
       <div
-        v-if="
-          authStore.isBranchLocked ||
-          costCenterStore.hasActiveLeafCenters ||
-          formData.cost_center_id ||
-          settingStore.isRepresentativesEnabled
-        "
-        class="grid grid-cols-1 md:grid-cols-4 gap-2"
+        v-if="showCostCenterField || settingStore.isRepresentativesEnabled"
+        class="space-y-1.5"
       >
-        <div
-          v-if="
-            authStore.isBranchLocked ||
-            costCenterStore.hasActiveLeafCenters ||
-            formData.cost_center_id
-          "
-          class="relative w-full md:col-span-2"
-        >
-          <div
-            v-if="authStore.isBranchLocked"
-            class="relative w-full h-9 px-3 bg-surface-ground/75 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none"
-          >
-            <span>مركز التكلفة: {{ authStore.userCostCenter?.name || 'مثبت للمستخدم' }}</span>
-            <span class="text-[10px] text-text-muted font-medium">تلقائي</span>
-          </div>
-          <div
-            v-else
-            class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
-          >
-            <span
-              class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-2">
+          <div v-if="showCostCenterField" :class="costCenterColClass" class="relative w-full">
+            <div
+              v-if="authStore.isBranchLocked"
+              class="relative w-full h-9 px-3 bg-surface-ground/75 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none"
             >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
-                />
-              </svg>
-            </span>
-            <div class="w-full h-full pr-8 pl-1 flex items-center">
-              <CostCentersDropdown
-                id="sale-cost-center-id"
-                v-model="formData.cost_center_id"
-                label=""
-                variant="sales"
-                :required="costCenterStore.hasActiveLeafCenters"
-                :show-clear="!costCenterStore.hasActiveLeafCenters"
-                placeholder="اختر مركز التكلفة / الفرع *"
-                class="w-full bg-transparent header-embedded-dropdown"
-              />
+              <span>مركز التكلفة: {{ authStore.userCostCenter?.name || 'مثبت للمستخدم' }}</span>
+              <span class="text-[10px] text-text-muted font-medium">تلقائي</span>
             </div>
+            <div
+              v-else
+              class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
+            >
+              <span
+                class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
+                  />
+                </svg>
+              </span>
+              <div class="w-full h-full pr-8 pl-1 flex items-center">
+                <CostCentersDropdown
+                  id="sale-cost-center-id"
+                  v-model="formData.cost_center_id"
+                  label=""
+                  variant="sales"
+                  :required="costCenterStore.hasActiveLeafCenters"
+                  :show-clear="!costCenterStore.hasActiveLeafCenters"
+                  placeholder="اختر مركز التكلفة / الفرع *"
+                  class="w-full bg-transparent header-embedded-dropdown"
+                />
+              </div>
+            </div>
+            <p
+              v-if="getFieldError('cost_center_id')"
+              class="text-danger text-[10px] font-bold mt-0.5 pr-1"
+            >
+              {{ getFieldError('cost_center_id') }}
+            </p>
           </div>
-          <p
-            v-if="getFieldError('cost_center_id')"
-            class="text-danger text-[10px] font-bold mt-0.5 pr-1"
+
+          <!-- اختيار مندوب الفاتورة / البيع (يظهر فقط عند تفعيل نظام المناديب) -->
+          <div
+            v-if="settingStore.isRepresentativesEnabled"
+            :class="salesRepColClass"
+            class="relative w-full"
           >
-            {{ getFieldError('cost_center_id') }}
-          </p>
+            <div
+              class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
+            >
+              <span
+                class="absolute right-2.5 inset-y-0 flex items-center text-info pointer-events-none z-10"
+                title="مندوب عمل الفاتورة (البيع)"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
+                  />
+                </svg>
+              </span>
+              <div class="w-full h-full pr-8 pl-1 flex items-center">
+                <SalesRepresentativesDropdown
+                  id="sale-sales-rep-id"
+                  v-model="formData.sales_representative_id"
+                  label=""
+                  variant="sales"
+                  placeholder="مندوب الفاتورة / البيع (اختياري)..."
+                  class="w-full bg-transparent header-embedded-dropdown"
+                />
+              </div>
+            </div>
+            <p
+              v-if="getFieldError('sales_representative_id')"
+              class="text-danger text-[10px] font-bold mt-0.5 pr-1"
+            >
+              {{ getFieldError('sales_representative_id') }}
+            </p>
+          </div>
+
+          <!-- اختيار مندوب التحصيل الفوري (يظهر فقط عند وجود مبلغ مدفوع نقداً/بنكياً وتفعيل المناديب) -->
+          <div
+            v-if="settingStore.isRepresentativesEnabled && hasImmediateCollection"
+            :class="collectorRepColClass"
+            class="relative w-full"
+          >
+            <div
+              class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
+            >
+              <span
+                class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
+                title="مندوب التحصيل الفوري"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"
+                  />
+                </svg>
+              </span>
+              <div class="w-full h-full pr-8 pl-20 flex items-center">
+                <SalesRepresentativesDropdown
+                  id="sale-collection-rep-id"
+                  :model-value="formData.collection_representative_id"
+                  @update:model-value="handleCollectorManualChange"
+                  label=""
+                  variant="sales"
+                  placeholder="دفع مباشر (بدون محصّل)..."
+                  class="w-full bg-transparent header-embedded-dropdown"
+                />
+              </div>
+              <button
+                v-if="formData.collection_representative_id"
+                type="button"
+                @click="setDirectStoreCollection"
+                class="absolute left-1.5 px-2 py-0.5 rounded bg-surface-ground hover:bg-danger/10 text-text-muted hover:text-danger border border-surface-border text-[10px] font-bold transition-colors cursor-pointer shrink-0 z-10"
+                title="تحديد الدفع كمباشر بالمعرض بدون عمولة تحصيل لمندوب"
+              >
+                بدون محصّل
+              </button>
+              <button
+                v-else-if="formData.sales_representative_id"
+                type="button"
+                @click="syncCollectorWithSalesRep"
+                class="absolute left-1.5 px-2 py-0.5 rounded bg-primary/10 hover:bg-primary hover:text-white text-primary border border-primary/30 text-[10px] font-bold transition-colors cursor-pointer shrink-0 z-10"
+                title="تعيين نفس مندوب الفاتورة كمحصّل فوري"
+              >
+                نفس المندوب
+              </button>
+            </div>
+            <p
+              v-if="getFieldError('collection_representative_id')"
+              class="text-danger text-[10px] font-bold mt-0.5 pr-1"
+            >
+              {{ getFieldError('collection_representative_id') }}
+            </p>
+          </div>
         </div>
 
-        <!-- اختيار مندوب المبيعات (يظهر فقط عند تفعيل نظام المناديب) -->
-        <div v-if="settingStore.isRepresentativesEnabled" class="relative w-full md:col-span-2">
-          <div
-            class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
-          >
-            <span
-              class="absolute right-2.5 inset-y-0 flex items-center text-primary pointer-events-none z-10"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
-                />
-              </svg>
+        <!-- شريط معاينة فوري هادئ للعمولات المتوقعة (يظهر فقط عند تفعيل المناديب ووجود مندوب وإجمالي > 0) -->
+        <div
+          v-if="showCommissionPreviewBar"
+          class="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-surface-card/85 border border-surface-border/80 text-[11px]"
+        >
+          <div class="flex flex-wrap items-center gap-3">
+            <span v-if="selectedSalesRepObj" class="inline-flex items-center gap-1.5 text-text-secondary">
+              <span class="w-1.5 h-1.5 rounded-full bg-info"></span>
+              <span>عمولة البيع ({{ Number(selectedSalesRepObj.sales_commission_rate || 0).toFixed(2) }}%):</span>
+              <strong class="font-mono font-black text-info">
+                {{ formatCurrency(previewSalesCommission) }}
+              </strong>
             </span>
-            <div class="w-full h-full pr-8 pl-1 flex items-center">
-              <SalesRepresentativesDropdown
-                id="sale-sales-rep-id"
-                v-model="formData.sales_representative_id"
-                label=""
-                variant="sales"
-                placeholder="اختر مندوب المبيعات (اختياري)..."
-                class="w-full bg-transparent header-embedded-dropdown"
-              />
-            </div>
+
+            <span
+              v-if="hasImmediateCollection && selectedCollectionRepObj"
+              class="inline-flex items-center gap-1.5 text-text-secondary"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+              <span>
+                عمولة التحصيل الفوري
+                <template v-if="selectedCollectionRepObj.id !== selectedSalesRepObj?.id">
+                  ({{ selectedCollectionRepObj.name }} -
+                  {{ Number(selectedCollectionRepObj.commission_rate || 0).toFixed(2) }}%)
+                </template>
+                <template v-else>
+                  ({{ Number(selectedCollectionRepObj.commission_rate || 0).toFixed(2) }}%)
+                </template>:
+              </span>
+              <strong class="font-mono font-black text-primary">
+                {{ formatCurrency(previewCollectionCommission) }}
+              </strong>
+            </span>
+
+            <span
+              v-else-if="hasImmediateCollection && !selectedCollectionRepObj"
+              class="inline-flex items-center gap-1 text-text-muted"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-surface-border"></span>
+              <span>التحصيل الفوري: دفع مباشر بالمعرض (عمولة التحصيل 0)</span>
+            </span>
           </div>
-          <p
-            v-if="getFieldError('sales_representative_id')"
-            class="text-danger text-[10px] font-bold mt-0.5 pr-1"
+
+          <span
+            v-if="previewTotalCommission > 0"
+            class="font-mono font-black text-success"
           >
-            {{ getFieldError('sales_representative_id') }}
-          </p>
+            إجمالي العمولات: {{ formatCurrency(previewTotalCommission) }}
+          </span>
         </div>
       </div>
 
@@ -957,6 +1088,7 @@ import { useCostCenterStore } from '@/stores/costCenterStore'
 import { useSettingStore } from '@/stores/settingStore'
 import { useSalesRepresentativeStore } from '@/stores/salesRepresentativeStore'
 import { useToast } from 'vue-toastification'
+import { formatCurrency } from '@/utils/formatters'
 import StoresDropdown from '@/components/forms/StoresDropdown.vue'
 import TreasuriesDropdown from '@/components/forms/TreasuriesDropdown.vue'
 import BanksDropdown from '@/components/forms/BanksDropdown.vue'
@@ -973,6 +1105,8 @@ const props = defineProps({
   lockDate: { type: Boolean, default: true },
   loadingParentItems: { type: Boolean, default: false },
   isReturnLocked: { type: Boolean, default: false },
+  grandTotal: { type: Number, default: 0 },
+  isHydrating: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['load-parent-items'])
@@ -1035,6 +1169,7 @@ watch(
       'customer_name_text',
       'cost_center_id',
       'sales_representative_id',
+      'collection_representative_id',
       'parent_id',
       'cash_amount',
       'bank_amount',
@@ -1061,6 +1196,43 @@ const showBankSelector = computed(() => {
     return formData.value.payment_type === 'card'
   }
   return Number(formData.value.bank_amount ?? 0) > 0
+})
+
+const hasImmediateCollection = computed(() => showTreasurySelector.value || showBankSelector.value)
+
+const immediateCollectedAmount = computed(() => {
+  if (formData.value.invoice_type === 'return') {
+    return hasImmediateCollection.value ? Math.max(0, Number(props.grandTotal || 0)) : 0
+  }
+  return (
+    Math.round(
+      (Math.max(0, Number(formData.value.cash_amount || 0)) +
+        Math.max(0, Number(formData.value.bank_amount || 0))) *
+        100,
+    ) / 100
+  )
+})
+
+const showCostCenterField = computed(
+  () =>
+    authStore.isBranchLocked ||
+    costCenterStore.hasActiveLeafCenters ||
+    Boolean(formData.value.cost_center_id),
+)
+
+const costCenterColClass = computed(() => {
+  if (settingStore.isRepresentativesEnabled && hasImmediateCollection.value) return 'md:col-span-4'
+  return 'md:col-span-6'
+})
+
+const salesRepColClass = computed(() => {
+  if (showCostCenterField.value && hasImmediateCollection.value) return 'md:col-span-4'
+  return 'md:col-span-6'
+})
+
+const collectorRepColClass = computed(() => {
+  if (showCostCenterField.value) return 'md:col-span-4'
+  return 'md:col-span-6'
 })
 
 const selectedStoreName = computed(() => {
@@ -1100,12 +1272,71 @@ const selectedBankName = computed(() => {
   return found?.name || `بنك #${id}`
 })
 
+const selectedSalesRepObj = computed(() => {
+  const id = Number(formData.value?.sales_representative_id)
+  if (!id) return null
+  return salesRepStore.salesRepresentatives?.find((r) => Number(r.id) === id) || null
+})
+
+const selectedCollectionRepObj = computed(() => {
+  const id = Number(formData.value?.collection_representative_id)
+  if (!id) return null
+  return salesRepStore.salesRepresentatives?.find((r) => Number(r.id) === id) || null
+})
+
 const selectedSalesRepName = computed(() => {
   const id = Number(formData.value?.sales_representative_id)
   if (!id) return null
-  const found = salesRepStore.salesRepresentatives?.find((r) => Number(r.id) === id)
-  return found?.name || `مندوب #${id}`
+  return selectedSalesRepObj.value?.name || `مندوب #${id}`
 })
+
+const selectedCollectionRepName = computed(() => {
+  const id = Number(formData.value?.collection_representative_id)
+  if (!id) return null
+  return selectedCollectionRepObj.value?.name || `مندوب #${id}`
+})
+
+const previewSalesCommission = computed(() => {
+  if (!selectedSalesRepObj.value) return 0
+  const rate = Number(selectedSalesRepObj.value.sales_commission_rate || 0)
+  const total = Math.max(0, Number(props.grandTotal || 0))
+  return rate > 0 && total > 0 ? Math.round(total * (rate / 100) * 100) / 100 : 0
+})
+
+const previewCollectionCommission = computed(() => {
+  if (!hasImmediateCollection.value || !selectedCollectionRepObj.value) return 0
+  const rate = Number(selectedCollectionRepObj.value.commission_rate || 0)
+  const collected = immediateCollectedAmount.value
+  return rate > 0 && collected > 0 ? Math.round(collected * (rate / 100) * 100) / 100 : 0
+})
+
+const previewTotalCommission = computed(() => {
+  return Math.round((previewSalesCommission.value + previewCollectionCommission.value) * 100) / 100
+})
+
+const showCommissionPreviewBar = computed(() => {
+  if (!settingStore.isRepresentativesEnabled) return false
+  if (Number(props.grandTotal || 0) <= 0) return false
+  return Boolean(selectedSalesRepObj.value || (hasImmediateCollection.value && selectedCollectionRepObj.value))
+})
+
+const handleCollectorManualChange = (newRepId) => {
+  const normalized = newRepId ? Number(newRepId) : null
+  formData.value.collection_representative_id = normalized
+  formData.value.collector_follows_sales_rep = Boolean(
+    normalized && Number(formData.value.sales_representative_id) === normalized,
+  )
+}
+
+const setDirectStoreCollection = () => {
+  formData.value.collection_representative_id = null
+  formData.value.collector_follows_sales_rep = false
+}
+
+const syncCollectorWithSalesRep = () => {
+  formData.value.collection_representative_id = formData.value.sales_representative_id || null
+  formData.value.collector_follows_sales_rep = true
+}
 
 const originalSales = ref([])
 const customerPhone = ref('')
@@ -1183,12 +1414,27 @@ watch(
         customerPhone.value = currentCust.phone
       }
       if (
+        !props.isHydrating &&
         settingStore.isRepresentativesEnabled &&
         currentCust &&
         formData.value.invoice_type === 'sale'
       ) {
-        formData.value.sales_representative_id = currentCust.sales_representative_id || null
+        const defaultRepId = currentCust.sales_representative_id || null
+        formData.value.sales_representative_id = defaultRepId
+        if (formData.value.collector_follows_sales_rep !== false) {
+          formData.value.collection_representative_id = defaultRepId
+        }
       }
+    }
+  },
+)
+
+watch(
+  () => formData.value.sales_representative_id,
+  (newRepId) => {
+    if (props.isHydrating || !settingStore.isRepresentativesEnabled) return
+    if (formData.value.collector_follows_sales_rep !== false) {
+      formData.value.collection_representative_id = newRepId || null
     }
   },
 )
