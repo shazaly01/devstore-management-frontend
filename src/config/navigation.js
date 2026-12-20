@@ -10,6 +10,7 @@ import {
   ShoppingBagIcon,
   ReceiptRefundIcon,
   AdjustmentsHorizontalIcon,
+  ArrowsRightLeftIcon,
   ScissorsIcon,
   CalendarDaysIcon,
   ArchiveBoxIcon,
@@ -90,6 +91,13 @@ export const navigationConfig = [
     routeName: 'StockAdjustmentsList',
     icon: AdjustmentsHorizontalIcon,
     permission: 'stock_adjustment.view',
+    theme: 'primary',
+  },
+  {
+    name: 'التحويلات بين المخازن',
+    routeName: 'StockTransfersList',
+    icon: ArrowsRightLeftIcon,
+    permission: 'stock_transfer.view',
     theme: 'primary',
   },
   {

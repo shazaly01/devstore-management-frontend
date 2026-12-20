@@ -46,6 +46,9 @@ const TechnicianSaleForm = () => import('@/views/technician/TechnicianSaleForm.v
 const StockAdjustmentsList = () => import('@/views/stock-adjustments/StockAdjustmentsList.vue')
 const StockAdjustmentForm = () => import('@/views/stock-adjustments/StockAdjustmentForm.vue')
 
+const StockTransfersList = () => import('@/views/stock-transfers/StockTransfersList.vue')
+const StockTransferForm = () => import('@/views/stock-transfers/StockTransferForm.vue')
+
 // مسارات موديول تفكيك وتجزئة الأصناف المخزنية
 const DisassemblyList = () => import('@/views/disassembly/DisassemblyList.vue')
 const DisassemblyForm = () => import('@/views/disassembly/DisassemblyForm.vue')
@@ -354,6 +357,31 @@ const routes = [
         name: 'StockAdjustmentEdit',
         component: StockAdjustmentForm,
         meta: { permission: 'stock_adjustment.update' },
+      },
+      {
+        path: 'stock-transfers',
+        name: 'StockTransfersList',
+        component: StockTransfersList,
+        meta: { permission: 'stock_transfer.view' },
+      },
+      {
+        path: 'stock-transfers/create',
+        name: 'StockTransferCreate',
+        component: StockTransferForm,
+        meta: { permission: ['stock_transfer.draft', 'stock_transfer.confirm'] },
+      },
+      {
+        path: 'stock-transfers/:id/edit',
+        name: 'StockTransferEdit',
+        component: StockTransferForm,
+        meta: {
+          permission: [
+            'stock_transfer.view',
+            'stock_transfer.draft',
+            'stock_transfer.confirm',
+            'stock_transfer.update',
+          ],
+        },
       },
 
       // مسارات موديول تفكيك وتجزئة الأصناف

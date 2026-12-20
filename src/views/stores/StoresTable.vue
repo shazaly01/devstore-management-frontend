@@ -34,13 +34,19 @@
       </template>
 
       <template #cell-accounting_info="{ item }">
-        <div class="flex flex-col justify-center text-right" dir="rtl">
+        <div class="flex flex-col justify-center gap-0.5 text-right" dir="rtl">
           <span class="font-medium text-sm text-text-primary">
             {{ item.account?.name || '-' }}
           </span>
           <span v-if="item.account?.code" class="text-xs text-text-muted font-mono">
             كود الحساب: {{ item.account.code }}
           </span>
+          <div v-if="item.cost_center?.name" class="mt-0.5">
+            <AppBadge variant="info" size="xs" pill>
+              مركز: {{ item.cost_center.code ? `${item.cost_center.code} - ` : ''
+              }}{{ item.cost_center.name }}
+            </AppBadge>
+          </div>
         </div>
       </template>
 

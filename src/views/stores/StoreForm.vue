@@ -23,6 +23,20 @@
           placeholder="ادخل موقع أو عنوان المخزن (اختياري)"
         />
       </div>
+
+      <div v-if="showCostCenterField" class="space-y-1">
+        <CostCentersDropdown
+          id="store-cost-center"
+          label="مركز التكلفة / الفرع (اختياري)"
+          v-model="form.cost_center_id"
+          placeholder="بدون ربط بمركز تكلفة (عام)"
+          :leaf-only="true"
+          :show-clear="true"
+        />
+        <p class="text-[11px] text-text-muted pr-1">
+          يُستنتج تلقائياً في قيود التحويل بين المخازن دون الحاجة لإدخاله في كل تحويل.
+        </p>
+      </div>
     </div>
 
     <div class="mt-8 flex justify-end space-x-3 space-x-reverse">
@@ -36,10 +50,13 @@
 </template>
 
 <script setup>
-import { ref, watch, reactive } from 'vue'
+import { ref, computed, watch, reactive, onMounted } from 'vue'
+import { useAuthStore } from '@/stores/authStore'
+import { useCostCenterStore } from '@/stores/costCenterStore'
 
 import AppInput from '@/components/ui/AppInput.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
 
 const props = defineProps({
   initialData: {
@@ -54,6 +71,10 @@ const props = defineProps({
 
 const emit = defineEmits(['submit', 'cancel'])
 
+const authStore = useAuthStore()
+const costCenterStore = useCostCenterStore()
+const canViewCostCenters = computed(() => authStore.can('cost_center.view'))
+
 const errors = reactive({
   name: false,
 })
@@ -62,9 +83,26 @@ const createFreshForm = () => ({
   id: null,
   name: '',
   location: '',
+  cost_center_id: null,
 })
 
 const form = ref(createFreshForm())
+
+const showCostCenterField = computed(
+  () =>
+    canViewCostCenters.value &&
+    (costCenterStore.hasActiveLeafCenters || Boolean(form.value.cost_center_id)),
+)
+
+onMounted(async () => {
+  if (canViewCostCenters.value) {
+    try {
+      await costCenterStore.fetchLeafCostCenters()
+    } catch {
+      // تجاهل الخطأ بصمت حتى لا يتعطل نموذج المخزن للعملاء الذين لا يستخدمون مراكز التكلفة
+    }
+  }
+})
 
 watch(
   () => props.initialData,
@@ -74,6 +112,7 @@ watch(
         id: newData.id,
         name: newData.name || '',
         location: newData.location || '',
+        cost_center_id: newData.cost_center_id ?? null,
       }
     } else {
       form.value = createFreshForm()

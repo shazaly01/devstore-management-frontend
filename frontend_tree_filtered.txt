@@ -81,6 +81,7 @@
 │   ├── usePurchaseFormLogic.js
 │   ├── useSaleFormLogic.js
 │   ├── useStockAdjustmentFormLogic.js
+│   ├── useStockTransferFormLogic.js
 ├── [DIR] config
 │   ├── navigation.js
 ├── main.css
@@ -120,6 +121,7 @@
 │   ├── salesRepresentativeService.js
 │   ├── settingService.js
 │   ├── stockAdjustmentService.js
+│   ├── stockTransferService.js
 │   ├── storeService.js
 │   ├── supplierService.js
 │   ├── technicianSaleService.js
@@ -157,6 +159,7 @@
 │   ├── saleStore.js
 │   ├── settingStore.js
 │   ├── stockAdjustmentStore.js
+│   ├── stockTransferStore.js
 │   ├── storeStore.js
 │   ├── supplierStore.js
 │   ├── technicianSaleStore.js
@@ -405,6 +408,15 @@
 │   │   ├── StockAdjustmentForm.vue
 │   │   ├── StockAdjustmentsList.vue
 │   │   ├── StockAdjustmentTable.vue
+│   ├── [DIR] stock-transfers
+│   │   ├── [DIR] components
+│   │   │   ├── StockTransferFooter.vue
+│   │   │   ├── StockTransferHeader.vue
+│   │   │   ├── StockTransferItemsTable.vue
+│   │   ├── StockTransferFilters.vue
+│   │   ├── StockTransferForm.vue
+│   │   ├── StockTransfersList.vue
+│   │   ├── StockTransferTable.vue
 │   ├── [DIR] stores
 │   │   ├── StoreForm.vue
 │   │   ├── StoreModal.vue

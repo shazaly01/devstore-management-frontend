@@ -6,6 +6,8 @@ import lookupService from '@/services/lookupService'
 export const useLookupStore = defineStore('lookup', () => {
   // --- قوائم القراءة التشغيلية المعزولة عن شاشات الإدارة ---
   const stores = ref([])
+  const transferSourceStores = ref([])
+  const transferDestinationStores = ref([])
   const items = ref([])
   const customers = ref([])
   const treasuries = ref([])
@@ -19,6 +21,8 @@ export const useLookupStore = defineStore('lookup', () => {
   const flatCostCentersLoaded = ref(false)
 
   const storesLoading = ref(false)
+  const transferSourceStoresLoading = ref(false)
+  const transferDestinationStoresLoading = ref(false)
   const itemsLoading = ref(false)
   const customersLoading = ref(false)
   const treasuriesLoading = ref(false)
@@ -66,6 +70,40 @@ export const useLookupStore = defineStore('lookup', () => {
       return []
     } finally {
       storesLoading.value = false
+    }
+  }
+
+  async function fetchTransferSourceStores(filters = {}) {
+    transferSourceStoresLoading.value = true
+    try {
+      const response = await lookupService.getStores(
+        cleanFilters({ ...filters, for_transfer_source: 1 }),
+      )
+      transferSourceStores.value = Array.isArray(response.data?.data) ? response.data.data : []
+      return transferSourceStores.value
+    } catch (err) {
+      console.error('Failed to fetch transfer source stores:', err)
+      transferSourceStores.value = []
+      return []
+    } finally {
+      transferSourceStoresLoading.value = false
+    }
+  }
+
+  async function fetchTransferDestinationStores(filters = {}) {
+    transferDestinationStoresLoading.value = true
+    try {
+      const response = await lookupService.getStores(
+        cleanFilters({ ...filters, for_transfer_destination: 1 }),
+      )
+      transferDestinationStores.value = Array.isArray(response.data?.data) ? response.data.data : []
+      return transferDestinationStores.value
+    } catch (err) {
+      console.error('Failed to fetch transfer destination stores:', err)
+      transferDestinationStores.value = []
+      return []
+    } finally {
+      transferDestinationStoresLoading.value = false
     }
   }
 
@@ -261,6 +299,8 @@ export const useLookupStore = defineStore('lookup', () => {
 
   return {
     stores,
+    transferSourceStores,
+    transferDestinationStores,
     items,
     customers,
     treasuries,
@@ -273,6 +313,8 @@ export const useLookupStore = defineStore('lookup', () => {
     flatCostCentersLoaded,
     hasActiveLeafCenters,
     storesLoading,
+    transferSourceStoresLoading,
+    transferDestinationStoresLoading,
     itemsLoading,
     customersLoading,
     treasuriesLoading,
@@ -281,6 +323,8 @@ export const useLookupStore = defineStore('lookup', () => {
     costCentersLoading,
     salesRepresentativesLoading,
     fetchStores,
+    fetchTransferSourceStores,
+    fetchTransferDestinationStores,
     fetchItems,
     refreshItemsStock,
     fetchCustomers,
