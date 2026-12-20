@@ -107,6 +107,65 @@ export const useOpeningStockStore = defineStore('openingStock', () => {
     }
   }
 
+  async function getOrCreateActiveDraft(storeId) {
+    error.value = null
+    try {
+      const response = await openingStockService.getOrCreateActiveDraft(storeId)
+      return response.data.data
+    } catch (err) {
+      error.value = err.response?.data?.message || 'فشل في فتح جلسة بضاعة أول المدة.'
+      console.error(err)
+      throw err
+    }
+  }
+
+  async function upsertDraftItem(openingStockId, payload) {
+    error.value = null
+    validationErrors.value = null
+    try {
+      const response = await openingStockService.upsertDraftItem(openingStockId, payload)
+      return {
+        draft: response.data.data,
+        warnings: response.data.warnings || [],
+        message: response.data.message,
+      }
+    } catch (err) {
+      if (err.response?.status === 422) {
+        validationErrors.value = err.response.data.errors
+      }
+      error.value = err.response?.data?.message || 'فشل في حفظ الصنف في المسودة.'
+      console.error(err)
+      throw err
+    }
+  }
+
+  async function removeDraftItem(openingStockId, lineId) {
+    error.value = null
+    try {
+      const response = await openingStockService.removeDraftItem(openingStockId, lineId)
+      return response.data.data
+    } catch (err) {
+      error.value = err.response?.data?.message || 'فشل في حذف السطر من المسودة.'
+      console.error(err)
+      throw err
+    }
+  }
+
+  async function confirmOpeningStock(openingStockId, payload = {}) {
+    loading.value = true
+    error.value = null
+    try {
+      const response = await openingStockService.confirm(openingStockId, payload)
+      return response.data
+    } catch (err) {
+      error.value = err.response?.data?.message || 'فشل في اعتماد وترحيل بضاعة أول المدة.'
+      console.error(err)
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
   return {
     openingStocks,
     pagination,
@@ -119,5 +178,9 @@ export const useOpeningStockStore = defineStore('openingStock', () => {
     createOpeningStock,
     updateOpeningStock,
     deleteOpeningStock,
+    getOrCreateActiveDraft,
+    upsertDraftItem,
+    removeDraftItem,
+    confirmOpeningStock,
   }
 })

@@ -29,7 +29,15 @@
       @page-change="handlePageChange"
       @edit-opening-stock="goToEditPage"
       @delete-opening-stock="openDeleteDialog"
+      @confirm-opening-stock="openConfirmDialog"
       @row-clicked="goToEditPage"
+    />
+
+    <AppConfirmDialog
+      v-model="isConfirmDialogOpen"
+      title="تأكيد اعتماد وترحيل بضاعة أول المدة"
+      :message="`هل أنت متأكد من اعتماد وترحيل المسودة رقم '#${stockToConfirm?.opening_number || stockToConfirm?.id}'؟ سيتم حقن الكميات بالمخزن وتوليد القيد التأسيسي الموحد فوراً.`"
+      @confirmed="confirmSelectedOpeningStock"
     />
 
     <AppConfirmDialog
@@ -96,8 +104,36 @@ const goToCreatePage = () => {
 }
 
 const goToEditPage = (openingStock) => {
-  if (!authStore.can('opening_stock.update')) return
+  const canEdit =
+    authStore.can('opening_stock.update') ||
+    (openingStock.status === 'draft' &&
+      (authStore.can('opening_stock.draft') || authStore.can('opening_stock.confirm')))
+  if (!canEdit) return
   router.push(`/app/opening-stocks/${openingStock.id}/edit`)
+}
+
+const isConfirmDialogOpen = ref(false)
+const stockToConfirm = ref(null)
+
+const openConfirmDialog = (openingStock) => {
+  stockToConfirm.value = openingStock
+  isConfirmDialogOpen.value = true
+}
+
+const confirmSelectedOpeningStock = async () => {
+  if (!stockToConfirm.value) return
+  try {
+    await openingStockStore.confirmOpeningStock(stockToConfirm.value.id)
+    toast.success(
+      `تم اعتماد وترحيل مستند بضاعة أول المدة رقم '#${stockToConfirm.value.opening_number}' بنجاح.`,
+    )
+    await handlePageChange(pagination.value?.current_page || 1)
+  } catch {
+    toast.error(openingStockStore.error || 'تعذر اعتماد مسودة بضاعة أول المدة.')
+  } finally {
+    isConfirmDialogOpen.value = false
+    stockToConfirm.value = null
+  }
 }
 
 const isDeleteDialogOpen = ref(false)

@@ -130,20 +130,44 @@
         </p>
       </div>
 
-      <!-- 3. تاريخ سند التحويل -->
-      <div class="md:col-span-3 space-y-1">
+      <!-- 3. تاريخ سند التحويل (مثبت ومقفل لمنع التغيير) -->
+      <div
+        class="md:col-span-3 space-y-1"
+        title="تاريخ التحويل مثبت تلقائياً ولا يمكن تعديله"
+      >
         <label class="block text-[11px] font-black text-text-secondary pr-1">
-          تاريخ التحويل <span class="text-danger">*</span>
+          تاريخ التحويل
         </label>
         <div
-          class="relative w-full h-9 bg-surface-card border border-surface-border rounded-lg flex items-center shadow-2xs transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20"
+          class="relative w-full h-9 bg-surface-ground/80 border border-surface-border rounded-lg flex items-center shadow-2xs select-none"
         >
           <input
             type="date"
-            v-model="formData.transfer_date"
-            :disabled="isReadOnly"
-            class="block w-full h-full pr-3 pl-3 bg-transparent text-text-primary focus:outline-none text-xs font-mono font-bold text-right cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            :value="formData.transfer_date"
+            disabled
+            readonly
+            tabindex="-1"
+            class="block w-full h-full pr-3 pl-24 bg-transparent text-text-secondary focus:outline-none text-xs font-mono font-bold text-right cursor-not-allowed opacity-85"
           />
+
+          <span
+            class="absolute left-2.5 inset-y-0 flex items-center text-text-muted pointer-events-none gap-1 text-xs z-10"
+          >
+            <span class="font-bold text-[10px]">تاريخ ثابت</span>
+            <svg
+              class="w-3.5 h-3.5 text-warning"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+              />
+            </svg>
+          </span>
         </div>
         <p
           v-if="getFieldError('transfer_date')"

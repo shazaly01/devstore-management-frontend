@@ -26,7 +26,15 @@
       @page-change="handlePageChange"
       @edit-adjustment="goToEditPage"
       @delete-adjustment="openDeleteDialog"
+      @confirm-adjustment="openConfirmDialog"
       @row-clicked="goToEditPage"
+    />
+
+    <AppConfirmDialog
+      v-model="isConfirmDialogOpen"
+      title="تأكيد اعتماد وترحيل مسودة التسوية الجردية"
+      :message="`هل أنت متأكد من اعتماد وترحيل المسودة رقم '#${adjustmentToConfirm?.adjustment_number || adjustmentToConfirm?.id}'؟ سيتم تحديث أرصدة المخزن وتوليد قيد التسوية الموحد فوراً.`"
+      @confirmed="confirmSelectedAdjustment"
     />
 
     <AppConfirmDialog
@@ -100,6 +108,30 @@ const goToCreatePage = () => {
 
 const goToEditPage = (adjustment) => {
   router.push(`/app/stock-adjustments/${adjustment.id}/edit`)
+}
+
+const isConfirmDialogOpen = ref(false)
+const adjustmentToConfirm = ref(null)
+
+const openConfirmDialog = (adjustment) => {
+  adjustmentToConfirm.value = adjustment
+  isConfirmDialogOpen.value = true
+}
+
+const confirmSelectedAdjustment = async () => {
+  if (!adjustmentToConfirm.value) return
+  try {
+    await stockAdjustmentStore.confirmStockAdjustment(adjustmentToConfirm.value.id)
+    toast.success(
+      `تم اعتماد وترحيل مستند التسوية الجردية رقم '#${adjustmentToConfirm.value.adjustment_number}' بنجاح.`,
+    )
+    await handlePageChange(pagination.value?.current_page || 1)
+  } catch {
+    toast.error(stockAdjustmentStore.error || 'تعذر اعتماد مسودة التسوية الجردية.')
+  } finally {
+    isConfirmDialogOpen.value = false
+    adjustmentToConfirm.value = null
+  }
 }
 
 const isDeleteDialogOpen = ref(false)

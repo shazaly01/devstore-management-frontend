@@ -59,12 +59,9 @@
       </template>
 
       <template #cell-cost_info="{ item }">
-        <div class="flex flex-col text-right" dir="rtl">
-          <span class="font-mono font-bold text-xs text-text-primary">
-            {{ formatCurrency(item.total_cost || 0) }}
-          </span>
-          <span class="text-[10px] text-text-muted">{{ item.items_count || 0 }} أصناف</span>
-        </div>
+        <span class="font-mono font-bold text-xs text-text-primary">
+          {{ item.items_count || 0 }} أصناف
+        </span>
       </template>
 
       <template #cell-journal_info="{ item }">
@@ -79,7 +76,7 @@
           <span v-else-if="item.status === 'draft'" class="text-[11px] text-text-muted font-bold">
             بانتظار الاعتماد
           </span>
-          <span v-else class="text-[11px] text-text-muted font-medium">بدون قيد (تكلفة 0)</span>
+          <span v-else class="text-[11px] text-text-muted font-medium">بدون قيد</span>
         </div>
       </template>
 
@@ -151,7 +148,6 @@
 <script setup>
 import { computed } from 'vue'
 import { useAuthStore } from '@/stores/authStore'
-import { formatCurrency } from '@/utils/formatters'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppTable from '@/components/ui/AppTable.vue'
 import AppBadge from '@/components/ui/AppBadge.vue'
@@ -182,7 +178,7 @@ const tableHeaders = computed(() => [
   { key: 'transfer_number', label: 'رقم السند والتاريخ' },
   { key: 'route_info', label: 'مسار التحويل' },
   { key: 'status_info', label: 'الحالة' },
-  { key: 'cost_info', label: 'التكلفة والبنود' },
+  { key: 'cost_info', label: 'عدد البنود' },
   { key: 'journal_info', label: 'القيد المحاسبي' },
   { key: 'operator_info', label: 'المستخدم' },
   { key: 'actions', label: 'إجراءات', class: 'text-left min-w-[110px]' },

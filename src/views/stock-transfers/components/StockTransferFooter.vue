@@ -50,7 +50,7 @@
       </div>
     </div>
 
-    <!-- 2. ملخص الكميات والتقييم بالتكلفة -->
+    <!-- 2. ملخص الكميات -->
     <div
       class="lg:col-span-7 p-4 bg-surface-section rounded-xl border border-surface-border border-t-4 border-t-primary shadow-xs flex flex-col justify-between space-y-3"
     >
@@ -59,30 +59,20 @@
           <span class="w-1.5 h-3.5 rounded-full bg-primary inline-block"></span>
           <span>ملخص سند التحويل</span>
         </h3>
-        <span class="text-[10px] font-bold text-text-muted">تقييم بالتكلفة (بدون أرباح)</span>
+        <span class="text-[10px] font-bold text-text-muted">كميات التحويل</span>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+      <div class="grid grid-cols-2 gap-2.5">
         <div class="p-2.5 rounded-xl border border-surface-border bg-surface-ground/50">
           <span class="block text-[10px] font-bold text-text-muted">عدد البنود</span>
           <span class="text-base font-mono font-black text-text-primary">{{ totalItems }}</span>
         </div>
 
-        <div class="p-2.5 rounded-xl border border-surface-border bg-surface-ground/50">
-          <span class="block text-[10px] font-bold text-text-muted">إجمالي الكمية الأساسية</span>
-          <span class="text-base font-mono font-black text-text-primary">
+        <div class="p-2.5 rounded-xl border border-primary/35 bg-primary/10">
+          <span class="block text-[10px] font-bold text-primary">إجمالي الكمية الأساسية</span>
+          <span class="text-base font-mono font-black text-primary">
             {{ formatSmart(totalBaseQuantity) }}
           </span>
-        </div>
-
-        <div
-          class="col-span-2 sm:col-span-1 p-2.5 rounded-xl border border-primary/35 bg-primary/10"
-        >
-          <span class="block text-[10px] font-bold text-primary">إجمالي القيمة بالتكلفة</span>
-          <span v-if="hasAnyCost" class="text-base font-mono font-black text-primary">
-            {{ formatCurrency(totalCost) }}
-          </span>
-          <span v-else class="text-[11px] font-bold text-primary"> تُحتسب عند الاعتماد </span>
         </div>
       </div>
 
@@ -95,7 +85,6 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { formatCurrency } from '@/utils/formatters'
 
 const notesModel = defineModel('notes', { type: String, default: '' })
 

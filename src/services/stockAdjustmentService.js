@@ -27,4 +27,24 @@ export default {
   delete(id) {
     return apiClient.delete(`${resource}/${id}`)
   },
+
+  getOrCreateActiveDraft(storeId) {
+    return apiClient.post(`${resource}/active-draft`, { store_id: Number(storeId) })
+  },
+
+  upsertDraftItem(adjustmentId, payload) {
+    return apiClient.post(`${resource}/${adjustmentId}/draft-items`, payload)
+  },
+
+  removeDraftItem(adjustmentId, lineId) {
+    return apiClient.delete(`${resource}/${adjustmentId}/draft-items/${lineId}`)
+  },
+
+  getReview(adjustmentId) {
+    return apiClient.get(`${resource}/${adjustmentId}/review`)
+  },
+
+  confirm(adjustmentId, payload = {}) {
+    return apiClient.post(`${resource}/${adjustmentId}/confirm`, payload)
+  },
 }

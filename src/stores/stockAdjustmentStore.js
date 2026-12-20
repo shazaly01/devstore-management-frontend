@@ -107,6 +107,76 @@ export const useStockAdjustmentStore = defineStore('stockAdjustment', () => {
     }
   }
 
+  async function getOrCreateActiveDraft(storeId) {
+    error.value = null
+    try {
+      const response = await stockAdjustmentService.getOrCreateActiveDraft(storeId)
+      return response.data.data
+    } catch (err) {
+      error.value = err.response?.data?.message || 'فشل في فتح جلسة الجرد السريع.'
+      console.error(err)
+      throw err
+    }
+  }
+
+  async function upsertDraftItem(adjustmentId, payload) {
+    error.value = null
+    validationErrors.value = null
+    try {
+      const response = await stockAdjustmentService.upsertDraftItem(adjustmentId, payload)
+      return {
+        draft: response.data.data,
+        message: response.data.message,
+      }
+    } catch (err) {
+      if (err.response?.status === 422) {
+        validationErrors.value = err.response.data.errors
+      }
+      error.value = err.response?.data?.message || 'فشل في حفظ عدّ الصنف في مسودة الجرد.'
+      console.error(err)
+      throw err
+    }
+  }
+
+  async function removeDraftItem(adjustmentId, lineId) {
+    error.value = null
+    try {
+      const response = await stockAdjustmentService.removeDraftItem(adjustmentId, lineId)
+      return response.data.data
+    } catch (err) {
+      error.value = err.response?.data?.message || 'فشل في حذف السطر من مسودة الجرد.'
+      console.error(err)
+      throw err
+    }
+  }
+
+  async function fetchDraftReview(adjustmentId) {
+    error.value = null
+    try {
+      const response = await stockAdjustmentService.getReview(adjustmentId)
+      return response.data.data
+    } catch (err) {
+      error.value = err.response?.data?.message || 'فشل في جلب تقرير مراجعة مسودة الجرد.'
+      console.error(err)
+      throw err
+    }
+  }
+
+  async function confirmStockAdjustment(adjustmentId, payload = {}) {
+    loading.value = true
+    error.value = null
+    try {
+      const response = await stockAdjustmentService.confirm(adjustmentId, payload)
+      return response.data
+    } catch (err) {
+      error.value = err.response?.data?.message || 'فشل في اعتماد وترحيل التسوية الجردية.'
+      console.error(err)
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
   return {
     stockAdjustments,
     pagination,
@@ -119,5 +189,10 @@ export const useStockAdjustmentStore = defineStore('stockAdjustment', () => {
     createStockAdjustment,
     updateStockAdjustment,
     deleteStockAdjustment,
+    getOrCreateActiveDraft,
+    upsertDraftItem,
+    removeDraftItem,
+    fetchDraftReview,
+    confirmStockAdjustment,
   }
 })

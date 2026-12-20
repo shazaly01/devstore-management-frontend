@@ -9,9 +9,23 @@
       @row-click="$emit('row-clicked', $event)"
     >
       <template #cell-opening_number="{ item }">
-        <AppBadge variant="primary" size="sm">
-          {{ item.opening_number }}
-        </AppBadge>
+        <div class="flex flex-col gap-1 items-start">
+          <AppBadge variant="primary" size="sm">
+            {{ item.opening_number }}
+          </AppBadge>
+          <span
+            v-if="item.status === 'draft'"
+            class="px-2 py-0.5 text-[10px] font-black rounded-md bg-warning/15 text-warning border border-warning/40"
+          >
+            مسودة جرد
+          </span>
+          <span
+            v-else
+            class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-success/10 text-success border border-success/30"
+          >
+            مرحّل
+          </span>
+        </div>
       </template>
 
       <template #cell-opening_info="{ item }">
@@ -60,6 +74,9 @@
             <span class="w-1.5 h-1.5 bg-success rounded-full"></span>
             قيد رقم: {{ item.journal_entry_no || item.journal_entry_id }}
           </span>
+          <span v-else-if="item.status === 'draft'" class="text-[11px] text-warning font-bold">
+            بانتظار الاعتماد والترحيل
+          </span>
           <span v-else class="text-[11px] text-danger font-bold"> غير موجه محاسبياً </span>
         </div>
       </template>
@@ -67,7 +84,16 @@
       <template #cell-actions="{ item }">
         <div class="flex items-center justify-end space-x-1 space-x-reverse" @click.stop>
           <button
-            v-if="authStore.can('opening_stock.update')"
+            v-if="item.status === 'draft' && authStore.can('opening_stock.confirm')"
+            @click="$emit('confirm-opening-stock', item)"
+            class="px-2 py-1 text-[11px] font-bold text-success bg-success/10 hover:bg-success/20 border border-success/30 rounded-lg transition-colors cursor-pointer"
+            title="اعتماد وترحيل مسودة بضاعة أول المدة"
+          >
+            اعتماد
+          </button>
+
+          <button
+            v-if="authStore.can('opening_stock.update') || (item.status === 'draft' && authStore.can('opening_stock.draft'))"
             @click="$emit('edit-opening-stock', item)"
             class="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
             title="تعديل مستند بضاعة أول المدة"
@@ -120,7 +146,13 @@ defineProps({
   loading: { type: Boolean, default: false },
 })
 
-defineEmits(['page-change', 'edit-opening-stock', 'delete-opening-stock', 'row-clicked'])
+defineEmits([
+  'page-change',
+  'edit-opening-stock',
+  'delete-opening-stock',
+  'confirm-opening-stock',
+  'row-clicked',
+])
 
 const authStore = useAuthStore()
 
@@ -134,8 +166,13 @@ const tableHeaders = computed(() => {
     { key: 'journal_info', label: 'التوجيه المحاسبي' },
   ]
 
-  if (authStore.can('opening_stock.update') || authStore.can('opening_stock.delete')) {
-    headers.push({ key: 'actions', label: 'إجراءات', class: 'text-left min-w-[90px]' })
+  if (
+    authStore.can('opening_stock.update') ||
+    authStore.can('opening_stock.delete') ||
+    authStore.can('opening_stock.confirm') ||
+    authStore.can('opening_stock.draft')
+  ) {
+    headers.push({ key: 'actions', label: 'إجراءات', class: 'text-left min-w-[120px]' })
   }
 
   return headers

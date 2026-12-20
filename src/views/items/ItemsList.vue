@@ -9,7 +9,17 @@
         </p>
       </div>
 
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-3 flex-wrap">
+        <!-- زر تفعيل وضع الجرد السريع -->
+        <AppButton
+          v-if="canUseQuickCount"
+          :variant="quickCountActive ? 'secondary' : 'outline'"
+          @click="toggleQuickCountMode"
+        >
+          <ClipboardDocumentCheckIcon class="h-4 w-4 ml-1.5" />
+          {{ quickCountActive ? 'إيقاف الجرد السريع' : 'وضع الجرد السريع' }}
+        </AppButton>
+
         <!-- زر فتح نافذة استيراد الإكسيل -->
         <AppButton
           v-if="authStore.can('item.create')"
@@ -27,7 +37,27 @@
       </div>
     </div>
 
+    <!-- شريط التحكم في جلسة الجرد السريع -->
+    <QuickCountBar
+      v-if="quickCountActive"
+      :mode="quickCountMode"
+      :draft-number="activeDraftNumber"
+      :counted-items-count="countedUniqueItemsCount"
+      :scan-auto-add="scanAutoAdd"
+      :uncounted-only="uncountedOnly"
+      :is-blind-count="settingStore.isBlindCountEnabled"
+      :loading-draft="loadingDraft"
+      :can-opening-stock="canOpeningStockDraft"
+      :can-stock-adjustment="canStockAdjustmentDraft"
+      @update:mode="switchQuickCountMode"
+      @update:scan-auto-add="scanAutoAdd = $event"
+      @update:uncounted-only="toggleUncountedOnly"
+      @open-review="openReviewModal"
+      @exit="exitQuickCountMode"
+    />
+
     <ItemsFilter
+      ref="itemsFilterRef"
       :storeId="storeId"
       :searchQuery="searchQuery"
       :typeFilter="typeFilter"
@@ -36,17 +66,51 @@
       @update:searchQuery="updateSearchQuery"
       @update:typeFilter="updateTypeFilter"
       @update:statusFilter="updateStatusFilter"
+      @search-enter="handleSearchEnter"
     />
 
     <ItemsTable
       :items="items"
       :pagination="pagination"
       :loading="loading"
+      :quick-count-active="quickCountActive"
+      :quick-count-mode="quickCountMode"
+      :counted-map="countedMap"
+      :is-blind-count="settingStore.isBlindCountEnabled"
       @page-change="handlePageChange"
       @edit-item="navigateToEditForm"
       @delete-item="openDeleteDialog"
       @edit-reorder-level="openReorderLevelModal"
-      @row-clicked="navigateToEditForm"
+      @row-clicked="handleRowClicked"
+    />
+
+    <!-- نافذة الإدخال السريع للكميات (أول المدة / تسوية جردية) -->
+    <QuickCountModal
+      v-model="isQuickCountModalOpen"
+      :item="selectedItemForCount"
+      :mode="quickCountMode"
+      :existing-lines="selectedItemExistingLines"
+      :preferred-unit-id="preferredScanUnitId"
+      :is-batches-enabled="settingStore.isBatchesEnabled"
+      :is-blind-count="settingStore.isBlindCountEnabled"
+      :has-next-item="hasNextStockableItem"
+      :can-switch-to-adjustment="canStockAdjustmentDraft"
+      :saving="savingQuickCountItem"
+      @save="handleSaveQuickCountItem"
+      @switch-mode="handleSwitchModeFromModal"
+    />
+
+    <!-- نافذة مراجعة واعتماد جلسة الجرد السريع -->
+    <QuickCountReviewModal
+      v-model="isReviewModalOpen"
+      :mode="quickCountMode"
+      :draft="activeDraft"
+      :review-data="reviewData"
+      :loading-review="loadingReview"
+      :confirming="confirmingDraft"
+      :can-confirm="canConfirmActiveMode"
+      @remove-line="handleRemoveDraftLine"
+      @confirm="handleConfirmDraft"
     />
 
     <!-- نافذة استيراد الإكسيل الذكية والمطابقة التفاعلية للأصناف -->
@@ -121,14 +185,18 @@
 </template>
 
 <script setup>
-import { ref, onMounted, reactive } from 'vue'
+import { ref, computed, onMounted, reactive, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useItemStore } from '@/stores/itemStore'
 import { useStoreStore } from '@/stores/storeStore'
 import { useAuthStore } from '@/stores/authStore'
+import { useSettingStore } from '@/stores/settingStore'
+import { useOpeningStockStore } from '@/stores/openingStockStore'
+import { useStockAdjustmentStore } from '@/stores/stockAdjustmentStore'
+import itemService from '@/services/itemService'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
-import { ArrowUpTrayIcon } from '@heroicons/vue/24/outline'
+import { ArrowUpTrayIcon, ClipboardDocumentCheckIcon } from '@heroicons/vue/24/outline'
 
 // استيراد مكونات موديول الأصناف والقطع المشتركة الموحدة للواجهة
 import AppButton from '@/components/ui/AppButton.vue'
@@ -136,6 +204,9 @@ import AppInput from '@/components/ui/AppInput.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import ItemsFilter from './ItemsFilter.vue'
 import ItemsTable from './ItemsTable.vue'
+import QuickCountBar from './components/QuickCountBar.vue'
+import QuickCountModal from './components/QuickCountModal.vue'
+import QuickCountReviewModal from './components/QuickCountReviewModal.vue'
 import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
 import ExcelImportModal from '@/components/ui/ExcelImportModal.vue'
 
@@ -143,10 +214,15 @@ const router = useRouter()
 const itemStore = useItemStore()
 const storeStore = useStoreStore()
 const authStore = useAuthStore()
+const settingStore = useSettingStore()
+const openingStockStore = useOpeningStockStore()
+const stockAdjustmentStore = useStockAdjustmentStore()
 const toast = useToast()
 
 // استخراج الحالات الحركية والمصفوفات من الستور
 const { items, loading, pagination } = storeToRefs(itemStore)
+
+const itemsFilterRef = ref(null)
 
 // متغيرات التصفية والبحث المحلي والمخازن
 const storeId = ref('')
@@ -154,6 +230,223 @@ const searchQuery = ref('')
 const typeFilter = ref('')
 const statusFilter = ref('')
 let searchTimeout = null
+
+// --- حالات وضع الجرد السريع وحفظها في المتصفح ---
+const getQuickCountStorageKey = () => `devstore_quick_count_prefs_${authStore.user?.id || 'default'}`
+
+const quickCountActive = ref(false)
+const quickCountMode = ref('stock_adjustment') // 'opening_stock' | 'stock_adjustment'
+const activeDraft = ref(null)
+const loadingDraft = ref(false)
+const scanAutoAdd = ref(false)
+const uncountedOnly = ref(false)
+const quickCountPrefsLoaded = ref(false)
+
+const readQuickCountPrefs = () => {
+  try {
+    const raw = localStorage.getItem(getQuickCountStorageKey())
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+const persistQuickCountPrefs = () => {
+  if (!quickCountPrefsLoaded.value) return
+  try {
+    localStorage.setItem(
+      getQuickCountStorageKey(),
+      JSON.stringify({
+        active: Boolean(quickCountActive.value),
+        mode: quickCountMode.value,
+        storeId: storeId.value || null,
+        scanAutoAdd: Boolean(scanAutoAdd.value),
+        uncountedOnly: Boolean(uncountedOnly.value),
+      }),
+    )
+  } catch {
+    // تجاهل أخطاء مساحة أو خصوصية المتصفح
+  }
+}
+
+watch(
+  [quickCountActive, quickCountMode, storeId, scanAutoAdd, uncountedOnly],
+  () => {
+    persistQuickCountPrefs()
+  },
+)
+
+const isQuickCountModalOpen = ref(false)
+const selectedItemForCount = ref(null)
+const preferredScanUnitId = ref(null)
+const savingQuickCountItem = ref(false)
+
+const isReviewModalOpen = ref(false)
+const reviewData = ref(null)
+const loadingReview = ref(false)
+const confirmingDraft = ref(false)
+
+const canOpeningStockDraft = computed(
+  () =>
+    authStore.can('opening_stock.draft') ||
+    authStore.can('opening_stock.create') ||
+    authStore.can('opening_stock.confirm'),
+)
+
+const canStockAdjustmentDraft = computed(
+  () =>
+    authStore.can('stock_adjustment.draft') ||
+    authStore.can('stock_adjustment.create') ||
+    authStore.can('stock_adjustment.confirm'),
+)
+
+const canUseQuickCount = computed(
+  () => canOpeningStockDraft.value || canStockAdjustmentDraft.value,
+)
+
+const canConfirmActiveMode = computed(() =>
+  quickCountMode.value === 'opening_stock'
+    ? authStore.can('opening_stock.confirm')
+    : authStore.can('stock_adjustment.confirm'),
+)
+
+const activeDraftNumber = computed(
+  () => activeDraft.value?.opening_number || activeDraft.value?.adjustment_number || '',
+)
+
+const countedMap = computed(() => {
+  const map = {}
+  const draftItems = activeDraft.value?.items || []
+  for (const line of draftItems) {
+    if (!map[line.item_id]) {
+      map[line.item_id] = { lines: [], summaryParts: [] }
+    }
+    map[line.item_id].lines.push(line)
+    const qty =
+      quickCountMode.value === 'opening_stock'
+        ? Number(line.quantity || 0)
+        : Number(line.physical_quantity || 0)
+    const fmt = Number.isInteger(qty) ? qty : Number(qty.toFixed(4))
+    const batchTag = line.batch_number ? `[${line.batch_number}] ` : ''
+    map[line.item_id].summaryParts.push(`${batchTag}${fmt} ${line.unit_name || ''}`.trim())
+  }
+  const result = {}
+  for (const [id, entry] of Object.entries(map)) {
+    result[id] = {
+      lines: entry.lines,
+      summary: entry.summaryParts.join(' + '),
+    }
+  }
+  return result
+})
+
+const countedUniqueItemsCount = computed(() => Object.keys(countedMap.value).length)
+
+const selectedItemExistingLines = computed(() => {
+  if (!selectedItemForCount.value) return []
+  return countedMap.value[selectedItemForCount.value.id]?.lines || []
+})
+
+const stockableItemsInPage = computed(() =>
+  items.value.filter((i) => i.item_type !== 'service' && !i.is_composite),
+)
+
+const hasNextStockableItem = computed(() => {
+  if (!selectedItemForCount.value) return false
+  const list = stockableItemsInPage.value
+  const idx = list.findIndex((i) => Number(i.id) === Number(selectedItemForCount.value.id))
+  return idx >= 0 && idx < list.length - 1
+})
+
+const playScanBeep = () => {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext
+    if (!AudioCtx) return
+    const ctx = new AudioCtx()
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.value = 880
+    gain.gain.value = 0.08
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.start()
+    osc.stop(ctx.currentTime + 0.09)
+  } catch {
+    // تجاهل أي تقييد صوتي من المتصفح
+  }
+}
+
+const focusSearchBox = () => {
+  nextTick(() => {
+    itemsFilterRef.value?.focusSearch?.()
+  })
+}
+
+const loadActiveDraft = async () => {
+  if (!storeId.value || !quickCountActive.value) return
+  loadingDraft.value = true
+  try {
+    if (quickCountMode.value === 'opening_stock') {
+      activeDraft.value = await openingStockStore.getOrCreateActiveDraft(storeId.value)
+    } else {
+      activeDraft.value = await stockAdjustmentStore.getOrCreateActiveDraft(storeId.value)
+    }
+  } catch {
+    activeDraft.value = null
+    toast.error('تعذر تحميل جلسة الجرد السريع للمخزن المحدد.')
+  } finally {
+    loadingDraft.value = false
+  }
+}
+
+const exitQuickCountMode = () => {
+  quickCountActive.value = false
+  activeDraft.value = null
+  uncountedOnly.value = false
+  persistQuickCountPrefs()
+  handlePageChange(1)
+}
+
+const toggleQuickCountMode = async () => {
+  if (quickCountActive.value) {
+    exitQuickCountMode()
+    return
+  }
+  if (!storeId.value) {
+    toast.warning('يرجى تحديد المخزن أولاً قبل تفعيل وضع الجرد السريع.')
+    return
+  }
+  if (!canStockAdjustmentDraft.value && canOpeningStockDraft.value) {
+    quickCountMode.value = 'opening_stock'
+  }
+  quickCountActive.value = true
+  uncountedOnly.value = false
+  await loadActiveDraft()
+  handlePageChange(1)
+  focusSearchBox()
+}
+
+const switchQuickCountMode = async (newMode) => {
+  if (newMode === quickCountMode.value) return
+  quickCountMode.value = newMode
+  await loadActiveDraft()
+  handlePageChange(1)
+  focusSearchBox()
+}
+
+const toggleUncountedOnly = (val) => {
+  uncountedOnly.value = val
+  handlePageChange(1)
+}
+
+const handleSwitchModeFromModal = async (newMode) => {
+  isQuickCountModalOpen.value = false
+  await switchQuickCountMode(newMode)
+  if (selectedItemForCount.value) {
+    isQuickCountModalOpen.value = true
+  }
+}
 
 // متغيرات حالة نافذة حد الطلب المنبثقة اللحظية
 const isReorderModalOpen = ref(false)
@@ -164,8 +457,11 @@ const reorderLevelForm = reactive({
 })
 
 // تحديث الفلاتر المحلية وجلب البيانات الفورية بناءً على التغيير
-const updateStoreId = (val) => {
+const updateStoreId = async (val) => {
   storeId.value = val
+  if (quickCountActive.value) {
+    await loadActiveDraft()
+  }
   handlePageChange(1)
 }
 
@@ -203,13 +499,265 @@ const handlePageChange = (page = 1) => {
     is_active: statusFilter.value,
   }
 
+  if (quickCountActive.value) {
+    filters.stockable_only = 1
+    if (uncountedOnly.value && activeDraft.value?.id) {
+      filters.uncounted_only = 1
+      filters.draft_type = quickCountMode.value
+      filters.draft_id = activeDraft.value.id
+    }
+  }
+
   itemStore.fetchItems(page, filters).catch(() => {
     toast.error(itemStore.error || 'حدث خطأ غير متوقع أثناء جلب دليل الأصناف.')
   })
 }
 
+const openQuickCountForItem = (item, unitId = null) => {
+  if (!item) return
+  if (item.item_type === 'service' || item.is_composite) {
+    toast.warning(`الصنف "${item.name}" غير مخزني ولا يمكن جرده.`)
+    return
+  }
+  selectedItemForCount.value = item
+  preferredScanUnitId.value = unitId
+  isQuickCountModalOpen.value = true
+}
+
+const handleRowClicked = (item) => {
+  if (quickCountActive.value) {
+    openQuickCountForItem(item, null)
+    return
+  }
+  navigateToEditForm(item)
+}
+
+const findBarcodeMatch = (itemList, rawCode) => {
+  const code = String(rawCode || '').trim()
+  if (!code) return null
+  for (const item of itemList) {
+    for (const u of item.units || []) {
+      const barcodes = u.barcodes || []
+      if (barcodes.some((b) => String(b).trim() === code)) {
+        return { item, unit: u }
+      }
+    }
+  }
+  return null
+}
+
+const handleSearchEnter = async (rawValue) => {
+  if (!quickCountActive.value || !storeId.value || !activeDraft.value?.id) return
+  const query = String(rawValue || '').trim()
+  if (!query) return
+  clearTimeout(searchTimeout)
+
+  try {
+    const res = await itemService.get(1, {
+      store_id: storeId.value,
+      search: query,
+      stockable_only: 1,
+    })
+    const results = res.data?.data || []
+    if (results.length === 0) {
+      toast.warning(`لم يتم العثور على صنف مخزني مطابق لـ "${query}".`)
+      return
+    }
+
+    const barcodeMatch = findBarcodeMatch(results, query)
+    if (barcodeMatch) {
+      const { item, unit } = barcodeMatch
+      const usesBatch =
+        settingStore.isBatchesEnabled &&
+        (item.uses_batch_tracking ?? (item.track_batches !== false && !item.is_composite))
+
+      if (scanAutoAdd.value && !usesBatch) {
+        const line =
+          quickCountMode.value === 'opening_stock'
+            ? {
+                item_unit_id: Number(unit.id),
+                quantity: 1,
+                unit_cost: Number(unit.cost || 0),
+              }
+            : {
+                item_unit_id: Number(unit.id),
+                physical_quantity: 1,
+                unit_cost: Number(unit.cost || 0),
+              }
+
+        savingQuickCountItem.value = true
+        try {
+          if (quickCountMode.value === 'opening_stock') {
+            const resp = await openingStockStore.upsertDraftItem(activeDraft.value.id, {
+              item_id: Number(item.id),
+              mode: 'add',
+              lines: [line],
+            })
+            activeDraft.value = resp.draft
+            if (resp.warnings?.length) toast.warning(resp.warnings[0])
+          } else {
+            const resp = await stockAdjustmentStore.upsertDraftItem(activeDraft.value.id, {
+              item_id: Number(item.id),
+              mode: 'add',
+              lines: [line],
+            })
+            activeDraft.value = resp.draft
+          }
+          playScanBeep()
+          toast.success(`+1 ${unit.unit_name} من "${item.name}"`)
+          searchQuery.value = ''
+          focusSearchBox()
+          if (uncountedOnly.value) handlePageChange(1)
+        } catch {
+          toast.error('تعذر تنفيذ العدّ التلقائي لهذا الصنف.')
+        } finally {
+          savingQuickCountItem.value = false
+        }
+        return
+      }
+
+      openQuickCountForItem(item, unit.id)
+      return
+    }
+
+    if (results.length === 1) {
+      openQuickCountForItem(results[0], null)
+    }
+  } catch {
+    toast.error('تعذر البحث عن الباركود.')
+  }
+}
+
+const handleSaveQuickCountItem = async ({ payload, goNext }) => {
+  if (!activeDraft.value?.id) return
+  savingQuickCountItem.value = true
+  try {
+    if (quickCountMode.value === 'opening_stock') {
+      const resp = await openingStockStore.upsertDraftItem(activeDraft.value.id, payload)
+      activeDraft.value = resp.draft
+      if (resp.warnings?.length) {
+        toast.warning(resp.warnings[0])
+      } else {
+        toast.success('تم حفظ رصيد أول المدة في المسودة.')
+      }
+    } else {
+      const resp = await stockAdjustmentStore.upsertDraftItem(activeDraft.value.id, payload)
+      activeDraft.value = resp.draft
+      toast.success('تم حفظ عدّ الصنف في مسودة الجرد.')
+    }
+
+    if (goNext) {
+      const list = stockableItemsInPage.value
+      const idx = list.findIndex((i) => Number(i.id) === Number(payload.item_id))
+      if (idx >= 0 && idx < list.length - 1) {
+        selectedItemForCount.value = list[idx + 1]
+        preferredScanUnitId.value = null
+        return
+      }
+    }
+
+    isQuickCountModalOpen.value = false
+    selectedItemForCount.value = null
+    preferredScanUnitId.value = null
+    if (uncountedOnly.value) {
+      handlePageChange(pagination.value?.current_page || 1)
+    }
+    searchQuery.value = ''
+    focusSearchBox()
+  } catch (err) {
+    const msg =
+      err?.response?.data?.message ||
+      (quickCountMode.value === 'opening_stock'
+        ? openingStockStore.error
+        : stockAdjustmentStore.error) ||
+      'تعذر حفظ عدّ الصنف.'
+    toast.error(msg)
+  } finally {
+    savingQuickCountItem.value = false
+  }
+}
+
+const openReviewModal = async () => {
+  if (!activeDraft.value?.id) return
+  isReviewModalOpen.value = true
+  reviewData.value = null
+
+  if (quickCountMode.value === 'stock_adjustment') {
+    loadingReview.value = true
+    try {
+      const data = await stockAdjustmentStore.fetchDraftReview(activeDraft.value.id)
+      activeDraft.value = data.adjustment
+      reviewData.value = data
+    } catch {
+      toast.error('تعذر تحميل تقرير مراجعة المسودة.')
+    } finally {
+      loadingReview.value = false
+    }
+  }
+}
+
+const handleRemoveDraftLine = async (lineId) => {
+  if (!activeDraft.value?.id) return
+  try {
+    if (quickCountMode.value === 'opening_stock') {
+      activeDraft.value = await openingStockStore.removeDraftItem(activeDraft.value.id, lineId)
+    } else {
+      activeDraft.value = await stockAdjustmentStore.removeDraftItem(activeDraft.value.id, lineId)
+      const data = await stockAdjustmentStore.fetchDraftReview(activeDraft.value.id)
+      reviewData.value = data
+    }
+    toast.success('تم حذف السطر من المسودة.')
+    if (uncountedOnly.value) handlePageChange(pagination.value?.current_page || 1)
+  } catch {
+    toast.error('تعذر حذف السطر من المسودة.')
+  }
+}
+
+const handleConfirmDraft = async (options) => {
+  if (!activeDraft.value?.id) return
+  confirmingDraft.value = true
+  try {
+    if (quickCountMode.value === 'opening_stock') {
+      const resp = await openingStockStore.confirmOpeningStock(activeDraft.value.id, {
+        notes: options.notes,
+      })
+      toast.success(
+        `تم اعتماد وترحيل بضاعة أول المدة (${resp.data?.opening_number || ''}) وتوليد القيد المحاسبي بنجاح.`,
+      )
+    } else {
+      const resp = await stockAdjustmentStore.confirmStockAdjustment(activeDraft.value.id, {
+        notes: options.notes,
+        movement_resolution: options.movement_resolution,
+        zero_uncounted: options.zero_uncounted,
+      })
+      toast.success(
+        `تم اعتماد وترحيل التسوية الجردية (${resp.data?.adjustment_number || ''}) وتوليد القيد المحاسبي بنجاح.`,
+      )
+    }
+
+    isReviewModalOpen.value = false
+    reviewData.value = null
+    activeDraft.value = null
+    uncountedOnly.value = false
+    await loadActiveDraft()
+    handlePageChange(1)
+  } catch (err) {
+    const msg =
+      err?.response?.data?.message ||
+      (quickCountMode.value === 'opening_stock'
+        ? openingStockStore.error
+        : stockAdjustmentStore.error) ||
+      'فشل اعتماد وترحيل مستند الجرد.'
+    toast.error(msg)
+  } finally {
+    confirmingDraft.value = false
+  }
+}
+
 // دورة حياة المكون الحصر التزامني: جلب المخازن أولاً -> اختيار الأول تلقائياً -> البحث عن الأصناف
 onMounted(async () => {
+  settingStore.fetchRuntimeSettings()
+
   if (storeStore.stores.length === 0) {
     try {
       await storeStore.fetchStores(1, { per_page: 1000 })
@@ -219,12 +767,52 @@ onMounted(async () => {
     }
   }
 
-  // تعيين المخزن الأول كمخزن افتراضي فوراً قبل طلب الأصناف
+  // استعادة تفضيلات وضع الجرد السريع والمخزن المحفوظة في المتصفح
+  const savedPrefs = readQuickCountPrefs()
+
   if (storeStore.stores.length > 0) {
-    storeId.value = storeStore.stores[0].id
+    if (authStore.isStoreLocked) {
+      storeId.value = authStore.userStoreId
+    } else if (
+      savedPrefs?.storeId &&
+      storeStore.stores.some((s) => Number(s.id) === Number(savedPrefs.storeId))
+    ) {
+      storeId.value = Number(savedPrefs.storeId)
+    } else {
+      storeId.value = storeStore.stores[0].id
+    }
   }
 
-  // تنفيذ جلب الأصناف بناءً على الحالة الافتراضية المستقرة للمخزن
+  if (savedPrefs && canUseQuickCount.value) {
+    scanAutoAdd.value = Boolean(savedPrefs.scanAutoAdd)
+    uncountedOnly.value = Boolean(savedPrefs.uncountedOnly)
+
+    const preferredMode =
+      savedPrefs.mode === 'opening_stock' || savedPrefs.mode === 'stock_adjustment'
+        ? savedPrefs.mode
+        : 'stock_adjustment'
+
+    if (preferredMode === 'opening_stock' && canOpeningStockDraft.value) {
+      quickCountMode.value = 'opening_stock'
+    } else if (preferredMode === 'stock_adjustment' && canStockAdjustmentDraft.value) {
+      quickCountMode.value = 'stock_adjustment'
+    } else if (canOpeningStockDraft.value) {
+      quickCountMode.value = 'opening_stock'
+    } else {
+      quickCountMode.value = 'stock_adjustment'
+    }
+
+    if (savedPrefs.active && storeId.value) {
+      quickCountActive.value = true
+      await loadActiveDraft()
+      focusSearchBox()
+    }
+  }
+
+  quickCountPrefsLoaded.value = true
+  persistQuickCountPrefs()
+
+  // تنفيذ جلب الأصناف بناءً على الحالة المستعادة أو الافتراضية المستقرة للمخزن
   handlePageChange()
 })
 

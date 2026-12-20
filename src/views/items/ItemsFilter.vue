@@ -52,8 +52,10 @@
             </svg>
           </span>
           <input
+            ref="searchInputRef"
             :value="searchQuery"
             @input="$emit('update:searchQuery', $event.target.value)"
+            @keydown.enter.prevent="$emit('search-enter', $event.target.value)"
             type="text"
             placeholder="ابحث باسم الصنف، أو مرر جهاز قراءة الباركود..."
             class="block w-full h-full pr-10 pl-3 bg-transparent text-text-primary placeholder:text-text-muted focus:outline-none text-xs font-semibold"
@@ -128,6 +130,7 @@
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import StoresDropdown from '@/components/forms/StoresDropdown.vue'
 
 defineProps({
@@ -137,5 +140,22 @@ defineProps({
   statusFilter: { type: String, default: '' },
 })
 
-defineEmits(['update:storeId', 'update:searchQuery', 'update:typeFilter', 'update:statusFilter'])
+defineEmits([
+  'update:storeId',
+  'update:searchQuery',
+  'update:typeFilter',
+  'update:statusFilter',
+  'search-enter',
+])
+
+const searchInputRef = ref(null)
+
+const focusSearch = () => {
+  if (searchInputRef.value) {
+    searchInputRef.value.focus()
+    searchInputRef.value.select()
+  }
+}
+
+defineExpose({ focusSearch })
 </script>

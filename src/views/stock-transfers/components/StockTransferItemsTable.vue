@@ -42,8 +42,6 @@
             <th v-if="isBatchesEnabled" class="py-2.5 px-2 min-w-[220px]">التشغيلة (Batch)</th>
             <th class="py-2.5 px-2 w-24 text-center">المتاح</th>
             <th class="py-2.5 px-2 w-28 text-center">الكمية المحوّلة</th>
-            <th v-if="hasAnyCost" class="py-2.5 px-2 w-28 text-center">التكلفة</th>
-            <th v-if="hasAnyCost" class="py-2.5 px-2 w-28 text-center">الإجمالي</th>
             <th v-if="!isReadOnly" class="py-2.5 px-2 w-16 text-center">حذف</th>
           </tr>
         </thead>
@@ -220,23 +218,6 @@
               <span v-else class="block text-center text-[11px] text-text-muted">—</span>
             </td>
 
-            <!-- التكلفة -->
-            <td v-if="hasAnyCost" class="py-2 px-2 text-center font-mono text-xs text-text-secondary">
-              <span v-if="row.item_id && row.has_cost">{{ formatCurrency(row.unit_cost) }}</span>
-              <span v-else-if="row.item_id" class="text-[10px] text-text-muted">—</span>
-              <span v-else class="text-[11px] text-text-muted">—</span>
-            </td>
-
-            <!-- إجمالي السطر -->
-            <td
-              v-if="hasAnyCost"
-              class="py-2 px-2 text-center font-mono text-xs font-black text-primary"
-            >
-              <span v-if="row.item_id && row.has_cost">{{ formatCurrency(row.total_cost) }}</span>
-              <span v-else-if="row.item_id" class="text-[10px] text-text-muted">—</span>
-              <span v-else class="text-[11px] text-text-muted">—</span>
-            </td>
-
             <!-- حذف -->
             <td v-if="!isReadOnly" class="py-2 px-2 text-center">
               <button
@@ -314,7 +295,6 @@
 <script setup>
 import { ref, computed, nextTick } from 'vue'
 import { useToast } from 'vue-toastification'
-import { formatCurrency } from '@/utils/formatters'
 
 const props = defineProps({
   items: { type: Array, required: true },

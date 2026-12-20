@@ -23,6 +23,20 @@
               تجميعي
             </span>
 
+            <span
+              v-if="quickCountActive && getCountedInfo(item.id)"
+              class="px-2 py-0.5 text-[10px] font-black bg-success/15 text-success border border-success/40 rounded-md inline-flex items-center gap-1"
+            >
+              <span>✓ تم الجرد:</span>
+              <span class="font-mono">{{ getCountedInfo(item.id).summary }}</span>
+            </span>
+            <span
+              v-else-if="quickCountActive && (item.item_type === 'service' || item.is_composite)"
+              class="px-1.5 py-0.5 text-[10px] font-bold bg-surface-ground text-text-muted border border-dashed border-surface-border rounded"
+            >
+              غير قابل للجرد
+            </span>
+
             <template v-if="isBatchesEnabled && item.item_type === 'product' && !item.is_composite">
               <span
                 v-if="!itemUsesBatchTracking(item)"
@@ -66,12 +80,20 @@
       <!-- 4. عمود الرصيد المتاح بالمخزن -->
       <template #cell-current_stock_info="{ item }">
         <div class="flex items-center gap-1.5" @click.stop>
-          <span :class="getStockClass(item)">
-            {{ item.current_stock }}
+          <span
+            v-if="quickCountActive && quickCountMode === 'stock_adjustment' && isBlindCount"
+            class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-info/10 text-info border border-info/30"
+          >
+            مخفي (جرد أعمى)
           </span>
-          <span class="text-xs text-text-muted font-medium">
-            {{ item.base_unit_name }}
-          </span>
+          <template v-else>
+            <span :class="getStockClass(item)">
+              {{ item.current_stock }}
+            </span>
+            <span class="text-xs text-text-muted font-medium">
+              {{ item.base_unit_name }}
+            </span>
+          </template>
         </div>
       </template>
 
@@ -224,11 +246,19 @@ import AppTable from '@/components/ui/AppTable.vue'
 import AppPagination from '@/components/ui/AppPagination.vue'
 import { formatCurrency } from '@/utils/formatters'
 
-defineProps({
+const props = defineProps({
   items: { type: Array, required: true },
   pagination: { type: Object, required: true },
   loading: { type: Boolean, default: false },
+  quickCountActive: { type: Boolean, default: false },
+  quickCountMode: { type: String, default: 'stock_adjustment' },
+  countedMap: { type: Object, default: () => ({}) },
+  isBlindCount: { type: Boolean, default: false },
 })
+
+const getCountedInfo = (itemId) => {
+  return props.countedMap?.[itemId] || null
+}
 
 defineEmits(['page-change', 'edit-item', 'delete-item', 'row-clicked', 'edit-reorder-level'])
 
