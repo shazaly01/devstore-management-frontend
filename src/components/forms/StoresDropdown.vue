@@ -20,12 +20,13 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useStoreStore } from '@/stores/storeStore'
+import { useLookupStore } from '@/stores/lookupStore'
 import { storeToRefs } from 'pinia'
 import AppDropdown from '@/components/ui/AppDropdown.vue'
 
-defineProps({
+const props = defineProps({
   id: { type: String, required: true },
   label: { type: String, default: '' },
   modelValue: { type: [String, Number, null], default: '' },
@@ -33,18 +34,27 @@ defineProps({
   disabled: { type: Boolean, default: false },
   showClear: { type: Boolean, default: true },
   variant: { type: String, default: 'default' },
+  useLookup: { type: Boolean, default: false },
 })
 
 defineEmits(['update:modelValue'])
 
 const storeStore = useStoreStore()
-const { stores, loading } = storeToRefs(storeStore)
+const lookupStore = useLookupStore()
+const { stores: adminStores, loading: adminLoading } = storeToRefs(storeStore)
+const { stores: lookupStores, storesLoading: lookupLoading } = storeToRefs(lookupStore)
+const stores = computed(() => (props.useLookup ? lookupStores.value : adminStores.value))
+const loading = computed(() => (props.useLookup ? lookupLoading.value : adminLoading.value))
 const error = ref(null)
 
 onMounted(async () => {
   if (stores.value.length === 0) {
     try {
-      await storeStore.fetchStores(1, { per_page: 1000 })
+      if (props.useLookup) {
+        await lookupStore.fetchStores()
+      } else {
+        await storeStore.fetchStores(1, { per_page: 1000 })
+      }
     } catch (err) {
       error.value = 'فشل تحميل قائمة المخازن.'
       console.error('Failed to fetch stores for dropdown:', err)

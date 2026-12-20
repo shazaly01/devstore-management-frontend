@@ -290,7 +290,7 @@ const filteredNavLinks = computed(() => {
         return null
       }
       if (item.children) {
-        if (!authStore.can(item.permission)) return null
+        if (item.permission && !authStore.can(item.permission)) return null
         const filteredChildren = filterChildren(item.children)
         if (filteredChildren.length > 0 && filteredChildren.some((c) => c.type !== 'header')) {
           return { ...item, children: filteredChildren }

@@ -20,12 +20,13 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useBankStore } from '@/stores/bankStore'
+import { useLookupStore } from '@/stores/lookupStore'
 import { storeToRefs } from 'pinia'
 import AppDropdown from '@/components/ui/AppDropdown.vue'
 
-defineProps({
+const props = defineProps({
   id: { type: String, required: true },
   label: { type: String, default: '' },
   modelValue: { type: [String, Number, null], default: '' },
@@ -33,19 +34,28 @@ defineProps({
   disabled: { type: Boolean, default: false },
   showClear: { type: Boolean, default: true },
   variant: { type: String, default: 'default' },
+  useLookup: { type: Boolean, default: false },
 })
 
 defineEmits(['update:modelValue'])
 
 const bankStore = useBankStore()
-const { banks, loading } = storeToRefs(bankStore)
+const lookupStore = useLookupStore()
+const { banks: adminBanks, loading: adminLoading } = storeToRefs(bankStore)
+const { banks: lookupBanks, banksLoading: lookupLoading } = storeToRefs(lookupStore)
+const banks = computed(() => (props.useLookup ? lookupBanks.value : adminBanks.value))
+const loading = computed(() => (props.useLookup ? lookupLoading.value : adminLoading.value))
 const error = ref(null)
 
 onMounted(async () => {
   if (banks.value.length === 0) {
     try {
-      // تمرير الصفحة الأولى وفلتر جلب عدد كافي للمنسدلة
-      await bankStore.fetchBanks(1, { per_page: 1000 })
+      if (props.useLookup) {
+        await lookupStore.fetchBanks()
+      } else {
+        // تمرير الصفحة الأولى وفلتر جلب عدد كافي للمنسدلة
+        await bankStore.fetchBanks(1, { per_page: 1000 })
+      }
     } catch (err) {
       error.value = 'فشل تحميل قائمة البنوك.'
       console.error('Failed to fetch banks for dropdown:', err)

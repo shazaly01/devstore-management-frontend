@@ -80,8 +80,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSaleStore } from '@/stores/saleStore'
-import { useStoreStore } from '@/stores/storeStore'
-import { useCustomerStore } from '@/stores/customerStore'
+import { useLookupStore } from '@/stores/lookupStore'
 import { useAuthStore } from '@/stores/authStore'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
@@ -95,8 +94,7 @@ const router = useRouter()
 const toast = useToast()
 
 const saleStore = useSaleStore()
-const storeStore = useStoreStore()
-const customerStore = useCustomerStore()
+const lookupStore = useLookupStore()
 const authStore = useAuthStore()
 
 const { sales, loading, pagination } = storeToRefs(saleStore)
@@ -158,8 +156,8 @@ onMounted(async () => {
   handlePageChange(1)
 
   await Promise.all([
-    storeStore.fetchStores(1, { is_active: 1 }),
-    customerStore.fetchCustomers(1, { is_active: 1 }),
+    lookupStore.fetchStores({ is_active: 1 }),
+    lookupStore.fetchCustomers(),
   ])
 
   // تفعيل الاستماع لقناة البث الحية لمزامنة المبيعات لحظة حفظها

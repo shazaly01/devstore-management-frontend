@@ -22,6 +22,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useSalesRepresentativeStore } from '@/stores/salesRepresentativeStore'
+import { useLookupStore } from '@/stores/lookupStore'
 import AppDropdown from '@/components/ui/AppDropdown.vue'
 
 const props = defineProps({
@@ -33,12 +34,20 @@ const props = defineProps({
   activeOnly: { type: Boolean, default: true },
   variant: { type: String, default: 'default' },
   placeholder: { type: String, default: 'اختر مندوب المبيعات (اختياري)...' },
+  useLookup: { type: Boolean, default: false },
 })
 
 defineEmits(['update:modelValue'])
 
 const repStore = useSalesRepresentativeStore()
-const { salesRepresentatives, loading } = storeToRefs(repStore)
+const lookupStore = useLookupStore()
+const { salesRepresentatives: adminReps, loading: adminLoading } = storeToRefs(repStore)
+const { salesRepresentatives: lookupReps, salesRepresentativesLoading: lookupLoading } =
+  storeToRefs(lookupStore)
+const salesRepresentatives = computed(() =>
+  props.useLookup ? lookupReps.value : adminReps.value,
+)
+const loading = computed(() => (props.useLookup ? lookupLoading.value : adminLoading.value))
 const error = ref(null)
 
 const filteredOptions = computed(() => {
@@ -54,7 +63,11 @@ const filteredOptions = computed(() => {
 onMounted(async () => {
   if (salesRepresentatives.value.length === 0) {
     try {
-      await repStore.fetchSalesRepresentatives(1, { per_page: 100 })
+      if (props.useLookup) {
+        await lookupStore.fetchSalesRepresentatives()
+      } else {
+        await repStore.fetchSalesRepresentatives(1, { per_page: 100 })
+      }
     } catch (err) {
       error.value = 'فشل تحميل قائمة المناديب.'
       console.error('Failed to fetch sales representatives for dropdown:', err)

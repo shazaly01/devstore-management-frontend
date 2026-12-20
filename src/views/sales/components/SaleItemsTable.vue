@@ -1,8 +1,7 @@
 <!--src/views/sales/components/SaleItemsTable.vue-->
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
-import { useItemStore } from '@/stores/itemStore'
-import { useCustomerStore } from '@/stores/customerStore'
+import { useLookupStore } from '@/stores/lookupStore'
 import { useAuthStore } from '@/stores/authStore'
 
 const props = defineProps({
@@ -46,8 +45,7 @@ const props = defineProps({
   duplicateRowForNewBatch: { type: Function, default: () => -1 },
 })
 
-const itemStore = useItemStore()
-const customerStore = useCustomerStore()
+const lookupStore = useLookupStore()
 const authStore = useAuthStore()
 
 const tableWrapperRef = ref(null)
@@ -63,10 +61,10 @@ const shouldHideOutOfStock = computed(() => {
 // 1. تجهيز بيانات الأصناف للبحث والمسح
 // ----------------------------------------------------
 const searchableItems = computed(() => {
-  if (!itemStore.items) return []
+  if (!lookupStore.items) return []
 
   const filteredItems = shouldHideOutOfStock.value
-    ? itemStore.items.filter((item) => {
+    ? lookupStore.items.filter((item) => {
         if (item.is_composite) return true
         if (props.isBatchesEnabled && props.resolveItemUsesBatchTracking(item)) {
           const sellable = Number(item.sellable_stock ?? 0)
@@ -75,7 +73,7 @@ const searchableItems = computed(() => {
         const availableStock = Number(item.current_stock ?? item.stock ?? 0)
         return availableStock > 0
       })
-    : itemStore.items
+    : lookupStore.items
 
   return filteredItems.map((item) => {
     const directBarcodes = Array.isArray(item.barcodes)
@@ -135,11 +133,11 @@ watch(
     if (props.isHydrating) return
 
     if (!newStoreId) {
-      itemStore.items = []
+      lookupStore.items = []
       return
     }
 
-    await itemStore.fetchItems(1, {
+    await lookupStore.fetchItems({
       is_active: 1,
       store_id: newStoreId,
       all: true,
@@ -147,7 +145,7 @@ watch(
     })
 
     const storeChanged = oldStoreId !== undefined && String(newStoreId) !== String(oldStoreId)
-    const itemsById = new Map((itemStore.items || []).map((i) => [Number(i.id), i]))
+    const itemsById = new Map((lookupStore.items || []).map((i) => [Number(i.id), i]))
 
     // تحديث تشغيلات وأرصدة الأصناف الخاضعة للباتش مباشرة من استجابة المستودع المحدثة
     if (props.isBatchesEnabled) {
@@ -179,7 +177,7 @@ watch(
 
       if (nonBatchItemIds.length > 0) {
         try {
-          const stockMap = await itemStore.refreshItemsStock({
+          const stockMap = await lookupStore.refreshItemsStock({
             store_id: newStoreId,
             item_ids: nonBatchItemIds,
           })
@@ -227,7 +225,7 @@ const getCustomerPriceForUnit = (productOrUnits, unitId) => {
   const matchedUnit = units.find((u) => u.id === unitId)
   if (!matchedUnit) return 0
 
-  const currentCustomer = customerStore.customers?.find((c) => c.id === props.form.customer_id)
+  const currentCustomer = lookupStore.customers?.find((c) => c.id === props.form.customer_id)
   const priceListId = currentCustomer ? currentCustomer.price_list_id : null
 
   const matchedPriceEntry =

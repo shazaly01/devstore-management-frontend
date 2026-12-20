@@ -110,7 +110,6 @@ export const navigationConfig = [
   {
     name: 'البيانات الأساسية',
     icon: Squares2X2Icon,
-    permission: 'item.view',
     theme: 'sky',
     children: [
       {

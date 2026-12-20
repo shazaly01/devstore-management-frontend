@@ -1,8 +1,7 @@
 <!--src/views/sales/components/SaleQuickCatalog.vue-->
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { useItemStore } from '@/stores/itemStore'
-import { useCategoryStore } from '@/stores/categoryStore'
+import { useLookupStore } from '@/stores/lookupStore'
 import { useAuthStore } from '@/stores/authStore'
 
 const props = defineProps({
@@ -50,8 +49,7 @@ const props = defineProps({
 
 const emit = defineEmits(['select-item', 'decrement-item', 'toggle-pin'])
 
-const itemStore = useItemStore()
-const categoryStore = useCategoryStore()
+const lookupStore = useLookupStore()
 const authStore = useAuthStore()
 
 const selectedCategoryId = ref('all')
@@ -75,7 +73,7 @@ const getItemCategoryId = (item) => {
 
 // الأصناف المتاحة للبيع السريع مع احترام إعداد ضبط المخزون
 const sellableItems = computed(() => {
-  const list = Array.isArray(itemStore.items) ? itemStore.items : []
+  const list = Array.isArray(lookupStore.items) ? lookupStore.items : []
   if (!shouldHideOutOfStock.value) return list
 
   return list.filter((item) => {
@@ -86,7 +84,7 @@ const sellableItems = computed(() => {
 
 // بناء خريطة التصنيفات الفرعية ليشمل التصنيف الأب أصناف فروعه تلقائياً
 const categoryDescendantsMap = computed(() => {
-  const categories = Array.isArray(categoryStore.categories) ? categoryStore.categories : []
+  const categories = Array.isArray(lookupStore.categories) ? lookupStore.categories : []
   const childrenByParent = new Map()
 
   categories.forEach((cat) => {
@@ -127,7 +125,7 @@ const categoryDescendantsMap = computed(() => {
 
 // التصنيفات التي تحتوي على أصناف متاحة فقط (مع عدد الأصناف)
 const categoryPills = computed(() => {
-  const categories = Array.isArray(categoryStore.categories) ? categoryStore.categories : []
+  const categories = Array.isArray(lookupStore.categories) ? lookupStore.categories : []
   const pills = []
   const seenIds = new Set()
 
@@ -152,7 +150,7 @@ const categoryPills = computed(() => {
     }
   })
 
-  // احتياط في حال وجدت أصناف بتصنيف غير موجود في قائمة categoryStore المحمّلة
+  // احتياط في حال وجدت أصناف بتصنيف غير موجود في قائمة التصنيفات المحمّلة
   if (pills.length === 0) {
     const fallbackMap = new Map()
     sellableItems.value.forEach((item) => {
@@ -460,7 +458,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div
-          v-else-if="itemStore.loading && sellableItems.length === 0"
+          v-else-if="lookupStore.itemsLoading && sellableItems.length === 0"
           :class="['grid gap-2.5', gridColumnsClass]"
         >
           <div

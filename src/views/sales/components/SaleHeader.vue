@@ -337,6 +337,7 @@
                 v-model="formData.store_id"
                 label=""
                 variant="sales"
+                use-lookup
                 class="w-full bg-transparent header-embedded-dropdown"
               />
             </div>
@@ -439,6 +440,7 @@
                 v-model="formData.treasury_id"
                 label=""
                 variant="sales"
+                use-lookup
                 class="w-full bg-transparent header-embedded-dropdown"
               />
             </div>
@@ -477,6 +479,7 @@
                 v-model="formData.bank_id"
                 label=""
                 variant="sales"
+                use-lookup
                 class="w-full bg-transparent header-embedded-dropdown"
               />
             </div>
@@ -506,6 +509,7 @@
                 v-model="formData.treasury_id"
                 label=""
                 variant="sales"
+                use-lookup
                 class="w-full bg-transparent header-embedded-dropdown"
               />
             </div>
@@ -528,6 +532,7 @@
                 v-model="formData.bank_id"
                 label=""
                 variant="sales"
+                use-lookup
                 class="w-full bg-transparent header-embedded-dropdown"
               />
             </div>
@@ -684,6 +689,7 @@
                 v-model="formData.customer_id"
                 label=""
                 variant="sales"
+                use-lookup
                 class="w-full bg-transparent header-embedded-dropdown"
               />
             </div>
@@ -778,8 +784,9 @@
                   v-model="formData.cost_center_id"
                   label=""
                   variant="sales"
-                  :required="costCenterStore.hasActiveLeafCenters"
-                  :show-clear="!costCenterStore.hasActiveLeafCenters"
+                  :required="lookupStore.hasActiveLeafCenters"
+                  :show-clear="!lookupStore.hasActiveLeafCenters"
+                  use-lookup
                   placeholder="اختر مركز التكلفة / الفرع *"
                   class="w-full bg-transparent header-embedded-dropdown"
                 />
@@ -821,6 +828,7 @@
                   v-model="formData.sales_representative_id"
                   label=""
                   variant="sales"
+                  use-lookup
                   placeholder="مندوب الفاتورة / البيع (اختياري)..."
                   class="w-full bg-transparent header-embedded-dropdown"
                 />
@@ -863,6 +871,7 @@
                   @update:model-value="handleCollectorManualChange"
                   label=""
                   variant="sales"
+                  use-lookup
                   placeholder="دفع مباشر (بدون محصّل)..."
                   class="w-full bg-transparent header-embedded-dropdown"
                 />
@@ -1080,13 +1089,9 @@
 import { onMounted, ref, watch, computed } from 'vue'
 import { useCustomerStore } from '@/stores/customerStore'
 import { useSaleStore } from '@/stores/saleStore'
-import { useStoreStore } from '@/stores/storeStore'
-import { useTreasuryStore } from '@/stores/treasuryStore'
-import { useBankStore } from '@/stores/bankStore'
+import { useLookupStore } from '@/stores/lookupStore'
 import { useAuthStore } from '@/stores/authStore'
-import { useCostCenterStore } from '@/stores/costCenterStore'
 import { useSettingStore } from '@/stores/settingStore'
-import { useSalesRepresentativeStore } from '@/stores/salesRepresentativeStore'
 import { useToast } from 'vue-toastification'
 import { formatCurrency } from '@/utils/formatters'
 import StoresDropdown from '@/components/forms/StoresDropdown.vue'
@@ -1113,13 +1118,9 @@ const emit = defineEmits(['load-parent-items'])
 
 const customerStore = useCustomerStore()
 const saleStore = useSaleStore()
-const storeStore = useStoreStore()
-const treasuryStore = useTreasuryStore()
-const bankStore = useBankStore()
+const lookupStore = useLookupStore()
 const authStore = useAuthStore()
-const costCenterStore = useCostCenterStore()
 const settingStore = useSettingStore()
-const salesRepStore = useSalesRepresentativeStore()
 const toast = useToast()
 
 // إدارة طي الترويسة وحفظ الحالة في المتصفح حسب الوضع (POS / قياسية)
@@ -1216,7 +1217,7 @@ const immediateCollectedAmount = computed(() => {
 const showCostCenterField = computed(
   () =>
     authStore.isBranchLocked ||
-    costCenterStore.hasActiveLeafCenters ||
+    lookupStore.hasActiveLeafCenters ||
     Boolean(formData.value.cost_center_id),
 )
 
@@ -1241,14 +1242,14 @@ const selectedStoreName = computed(() => {
   }
   const id = Number(formData.value?.store_id)
   if (!id) return null
-  const found = storeStore.stores?.find((s) => Number(s.id) === id)
+  const found = lookupStore.stores?.find((s) => Number(s.id) === id)
   return found?.name || `المخزن #${id}`
 })
 
 const selectedCustomerName = computed(() => {
   const id = Number(formData.value?.customer_id)
   if (!id) return null
-  const found = customerStore.customers?.find((c) => Number(c.id) === id)
+  const found = lookupStore.customers?.find((c) => Number(c.id) === id)
   return found?.name || `عميل #${id}`
 })
 
@@ -1258,7 +1259,7 @@ const selectedTreasuryName = computed(() => {
   }
   const id = Number(formData.value?.treasury_id)
   if (!id) return null
-  const found = treasuryStore.treasuries?.find((t) => Number(t.id) === id)
+  const found = lookupStore.treasuries?.find((t) => Number(t.id) === id)
   return found?.name || `خزينة #${id}`
 })
 
@@ -1268,20 +1269,20 @@ const selectedBankName = computed(() => {
   }
   const id = Number(formData.value?.bank_id)
   if (!id) return null
-  const found = bankStore.banks?.find((b) => Number(b.id) === id)
+  const found = lookupStore.banks?.find((b) => Number(b.id) === id)
   return found?.name || `بنك #${id}`
 })
 
 const selectedSalesRepObj = computed(() => {
   const id = Number(formData.value?.sales_representative_id)
   if (!id) return null
-  return salesRepStore.salesRepresentatives?.find((r) => Number(r.id) === id) || null
+  return lookupStore.salesRepresentatives?.find((r) => Number(r.id) === id) || null
 })
 
 const selectedCollectionRepObj = computed(() => {
   const id = Number(formData.value?.collection_representative_id)
   if (!id) return null
-  return salesRepStore.salesRepresentatives?.find((r) => Number(r.id) === id) || null
+  return lookupStore.salesRepresentatives?.find((r) => Number(r.id) === id) || null
 })
 
 const selectedSalesRepName = computed(() => {
@@ -1354,7 +1355,7 @@ const checkCustomerPhone = async () => {
 
   isCheckingPhone.value = true
   try {
-    const matchedCustomer = await customerStore.findByPhone(phone)
+    const matchedCustomer = await lookupStore.findCustomerByPhone(phone)
     if (matchedCustomer) {
       formData.value.customer_id = matchedCustomer.id
       toast.success(`تم العثور على العميل "${matchedCustomer.name}" واختياره للفاتورة.`)
@@ -1385,6 +1386,7 @@ const handleSaveNewCustomer = async (customerData) => {
     const createdCustomer = response?.data || response
 
     if (createdCustomer && createdCustomer.id) {
+      lookupStore.upsertCustomer(createdCustomer)
       formData.value.customer_id = createdCustomer.id
       customerPhone.value = createdCustomer.phone || customerPhone.value
       toast.success(`تم تسجيل العميل "${createdCustomer.name}" بنجاح وتعيينه للفاتورة.`)
@@ -1408,8 +1410,8 @@ watch(
       return
     }
 
-    if (customerStore.customers) {
-      const currentCust = customerStore.customers.find((c) => c.id === newId)
+    if (lookupStore.customers) {
+      const currentCust = lookupStore.customers.find((c) => c.id === newId)
       if (currentCust && currentCust.phone) {
         customerPhone.value = currentCust.phone
       }
@@ -1440,8 +1442,8 @@ watch(
 )
 
 const selectedCustomerPriceListName = computed(() => {
-  if (!formData.value.customer_id || !customerStore.customers) return null
-  const currentCust = customerStore.customers.find((c) => c.id === formData.value.customer_id)
+  if (!formData.value.customer_id || !lookupStore.customers) return null
+  const currentCust = lookupStore.customers.find((c) => c.id === formData.value.customer_id)
   return (
     currentCust?.price_list?.name ||
     (currentCust?.price_list_id ? `فئة #${currentCust.price_list_id}` : null)
@@ -1494,17 +1496,17 @@ onMounted(async () => {
   loadCollapsedPreference()
 
   const preloadTasks = []
-  if (customerStore.customers.length === 0) {
-    preloadTasks.push(customerStore.fetchCustomers(1, { is_active: 1 }))
+  if (lookupStore.customers.length === 0) {
+    preloadTasks.push(lookupStore.fetchCustomers())
   }
-  if (storeStore.stores.length === 0) {
-    preloadTasks.push(storeStore.fetchStores(1, { per_page: 1000 }))
+  if (lookupStore.stores.length === 0) {
+    preloadTasks.push(lookupStore.fetchStores())
   }
-  if (treasuryStore.treasuries.length === 0) {
-    preloadTasks.push(treasuryStore.fetchTreasuries(1, { per_page: 1000 }))
+  if (lookupStore.treasuries.length === 0) {
+    preloadTasks.push(lookupStore.fetchTreasuries())
   }
-  if (bankStore.banks.length === 0) {
-    preloadTasks.push(bankStore.fetchBanks(1, { per_page: 1000 }))
+  if (lookupStore.banks.length === 0) {
+    preloadTasks.push(lookupStore.fetchBanks())
   }
 
   if (preloadTasks.length > 0) {

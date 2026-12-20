@@ -2,12 +2,9 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useSaleStore } from '@/stores/saleStore'
-import { useItemStore } from '@/stores/itemStore'
 import { useAuthStore } from '@/stores/authStore'
-import { useCustomerStore } from '@/stores/customerStore'
 import { useSettingStore } from '@/stores/settingStore'
-import { useCostCenterStore } from '@/stores/costCenterStore'
-import { useCategoryStore } from '@/stores/categoryStore'
+import { useLookupStore } from '@/stores/lookupStore'
 import { useDynamicDetails } from '@/composables/useDynamicDetails'
 import { useToast } from 'vue-toastification'
 
@@ -109,12 +106,9 @@ export function useSaleFormLogic() {
   const toast = useToast()
 
   const saleStore = useSaleStore()
-  const itemStore = useItemStore()
   const authStore = useAuthStore()
-  const customerStore = useCustomerStore()
   const settingStore = useSettingStore()
-  const costCenterStore = useCostCenterStore()
-  const categoryStore = useCategoryStore()
+  const lookupStore = useLookupStore()
 
   // إعدادات نظام التشغيلات (Batches & FEFO) — تعود بـ false تلقائياً للعملاء القدامى
   const isBatchesEnabled = computed(() => settingStore.isBatchesEnabled)
@@ -499,7 +493,7 @@ export function useSaleFormLogic() {
     if (typeof row.uses_batch_tracking === 'boolean') {
       return row.uses_batch_tracking
     }
-    const matchedItem = itemStore.items.find((i) => Number(i.id) === Number(row.item_id))
+    const matchedItem = lookupStore.items.find((i) => Number(i.id) === Number(row.item_id))
     return matchedItem ? resolveItemUsesBatchTracking(matchedItem) : false
   }
 
@@ -711,7 +705,7 @@ export function useSaleFormLogic() {
 
     // بناء خزان التشغيلات الصالحة لكل صنف مرة واحدة قبل المسح التسلسلي للسطور
     const poolsByItem = new Map()
-    const itemsStoreMap = new Map((itemStore.items || []).map((it) => [Number(it.id), it]))
+    const itemsStoreMap = new Map((lookupStore.items || []).map((it) => [Number(it.id), it]))
 
     items.value.forEach((row) => {
       if (!row?.item_id || !getRowUsesBatchTracking(row)) return
@@ -1098,7 +1092,7 @@ export function useSaleFormLogic() {
 
   // دالة تحديد العميل الافتراضي (عام / مباشر)
   const resolveDefaultCustomer = () => {
-    const defaultCust = customerStore.customers?.find((c) => {
+    const defaultCust = lookupStore.customers?.find((c) => {
       const name = (c.name || c.display_label || '').trim()
       return name.includes('عميل عام') || name.includes('عميل مباشر')
     })
@@ -1111,7 +1105,7 @@ export function useSaleFormLogic() {
     const defaultId = resolveDefaultCustomer()
     if (defaultId && Number(customerId) === Number(defaultId)) return true
 
-    const cust = customerStore.customers?.find((c) => Number(c.id) === Number(customerId))
+    const cust = lookupStore.customers?.find((c) => Number(c.id) === Number(customerId))
     if (!cust) return false
 
     const name = (cust.name || cust.display_label || '').trim()
@@ -1364,7 +1358,7 @@ export function useSaleFormLogic() {
         const matchedUnit = item.units?.[0]
         if (!matchedUnit) return 0
 
-        const currentCustomer = customerStore.customers?.find(
+        const currentCustomer = lookupStore.customers?.find(
           (c) => c.id === form.value.customer_id,
         )
         const priceListId = currentCustomer ? currentCustomer.price_list_id : null
@@ -1437,7 +1431,7 @@ export function useSaleFormLogic() {
     const matchedUnit = product?.units?.[0]
     if (!matchedUnit) return 0
 
-    const currentCustomer = customerStore.customers?.find(
+    const currentCustomer = lookupStore.customers?.find(
       (c) => Number(c.id) === Number(form.value.customer_id),
     )
     const priceListId = currentCustomer ? currentCustomer.price_list_id : null
@@ -1799,14 +1793,14 @@ export function useSaleFormLogic() {
 
     const targetStoreId = form.value.store_id || parentSale.store_id
     if (targetStoreId) {
-      await itemStore.fetchItems(1, {
+      await lookupStore.fetchItems({
         is_active: 1,
         store_id: targetStoreId,
         all: true,
         for_sale: 0,
       })
 
-      const itemsById = new Map((itemStore.items || []).map((i) => [Number(i.id), i]))
+      const itemsById = new Map((lookupStore.items || []).map((i) => [Number(i.id), i]))
       items.value.forEach((row) => {
         const matchedStoreItem = itemsById.get(Number(row.item_id))
         if (matchedStoreItem) {
@@ -1874,7 +1868,7 @@ export function useSaleFormLogic() {
     form.value.customer_id = resolveDefaultCustomer()
     form.value.collector_follows_sales_rep = true
     if (settingStore.isRepresentativesEnabled && form.value.customer_id) {
-      const defCust = customerStore.customers?.find(
+      const defCust = lookupStore.customers?.find(
         (c) => Number(c.id) === Number(form.value.customer_id),
       )
       form.value.sales_representative_id = defCust?.sales_representative_id || null
@@ -1885,7 +1879,7 @@ export function useSaleFormLogic() {
     }
 
     if (form.value.store_id) {
-      await itemStore.fetchItems(1, {
+      await lookupStore.fetchItems({
         is_active: 1,
         store_id: form.value.store_id,
         all: true,
@@ -1964,7 +1958,7 @@ export function useSaleFormLogic() {
       return
     }
 
-    const currentCustomer = customerStore.customers?.find((c) => c.id === form.value.customer_id)
+    const currentCustomer = lookupStore.customers?.find((c) => c.id === form.value.customer_id)
 
     const previewInstallments =
       isInstallmentsEnabled.value &&
@@ -2030,9 +2024,9 @@ export function useSaleFormLogic() {
 
     await Promise.all([
       settingStore.fetchRuntimeSettings(),
-      customerStore.fetchCustomers(1, { is_active: 1 }),
-      categoryStore.categories.length === 0
-        ? categoryStore.fetchCategories(1, { per_page: 1000 }).catch(() => [])
+      lookupStore.fetchCustomers(),
+      lookupStore.categories.length === 0
+        ? lookupStore.fetchCategories().catch(() => [])
         : Promise.resolve(),
     ])
 
@@ -2168,14 +2162,14 @@ export function useSaleFormLogic() {
 
         const targetStoreId = form.value.store_id || cur.store_id
         if (targetStoreId) {
-          await itemStore.fetchItems(1, {
+          await lookupStore.fetchItems({
             is_active: 1,
             store_id: targetStoreId,
             all: true,
             for_sale: cur.invoice_type === 'sale' ? 1 : 0,
           })
 
-          const itemsById = new Map((itemStore.items || []).map((it) => [Number(it.id), it]))
+          const itemsById = new Map((lookupStore.items || []).map((it) => [Number(it.id), it]))
 
           // حقن مصفوفة الوحدات والأسعار والتشغيلات المحدثة لكل صنف تم تحميله تاريخياً
           items.value.forEach((row) => {
@@ -2206,7 +2200,7 @@ export function useSaleFormLogic() {
         form.value.customer_name_text = null
       }
 
-      costCenterStore.fetchLeafCostCenters().catch(() => [])
+      lookupStore.fetchLeafCostCenters().catch(() => [])
 
       form.value.invoice_date = getTodayDateString()
       form.value.payment_type = 'card'
@@ -2221,7 +2215,7 @@ export function useSaleFormLogic() {
       form.value.customer_id = resolveDefaultCustomer()
       form.value.collector_follows_sales_rep = true
       if (settingStore.isRepresentativesEnabled && form.value.customer_id) {
-        const defCust = customerStore.customers?.find(
+        const defCust = lookupStore.customers?.find(
           (c) => Number(c.id) === Number(form.value.customer_id),
         )
         form.value.sales_representative_id = defCust?.sales_representative_id || null
@@ -2377,7 +2371,7 @@ export function useSaleFormLogic() {
     // التحقق من اختيار مركز التكلفة للمدير عند وجود مراكز نشطة
     if (
       !authStore.isBranchLocked &&
-      costCenterStore.hasActiveLeafCenters &&
+      lookupStore.hasActiveLeafCenters &&
       !form.value.cost_center_id &&
       form.value.invoice_type === 'sale'
     ) {
@@ -2518,7 +2512,7 @@ export function useSaleFormLogic() {
       }
     })
 
-    const currentCustomer = customerStore.customers?.find((c) => c.id === form.value.customer_id)
+    const currentCustomer = lookupStore.customers?.find((c) => c.id === form.value.customer_id)
 
     // payment_mode و collector_follows_sales_rep حالات واجهة فقط، ولا تُرسل إلى الخادم.
     delete finalPayload.payment_mode
@@ -2760,8 +2754,7 @@ export function useSaleFormLogic() {
     triggerAddNewEmptyLine,
     handleGlobalItemSelect,
     saleStore,
-    itemStore,
+    lookupStore,
     settingStore,
-    categoryStore,
   }
 }

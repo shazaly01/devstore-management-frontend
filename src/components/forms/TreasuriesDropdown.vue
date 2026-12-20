@@ -20,12 +20,13 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useTreasuryStore } from '@/stores/treasuryStore'
+import { useLookupStore } from '@/stores/lookupStore'
 import { storeToRefs } from 'pinia'
 import AppDropdown from '@/components/ui/AppDropdown.vue'
 
-defineProps({
+const props = defineProps({
   id: { type: String, required: true },
   label: { type: String, default: '' },
   modelValue: { type: [String, Number, null], default: '' },
@@ -33,19 +34,28 @@ defineProps({
   disabled: { type: Boolean, default: false },
   showClear: { type: Boolean, default: true },
   variant: { type: String, default: 'default' },
+  useLookup: { type: Boolean, default: false },
 })
 
 defineEmits(['update:modelValue'])
 
 const treasuryStore = useTreasuryStore()
-const { treasuries, loading } = storeToRefs(treasuryStore)
+const lookupStore = useLookupStore()
+const { treasuries: adminTreasuries, loading: adminLoading } = storeToRefs(treasuryStore)
+const { treasuries: lookupTreasuries, treasuriesLoading: lookupLoading } = storeToRefs(lookupStore)
+const treasuries = computed(() => (props.useLookup ? lookupTreasuries.value : adminTreasuries.value))
+const loading = computed(() => (props.useLookup ? lookupLoading.value : adminLoading.value))
 const error = ref(null)
 
 onMounted(async () => {
   if (treasuries.value.length === 0) {
     try {
-      // تمرير الصفحة الأولى وفلتر جلب عدد كافي للمنسدلة
-      await treasuryStore.fetchTreasuries(1, { per_page: 1000 })
+      if (props.useLookup) {
+        await lookupStore.fetchTreasuries()
+      } else {
+        // تمرير الصفحة الأولى وفلتر جلب عدد كافي للمنسدلة
+        await treasuryStore.fetchTreasuries(1, { per_page: 1000 })
+      }
     } catch (err) {
       error.value = 'فشل تحميل قائمة الخزائن المالية.'
       console.error('Failed to fetch treasuries for dropdown:', err)

@@ -17,29 +17,39 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useCustomerStore } from '@/stores/customerStore'
+import { useLookupStore } from '@/stores/lookupStore'
 import { storeToRefs } from 'pinia'
 import AppDropdown from '@/components/ui/AppDropdown.vue'
 
-defineProps({
+const props = defineProps({
   id: { type: String, required: true },
   label: { type: String, default: 'العميل' },
   modelValue: { type: [String, Number], default: '' },
   required: { type: Boolean, default: false },
   variant: { type: String, default: 'default' },
+  useLookup: { type: Boolean, default: false },
 })
 
 defineEmits(['update:modelValue'])
 
 const customerStore = useCustomerStore()
-const { customers, loading } = storeToRefs(customerStore)
+const lookupStore = useLookupStore()
+const { customers: adminCustomers, loading: adminLoading } = storeToRefs(customerStore)
+const { customers: lookupCustomers, customersLoading: lookupLoading } = storeToRefs(lookupStore)
+const customers = computed(() => (props.useLookup ? lookupCustomers.value : adminCustomers.value))
+const loading = computed(() => (props.useLookup ? lookupLoading.value : adminLoading.value))
 const error = ref(null)
 
 onMounted(async () => {
   if (customers.value.length === 0) {
     try {
-      await customerStore.fetchCustomers(1, { per_page: 1000 })
+      if (props.useLookup) {
+        await lookupStore.fetchCustomers()
+      } else {
+        await customerStore.fetchCustomers(1, { per_page: 1000 })
+      }
     } catch (err) {
       error.value = 'فشل تحميل قائمة العملاء.'
       console.error('Failed to fetch customers for dropdown:', err)

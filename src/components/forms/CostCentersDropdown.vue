@@ -24,6 +24,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useCostCenterStore } from '@/stores/costCenterStore'
+import { useLookupStore } from '@/stores/lookupStore'
 import { storeToRefs } from 'pinia'
 import AppDropdown from '@/components/ui/AppDropdown.vue'
 
@@ -41,17 +42,26 @@ const props = defineProps({
    * leafOnly = false: جميع المراكز بما فيها الرئيسية (للتقارير المالية)
    */
   leafOnly: { type: Boolean, default: true },
+  useLookup: { type: Boolean, default: false },
 })
 
 defineEmits(['update:modelValue'])
 
 const costCenterStore = useCostCenterStore()
-const { leafCostCenters, flatCostCenters } = storeToRefs(costCenterStore)
+const lookupStore = useLookupStore()
+const { leafCostCenters: adminLeaf, flatCostCenters: adminFlat } = storeToRefs(costCenterStore)
+const { leafCostCenters: lookupLeaf, flatCostCenters: lookupFlat } = storeToRefs(lookupStore)
 const isLoading = ref(false)
 const error = ref(null)
 
 const formattedOptions = computed(() => {
-  const source = props.leafOnly ? leafCostCenters.value : flatCostCenters.value
+  const source = props.useLookup
+    ? props.leafOnly
+      ? lookupLeaf.value
+      : lookupFlat.value
+    : props.leafOnly
+      ? adminLeaf.value
+      : adminFlat.value
   return source.map((cc) => ({
     ...cc,
     display_name: cc.code ? `${cc.code} - ${cc.name}` : cc.name,
@@ -62,7 +72,13 @@ onMounted(async () => {
   isLoading.value = true
   error.value = null
   try {
-    if (props.leafOnly) {
+    if (props.useLookup) {
+      if (props.leafOnly) {
+        await lookupStore.fetchLeafCostCenters()
+      } else {
+        await lookupStore.fetchFlatCostCenters()
+      }
+    } else if (props.leafOnly) {
       await costCenterStore.fetchLeafCostCenters()
     } else {
       await costCenterStore.fetchFlatCostCenters()

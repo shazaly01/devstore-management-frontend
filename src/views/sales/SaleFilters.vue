@@ -91,6 +91,7 @@
               id="sale-store-filter"
               v-model="storeFilter"
               variant="sales"
+              use-lookup
               class="w-full bg-transparent"
             />
           </div>
@@ -118,6 +119,7 @@
               id="sale-customer-filter"
               v-model="customerFilter"
               variant="sales"
+              use-lookup
               class="w-full bg-transparent"
             />
           </div>
@@ -129,7 +131,7 @@
     <div
       class="grid grid-cols-1 sm:grid-cols-2 gap-4"
       :class="
-        !authStore.isBranchLocked && costCenterStore.hasActiveLeafCenters
+        !authStore.isBranchLocked && lookupStore.hasActiveLeafCenters
           ? 'lg:grid-cols-5'
           : 'lg:grid-cols-4'
       "
@@ -248,7 +250,7 @@
 
       <!-- مركز التكلفة (للمدير فقط عند وجود مراكز نشطة) -->
       <div
-        v-if="!authStore.isBranchLocked && costCenterStore.hasActiveLeafCenters"
+        v-if="!authStore.isBranchLocked && lookupStore.hasActiveLeafCenters"
         class="flex flex-col space-y-1"
       >
         <label class="text-[11px] font-bold text-text-secondary pr-1">مركز التكلفة / الفرع</label>
@@ -262,6 +264,7 @@
             label=""
             placeholder="كل مراكز التكلفة"
             :show-clear="true"
+            use-lookup
             class="w-full bg-transparent"
           />
         </div>
@@ -273,18 +276,16 @@
 <script setup>
 import { computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/authStore'
-import { useCostCenterStore } from '@/stores/costCenterStore'
-import { useStoreStore } from '@/stores/storeStore'
+import { useLookupStore } from '@/stores/lookupStore'
 import StoresDropdown from '@/components/forms/StoresDropdown.vue'
 import CustomersDropdown from '@/components/forms/CustomersDropdown.vue'
 import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
 
 const authStore = useAuthStore()
-const costCenterStore = useCostCenterStore()
-const storeStore = useStoreStore()
+const lookupStore = useLookupStore()
 
 const lockedStoreName = computed(() => {
-  const matched = storeStore.stores?.find((s) => Number(s.id) === Number(authStore.userStoreId))
+  const matched = lookupStore.stores?.find((s) => Number(s.id) === Number(authStore.userStoreId))
   return matched?.name || authStore.userStore?.name || 'المخزن المثبت للمستخدم'
 })
 
@@ -300,7 +301,7 @@ const toDate = defineModel('toDateFilter', { type: String, default: '' })
 
 onMounted(() => {
   if (!authStore.isBranchLocked) {
-    costCenterStore.fetchLeafCostCenters().catch(() => [])
+    lookupStore.fetchLeafCostCenters().catch(() => [])
   }
 })
 </script>
