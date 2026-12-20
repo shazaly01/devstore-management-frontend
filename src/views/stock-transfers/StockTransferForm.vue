@@ -111,7 +111,11 @@ const {
       v-else-if="isReadOnly"
       class="p-2.5 bg-warning/10 border border-warning/30 text-warning rounded-lg text-xs font-bold shadow-2xs"
     >
-      <span v-if="isForeignSource">
+      <span v-if="isConfirmedTransfer && isScopedUser">
+        هذا السند مؤكد ومستلم ولا يمكن تعديله أو حذفه؛ لتصحيح أي خطأ يرجى إنشاء تحويل عكسي أو سند
+        تحويل جديد.
+      </span>
+      <span v-else-if="isForeignSource">
         هذا السند صادر من مخزن أو فرع آخر — يمكنك استعراض التفاصيل فقط دون تعديل.
       </span>
       <span v-else>

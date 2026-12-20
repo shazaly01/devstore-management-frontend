@@ -1,23 +1,38 @@
 <!-- src/views/dashboard/components/DashboardFilters.vue -->
 <template>
-  <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3" dir="rtl">
-    <!-- أزرار الفترات الزمنية السريعة -->
-    <div class="flex flex-wrap items-center gap-1.5">
-      <button
-        v-for="preset in presets"
-        :key="preset.key"
-        type="button"
-        :disabled="loading"
-        @click="applyPreset(preset)"
-        class="rounded-xl px-3 py-1.5 text-xs font-extrabold transition-all duration-150 cursor-pointer disabled:opacity-50"
-        :class="
-          activePreset === preset.key
-            ? 'bg-primary text-white shadow-md shadow-primary/30'
-            : 'border border-surface-border bg-surface-card/90 text-text-secondary hover:border-primary/60 hover:text-primary'
-        "
-      >
-        {{ preset.label }}
-      </button>
+  <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3" dir="rtl">
+    <!-- أزرار الفترات الزمنية السريعة + فلتر مركز التكلفة للمدير -->
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button
+          v-for="preset in presets"
+          :key="preset.key"
+          type="button"
+          :disabled="loading"
+          @click="applyPreset(preset)"
+          class="rounded-xl px-3 py-1.5 text-xs font-extrabold transition-all duration-150 cursor-pointer disabled:opacity-50"
+          :class="
+            activePreset === preset.key
+              ? 'bg-primary text-white shadow-md shadow-primary/30'
+              : 'border border-surface-border bg-surface-card/90 text-text-secondary hover:border-primary/60 hover:text-primary'
+          "
+        >
+          {{ preset.label }}
+        </button>
+      </div>
+
+      <div v-if="showCostCenterFilter" class="min-w-[210px] sm:w-60">
+        <CostCentersDropdown
+          id="dash-cost-center-filter"
+          v-model="selectedCostCenterId"
+          :leaf-only="false"
+          :use-lookup="true"
+          :disabled="loading"
+          :show-clear="true"
+          placeholder="جميع مراكز التكلفة"
+          @update:model-value="handleCostCenterChange"
+        />
+      </div>
     </div>
 
     <!-- تحديد نطاق تاريخ مخصص (من - إلى) -->
@@ -65,8 +80,11 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { CalendarDaysIcon, FunnelIcon } from '@heroicons/vue/24/outline'
+import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
+import { useAuthStore } from '@/stores/authStore'
+import { useLookupStore } from '@/stores/lookupStore'
 
 defineProps({
   loading: {
@@ -77,9 +95,18 @@ defineProps({
 
 const emit = defineEmits(['filter'])
 
+const authStore = useAuthStore()
+const lookupStore = useLookupStore()
+
 const fromDate = ref('')
 const toDate = ref('')
 const activePreset = ref('current_month')
+const selectedCostCenterId = ref(null)
+
+// يظهر فلتر مراكز التكلفة للمدير غير المقيّد فقط وعند وجود مركز تكلفة واحد على الأقل في النظام
+const showCostCenterFilter = computed(
+  () => !authStore.isBranchLocked && lookupStore.flatCostCenters.length > 0,
+)
 
 const presets = [
   { key: 'today', label: 'اليوم' },
@@ -139,4 +166,16 @@ const applyCustomRange = () => {
     to_date: toDate.value,
   })
 }
+
+const handleCostCenterChange = (value) => {
+  emit('filter', {
+    cost_center_id: value ? Number(value) : null,
+  })
+}
+
+onMounted(async () => {
+  if (!authStore.isBranchLocked) {
+    await lookupStore.fetchFlatCostCenters()
+  }
+})
 </script>

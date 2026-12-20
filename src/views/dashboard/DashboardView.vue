@@ -23,8 +23,17 @@
       @refresh="handleRefresh"
       @reset="handleReset"
     >
-      <template v-if="authStore.can('dashboard.manager') && stats.date_range?.from" #meta-badges>
+      <template v-if="authStore.can('dashboard.manager')" #meta-badges>
         <span
+          v-if="activeCostCenterBadge"
+          class="inline-flex items-center gap-1.5 rounded-xl border border-primary/35 bg-primary/10 px-3 py-2 text-xs font-bold text-primary shadow-sm dark:bg-primary/20 dark:text-primary-light"
+        >
+          <BuildingOffice2Icon class="h-4 w-4 shrink-0" />
+          <span>{{ activeCostCenterBadge }}</span>
+        </span>
+
+        <span
+          v-if="stats.date_range?.from"
           class="inline-flex items-center gap-1.5 rounded-xl border border-surface-border bg-surface-card/90 px-3 py-2 text-xs font-bold text-text-secondary shadow-sm tabular-nums"
         >
           <CalendarDaysIcon class="h-4 w-4 text-primary" />
@@ -80,14 +89,34 @@
         />
 
         <DashboardKpiCard
-          title="السيولة النقدية والبنكية"
-          :subtitle="`خزائن: ${formatCompact(stats.kpis?.total_liquidity?.treasuries_balance || 0)} | بنوك: ${formatCompact(stats.kpis?.total_liquidity?.banks_balance || 0)}`"
+          :title="isPeriodNetFlowMode ? 'صافي الحركة النقدية للمركز' : 'السيولة النقدية والبنكية'"
+          :subtitle="
+            isPeriodNetFlowMode
+              ? `صافي خزائن: ${formatCompact(stats.kpis?.total_liquidity?.treasuries_balance || 0)} | صافي بنوك: ${formatCompact(stats.kpis?.total_liquidity?.banks_balance || 0)}`
+              : `خزائن: ${formatCompact(stats.kpis?.total_liquidity?.treasuries_balance || 0)} | بنوك: ${formatCompact(stats.kpis?.total_liquidity?.banks_balance || 0)}`
+          "
           :value="stats.kpis?.total_liquidity?.value ?? 0"
-          comparison-label="الرصيد اللحظي المتاح"
+          :comparison-label="
+            isPeriodNetFlowMode ? 'مقبوضات − مدفوعات الفترة' : 'الرصيد اللحظي المتاح'
+          "
           variant="indigo"
           :icon="BuildingLibraryIcon"
           :stagger-index="4"
         />
+      </div>
+
+      <!-- تنبيه صريح عند عدم ربط أي مخزن بمركز التكلفة المحدد لمنع الإيحاء الكاذب بالأمان -->
+      <div
+        v-if="hasNoLinkedStores"
+        class="dashboard-enter flex items-start gap-3 rounded-xl border border-amber-500/45 bg-amber-500/10 p-4 text-amber-800 dark:bg-amber-400/15 dark:text-amber-200"
+        style="--stagger-index: 4"
+      >
+        <ExclamationTriangleIcon class="h-5 w-5 shrink-0 mt-0.5 text-amber-600 dark:text-amber-300" />
+        <p class="text-xs sm:text-sm font-bold leading-relaxed">
+          لا توجد مخازن مربوطة بمركز التكلفة المحدد ({{ stats.cost_center?.name }}). ستظهر
+          تنبيهات حد الطلب وانتهاء الصلاحية وقيمة المخزون الدفترية تلقائياً بعد ربط المخزن من شاشة
+          المخازن.
+        </p>
       </div>
 
       <!-- ثانياً: كبسولات التنبيهات الإجرائية العاجلة -->
@@ -117,8 +146,16 @@
         <DashboardAlertPill
           title="عملاء تجاوزوا الحد الائتماني"
           :count="stats.alerts?.over_credit_customers_count ?? 0"
-          active-description="حسابات عملاء تخطت سقف الائتمان المسموح"
-          empty-description="جميع أرصدة العملاء ضمن الحد الائتماني"
+          :active-description="
+            isCostCenterScoped
+              ? 'عملاء تعاملوا مع المركز وتجاوز رصيدهم الكلي حد الائتمان'
+              : 'حسابات عملاء تخطت سقف الائتمان المسموح'
+          "
+          :empty-description="
+            isCostCenterScoped
+              ? 'لا يوجد عملاء مرتبطون بالمركز تجاوزوا حد الائتمان'
+              : 'جميع أرصدة العملاء ضمن الحد الائتماني'
+          "
           variant="sky"
           :icon="UserGroupIcon"
           :stagger-index="7"
@@ -135,7 +172,13 @@
           class="rounded-xl border border-surface-border bg-surface-card p-4 flex items-center justify-between gap-3"
         >
           <div class="min-w-0">
-            <p class="text-xs font-bold text-text-muted truncate">إجمالي مديونيات العملاء</p>
+            <p class="text-xs font-bold text-text-muted truncate">
+              {{
+                isCostCenterScoped
+                  ? 'صافي ذمم العملاء المسندة للمركز'
+                  : 'إجمالي مديونيات العملاء'
+              }}
+            </p>
             <p class="mt-1 text-lg sm:text-xl font-black text-text-primary tabular-nums">
               {{ formatNumber(stats.kpis?.total_liquidity?.customers_receivables || 0) }}
             </p>
@@ -149,7 +192,13 @@
           class="rounded-xl border border-surface-border bg-surface-card p-4 flex items-center justify-between gap-3"
         >
           <div class="min-w-0">
-            <p class="text-xs font-bold text-text-muted truncate">إجمالي مستحقات الموردين</p>
+            <p class="text-xs font-bold text-text-muted truncate">
+              {{
+                isCostCenterScoped
+                  ? 'صافي مستحقات الموردين المسندة للمركز'
+                  : 'إجمالي مستحقات الموردين'
+              }}
+            </p>
             <p class="mt-1 text-lg sm:text-xl font-black text-text-primary tabular-nums">
               {{ formatNumber(stats.kpis?.total_liquidity?.suppliers_payables || 0) }}
             </p>
@@ -163,7 +212,13 @@
           class="rounded-xl border border-surface-border bg-surface-card p-4 flex items-center justify-between gap-3"
         >
           <div class="min-w-0">
-            <p class="text-xs font-bold text-text-muted truncate">قيمة المخزون الدفترية</p>
+            <p class="text-xs font-bold text-text-muted truncate">
+              {{
+                isCostCenterScoped
+                  ? 'قيمة المخزون الدفترية (مخازن المركز)'
+                  : 'قيمة المخزون الدفترية'
+              }}
+            </p>
             <p class="mt-1 text-lg sm:text-xl font-black text-text-primary tabular-nums">
               {{ formatNumber(stats.kpis?.total_liquidity?.inventory_value || 0) }}
             </p>
@@ -204,7 +259,16 @@
           <ExpensesSummaryTable :expenses="stats.expenses_summary" />
 
           <!-- جدول مديونيات العملاء المحدث لحظياً -->
-          <CustomerDebtsTable :customers="stats.customers_summary" />
+          <div class="space-y-2">
+            <p
+              v-if="isCostCenterScoped"
+              class="rounded-lg border border-amber-500/30 bg-amber-500/[0.07] px-3 py-2 text-[11px] font-bold text-amber-800 dark:text-amber-200"
+            >
+              تُحتسب ذمم العملاء أدناه من قيود اليومية المسندة للمركز فقط؛ وقد تختلف عن الرصيد
+              الموحّد للعميل إذا تعامل مع أكثر من فرع.
+            </p>
+            <CustomerDebtsTable :customers="stats.customers_summary" />
+          </div>
         </div>
 
         <!-- الجناح الأيسر: تنبيهات انتهاء الصلاحية وتنبيهات حد الطلب -->
@@ -251,6 +315,7 @@ import {
   ArrowTrendingUpIcon,
   ShoppingCartIcon,
   BuildingLibraryIcon,
+  BuildingOffice2Icon,
   ExclamationTriangleIcon,
   ClockIcon,
   UserGroupIcon,
@@ -282,11 +347,13 @@ const currentFilters = ref({
   from_date: '',
   to_date: '',
   expiry_days: 30,
+  cost_center_id: null,
 })
 
 const createDefaultStats = () => ({
   date_range: { from: '', to: '' },
   expiry_days: 30,
+  cost_center: null,
   net_sales_amount: 0,
   top_selling_items: [],
   reorder_level_items: [],
@@ -308,6 +375,7 @@ const createDefaultStats = () => ({
     },
     net_purchases: { value: 0, previous_value: 0, growth_percentage: 0, sparkline: [] },
     total_liquidity: {
+      mode: 'actual_balance',
       value: 0,
       treasuries_balance: 0,
       banks_balance: 0,
@@ -336,11 +404,33 @@ const createDefaultStats = () => ({
 
 const stats = ref(createDefaultStats())
 
+const isCostCenterScoped = computed(() =>
+  Boolean(stats.value.cost_center || authStore.isBranchLocked),
+)
+
+const isPeriodNetFlowMode = computed(
+  () => stats.value.kpis?.total_liquidity?.mode === 'period_net_flow',
+)
+
+const hasNoLinkedStores = computed(
+  () =>
+    Boolean(stats.value.cost_center) &&
+    Number(stats.value.cost_center.linked_stores_count) === 0,
+)
+
+const activeCostCenterBadge = computed(() => {
+  const cc = stats.value.cost_center || authStore.userCostCenter
+  if (!cc) return ''
+  const label = cc.code ? `${cc.code} - ${cc.name}` : cc.name
+  return cc.is_locked || authStore.isBranchLocked ? `المركز: ${label}` : `مركز التكلفة: ${label}`
+})
+
 const hasActiveFilters = computed(() =>
   Boolean(
     currentFilters.value.from_date ||
       currentFilters.value.to_date ||
-      Number(currentFilters.value.expiry_days) !== 30,
+      Number(currentFilters.value.expiry_days) !== 30 ||
+      (!authStore.isBranchLocked && currentFilters.value.cost_center_id),
   ),
 )
 
@@ -359,6 +449,9 @@ const buildCleanParams = (filters = {}) => {
   if (filters.from_date) params.from_date = filters.from_date
   if (filters.to_date) params.to_date = filters.to_date
   if (filters.expiry_days) params.expiry_days = Number(filters.expiry_days)
+  if (!authStore.isBranchLocked && filters.cost_center_id) {
+    params.cost_center_id = Number(filters.cost_center_id)
+  }
   return params
 }
 
@@ -433,7 +526,7 @@ const handleRefresh = () => {
  */
 const handleReset = () => {
   if (!authStore.can('dashboard.manager')) return
-  currentFilters.value = { from_date: '', to_date: '', expiry_days: 30 }
+  currentFilters.value = { from_date: '', to_date: '', expiry_days: 30, cost_center_id: null }
   filterResetKey.value += 1
   fetchDashboardData(currentFilters.value)
 }
