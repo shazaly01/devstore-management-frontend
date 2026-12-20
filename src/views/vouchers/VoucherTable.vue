@@ -99,7 +99,7 @@
           </button>
 
           <button
-            v-if="authStore.can('voucher.update')"
+            v-if="authStore.can(`${getPermissionPrefix(item.voucher_type)}.update`)"
             @click="$emit('edit-voucher', item)"
             class="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
             title="تعديل السند المالي"
@@ -115,7 +115,7 @@
           </button>
 
           <button
-            v-if="authStore.can('voucher.delete')"
+            v-if="authStore.can(`${getPermissionPrefix(item.voucher_type)}.delete`)"
             @click="$emit('delete-voucher', item)"
             class="p-1.5 text-danger hover:bg-danger/10 rounded-lg transition-colors cursor-pointer"
             title="حذف السند"
@@ -156,6 +156,9 @@ const props = defineProps({
 defineEmits(['page-change', 'edit-voucher', 'delete-voucher', 'row-clicked', 'print-voucher'])
 
 const authStore = useAuthStore()
+
+const getPermissionPrefix = (type) =>
+  type === 'receipt' ? 'receipt_voucher' : 'payment_voucher'
 
 const tableHeaders = computed(() => {
   const headers = [{ key: 'voucher_info', label: 'رقم السند المالي', class: 'w-[150px]' }]

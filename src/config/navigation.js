@@ -68,14 +68,14 @@ export const navigationConfig = [
     name: 'سندات الصرف',
     routeName: 'PaymentVouchersList',
     icon: ReceiptRefundIcon,
-    permission: 'voucher.view',
+    permission: 'payment_voucher.view',
     theme: 'primary',
   },
   {
     name: 'سندات القبض',
     routeName: 'ReceiptVouchersList',
     icon: ReceiptRefundIcon,
-    permission: 'voucher.view',
+    permission: 'receipt_voucher.view',
     theme: 'primary',
   },
   {
@@ -261,7 +261,7 @@ export const navigationConfig = [
         permission: 'report.financial',
       },
       {
-        name: 'ملخص أرصدة الأستاذ المساعد',
+        name: 'أرصدة الأستاذ المساعد',
         routeName: 'SubLedgerSummaryReport',
         permission: 'report.financial',
       },

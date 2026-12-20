@@ -129,7 +129,13 @@
           </button>
 
           <button
-            v-if="authStore.can('voucher.create')"
+            v-if="
+              authStore.can(
+                Number(item.current_balance || 0) < 0
+                  ? 'receipt_voucher.create'
+                  : 'payment_voucher.create',
+              )
+            "
             @click="$emit('settle-representative', item)"
             class="p-1.5 text-success hover:bg-success/10 rounded-lg transition-colors cursor-pointer"
             :title="

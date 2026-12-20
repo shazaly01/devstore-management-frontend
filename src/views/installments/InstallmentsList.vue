@@ -985,8 +985,8 @@ const installmentStore = useInstallmentStore()
 const { summary, pagination, weeklyReport } = storeToRefs(installmentStore)
 
 const canCollect = computed(() => authStore.can('installment.collect'))
-const canEditPayment = computed(() => authStore.can('voucher.update'))
-const canReversePayment = computed(() => authStore.can('voucher.delete'))
+const canEditPayment = computed(() => authStore.can('receipt_voucher.update'))
+const canReversePayment = computed(() => authStore.can('receipt_voucher.delete'))
 
 const activeTab = ref('today')
 const expandedCustomers = ref([])

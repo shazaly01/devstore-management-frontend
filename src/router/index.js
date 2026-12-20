@@ -246,14 +246,14 @@ const routes = [
         path: 'vouchers/payment',
         name: 'PaymentVouchersList',
         component: VouchersList,
-        meta: { permission: 'voucher.view' },
+        meta: { permission: 'payment_voucher.view' },
         props: { forcedType: 'payment' },
       },
       {
         path: 'vouchers/receipt',
         name: 'ReceiptVouchersList',
         component: VouchersList,
-        meta: { permission: 'voucher.view' },
+        meta: { permission: 'receipt_voucher.view' },
         props: { forcedType: 'receipt' },
       },
 

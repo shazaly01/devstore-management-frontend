@@ -401,8 +401,8 @@ const bankStore = useBankStore()
 const { treasuries } = storeToRefs(treasuryStore)
 const { banks } = storeToRefs(bankStore)
 
-const canEdit = computed(() => authStore.can('voucher.update'))
-const canReverse = computed(() => authStore.can('voucher.delete'))
+const canEdit = computed(() => authStore.can('receipt_voucher.update'))
+const canReverse = computed(() => authStore.can('receipt_voucher.delete'))
 
 const mode = ref('edit')
 const loadingVoucher = ref(false)

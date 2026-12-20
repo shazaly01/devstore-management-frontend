@@ -243,14 +243,18 @@ const isVoucherModalOpen = ref(false)
 const settlementVoucherDraft = ref(null)
 
 const openSettlementVoucherModal = (representative) => {
-  if (!authStore.can('voucher.create')) {
-    toast.error('ليس لديك الصلاحية الكافية لإنشاء سند صرف أو قبض.')
+  const balance = Number(representative?.current_balance || 0)
+  const isAdvanceRecovery = balance < 0
+  const requiredPerm = isAdvanceRecovery ? 'receipt_voucher.create' : 'payment_voucher.create'
+  if (!authStore.can(requiredPerm)) {
+    toast.error(
+      isAdvanceRecovery
+        ? 'ليس لديك الصلاحية الكافية لإنشاء سند قبض لاسترداد السلفة.'
+        : 'ليس لديك الصلاحية الكافية لإنشاء سند صرف لمستحقات المندوب.',
+    )
     return
   }
   if (voucherValidationErrors.value) voucherValidationErrors.value = null
-
-  const balance = Number(representative?.current_balance || 0)
-  const isAdvanceRecovery = balance < 0
 
   settlementVoucherDraft.value = {
     id: null,

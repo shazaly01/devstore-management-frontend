@@ -307,7 +307,13 @@
             </button>
 
             <button
-              v-if="authStore.can('voucher.create')"
+              v-if="
+                authStore.can(
+                  Number(item.current_balance || 0) < 0
+                    ? 'receipt_voucher.create'
+                    : 'payment_voucher.create',
+                )
+              "
               type="button"
               @click="openSettlementVoucherModal(item)"
               class="p-1.5 text-success hover:bg-success/10 rounded-lg transition-colors cursor-pointer"
@@ -432,16 +438,20 @@ const openDetailsModal = (row) => {
 }
 
 const openSettlementVoucherModal = (row) => {
-  if (!authStore.can('voucher.create')) {
-    toast.error('ليس لديك الصلاحية الكافية لإنشاء سند صرف أو قبض.')
+  const balance = Number(row?.current_balance || 0)
+  const isAdvanceRecovery = balance < 0
+  const requiredPerm = isAdvanceRecovery ? 'receipt_voucher.create' : 'payment_voucher.create'
+  if (!authStore.can(requiredPerm)) {
+    toast.error(
+      isAdvanceRecovery
+        ? 'ليس لديك الصلاحية الكافية لإنشاء سند قبض لاسترداد السلفة.'
+        : 'ليس لديك الصلاحية الكافية لإنشاء سند صرف لمستحقات المندوب.',
+    )
     return
   }
   const repId = row?.sales_representative_id || row?.id
   if (!repId) return
   if (voucherValidationErrors.value) voucherValidationErrors.value = null
-
-  const balance = Number(row?.current_balance || 0)
-  const isAdvanceRecovery = balance < 0
 
   settlementVoucherDraft.value = {
     id: null,

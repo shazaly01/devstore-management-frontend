@@ -2,7 +2,7 @@
   <div>
     <div class="flex justify-between items-center mb-6">
       <h1 class="text-2xl font-bold text-text-primary">{{ pageTitle }}</h1>
-      <AppButton v-if="authStore.can('voucher.create')" @click="openVoucherModal()">
+      <AppButton v-if="canCreateCurrentType" @click="openVoucherModal()">
         إنشاء سند مالي جديد
       </AppButton>
     </div>
@@ -86,6 +86,17 @@ let searchTimeout = null
 
 const accounts = ref([])
 
+// تحديد بادئة الصلاحية حسب نوع السند (صرف / قبض)
+const getPermissionPrefix = (type) =>
+  type === 'receipt' ? 'receipt_voucher' : 'payment_voucher'
+
+const canCreateCurrentType = computed(() => {
+  if (props.forcedType) {
+    return authStore.can(`${getPermissionPrefix(props.forcedType)}.create`)
+  }
+  return authStore.can('payment_voucher.create') || authStore.can('receipt_voucher.create')
+})
+
 // احتساب عنوان الشاشة بدقة متناهية بناءً على سياق الراوتر
 const pageTitle = computed(() => {
   if (props.forcedType === 'payment') return 'إدارة سندات الصرف'
@@ -141,8 +152,13 @@ const isModalOpen = ref(false)
 const selectedVoucher = ref(null)
 
 const openVoucherModal = (voucher = null) => {
-  if (voucher && !authStore.can('voucher.update')) {
+  if (voucher && !authStore.can(`${getPermissionPrefix(voucher.voucher_type)}.update`)) {
     toast.error('ليس لديك الصلاحية الأمنية الكافية لتعديل هذا السند المالي.')
+    return
+  }
+
+  if (!voucher && !canCreateCurrentType.value) {
+    toast.error('ليس لديك الصلاحية الأمنية الكافية لإنشاء هذا السند المالي.')
     return
   }
 
@@ -151,10 +167,12 @@ const openVoucherModal = (voucher = null) => {
   if (voucher) {
     selectedVoucher.value = { ...voucher }
   } else {
+    const defaultType =
+      props.forcedType || (authStore.can('payment_voucher.create') ? 'payment' : 'receipt')
     // [حقن ذكي]: تهيئة السند الجديد وتثبيت نوعه تلقائياً بناءً على نوع الشاشة المفتوحة حالياً
     selectedVoucher.value = {
       id: null,
-      voucher_type: props.forcedType || 'payment',
+      voucher_type: defaultType,
     }
   }
   isModalOpen.value = true

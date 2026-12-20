@@ -54,7 +54,11 @@
 
           <div class="flex items-center gap-2">
             <AppButton
-              v-if="authStore.can('voucher.create') && repInfo"
+              v-if="
+                authStore.can(
+                  currentBalance < 0 ? 'receipt_voucher.create' : 'payment_voucher.create',
+                ) && repInfo
+              "
               size="sm"
               @click="handleOpenSettlement"
               class="flex items-center gap-1.5"
