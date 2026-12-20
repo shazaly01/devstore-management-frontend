@@ -66,7 +66,12 @@
           <label for="rep-report-store" class="block text-sm font-medium mb-1 text-text-secondary">
             المستودع / الفرع
           </label>
-          <StoresDropdown id="rep-report-store" v-model="filters.store_id" />
+          <StoresDropdown
+            id="rep-report-store"
+            v-model="filters.store_id"
+            :disabled="authStore.isStoreLocked"
+            :show-clear="!authStore.isStoreLocked"
+          />
         </div>
 
         <div>
@@ -140,13 +145,24 @@
           صافي أرصدة المناديب الحالية
         </div>
         <div
+          v-if="summary.total_current_balance === null || summary.total_current_balance === undefined"
+          class="text-sm font-bold text-text-muted"
+          title="الرصيد الإجمالي مخفي خارج نطاق صلاحياتك"
+        >
+          مخفي (نطاق مقيد)
+        </div>
+        <div
+          v-else
           class="text-xl font-black font-mono"
           :class="Number(summary.total_current_balance) >= 0 ? 'text-success' : 'text-danger'"
         >
           {{ formatCurrency(summary.total_current_balance) }}
         </div>
-        <div class="text-[11px] text-text-muted mt-1 font-mono">
-          الافتتاحي: {{ formatCurrency(summary.total_opening_balance || 0) }}
+        <div
+          v-if="summary.total_opening_balance !== null && summary.total_opening_balance !== undefined"
+          class="text-[11px] text-text-muted mt-1 font-mono"
+        >
+          الافتتاحي: {{ formatCurrency(summary.total_opening_balance) }}
         </div>
       </AppCard>
     </div>
@@ -226,15 +242,28 @@
 
         <template #cell-opening_balance="{ item }">
           <span
-            class="font-mono font-bold text-xs"
-            :class="Number(item.opening_balance || 0) >= 0 ? 'text-text-primary' : 'text-danger'"
+            v-if="item.opening_balance === null || item.opening_balance === undefined"
+            class="text-xs text-text-muted"
           >
-            {{ formatCurrency(item.opening_balance || 0) }}
+            —
+          </span>
+          <span
+            v-else
+            class="font-mono font-bold text-xs"
+            :class="Number(item.opening_balance) >= 0 ? 'text-text-primary' : 'text-danger'"
+          >
+            {{ formatCurrency(item.opening_balance) }}
           </span>
         </template>
 
         <template #cell-current_balance="{ item }">
-          <div class="flex flex-col text-right">
+          <span
+            v-if="item.current_balance === null || item.current_balance === undefined"
+            class="text-xs text-text-muted"
+          >
+            —
+          </span>
+          <div v-else class="flex flex-col text-right">
             <span
               class="font-mono font-black text-xs"
               :class="Number(item.current_balance) >= 0 ? 'text-success' : 'text-danger'"
@@ -462,7 +491,7 @@ const openSubLedgerReport = (row) => {
 const filters = ref({
   sales_representative_id: null,
   territory: '',
-  store_id: '',
+  store_id: authStore.isStoreLocked ? authStore.userStoreId : '',
   from_date: getFirstDayOfMonthLocal(),
   to_date: getTodayLocalDate(),
 })
@@ -481,14 +510,17 @@ const tableHeaders = [
 ]
 
 const handleFetch = () => {
-  reportStore.fetchSalesRepresentativesPerformance({ ...filters.value })
+  reportStore.fetchSalesRepresentativesPerformance({
+    ...filters.value,
+    ...(authStore.isStoreLocked ? { store_id: authStore.userStoreId } : {}),
+  })
 }
 
 const handleResetFilters = () => {
   filters.value = {
     sales_representative_id: null,
     territory: '',
-    store_id: '',
+    store_id: authStore.isStoreLocked ? authStore.userStoreId : '',
     from_date: getFirstDayOfMonthLocal(),
     to_date: getTodayLocalDate(),
   }

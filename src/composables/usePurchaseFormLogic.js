@@ -190,7 +190,7 @@ export function usePurchaseFormLogic() {
     currency_id: null,
     exchange_rate: 1,
     invoice_date: getLocalTodayDate(),
-    payment_type: 'cash',
+    payment_type: 'card',
     discount_amount: 0,
     tax_amount: 0,
     notes: '',
@@ -734,14 +734,16 @@ export function usePurchaseFormLogic() {
 
       if (newType === 'cash') {
         form.value.bank_id = ''
-        form.value.treasury_id =
-          isEdit.value && purchaseStore.currentPurchase?.treasury_id
+        form.value.treasury_id = authStore.isTreasuryLocked
+          ? authStore.userTreasuryId
+          : isEdit.value && purchaseStore.currentPurchase?.treasury_id
             ? purchaseStore.currentPurchase.treasury_id
             : authStore.user?.treasury_id || ''
       } else if (newType === 'card') {
         form.value.treasury_id = ''
-        form.value.bank_id =
-          isEdit.value && purchaseStore.currentPurchase?.bank_id
+        form.value.bank_id = authStore.isBankLocked
+          ? authStore.userBankId
+          : isEdit.value && purchaseStore.currentPurchase?.bank_id
             ? purchaseStore.currentPurchase.bank_id
             : authStore.user?.bank_id || ''
       } else if (newType === 'credit') {
@@ -1086,10 +1088,20 @@ export function usePurchaseFormLogic() {
 
       // توحيد المستودع والعملة مع الفاتورة الأصلية لضمان تطابق التشغيلات
       if (
+        authStore.isStoreLocked &&
+        parentPurchase.store_id &&
+        Number(parentPurchase.store_id) !== Number(authStore.userStoreId)
+      ) {
+        toast.warning('لا يمكن جلب أصناف فاتورة تابعة لمخزن آخر غير المخزن المثبت لك.')
+        return
+      }
+      if (
         parentPurchase.store_id &&
         String(form.value.store_id) !== String(parentPurchase.store_id)
       ) {
-        form.value.store_id = parentPurchase.store_id
+        form.value.store_id = authStore.isStoreLocked
+          ? authStore.userStoreId
+          : parentPurchase.store_id
       }
       if (parentPurchase.currency_id) {
         form.value.currency_id = parentPurchase.currency_id
@@ -1347,14 +1359,20 @@ export function usePurchaseFormLogic() {
           // عند تعديل فاتورة مؤكدة سابقة: نوقف تحديث الأسعار افتراضياً لحماية أسعار الدليل الحالية
           update_pricing: isCurDraft ? Boolean(cur.update_pricing ?? true) : false,
           parent_id: cur.parent_id,
-          store_id: cur.store_id || '',
+          store_id: authStore.isStoreLocked ? authStore.userStoreId : cur.store_id || '',
           cost_center_id: authStore.isBranchLocked
             ? authStore.userCostCenterId
             : cur.cost_center_id
               ? Number(cur.cost_center_id)
               : null,
-          treasury_id: cur.treasury_id || '',
-          bank_id: cur.bank_id || '',
+          treasury_id:
+            cur.payment_type === 'cash' && authStore.isTreasuryLocked
+              ? authStore.userTreasuryId
+              : cur.treasury_id || '',
+          bank_id:
+            cur.payment_type === 'card' && authStore.isBankLocked
+              ? authStore.userBankId
+              : cur.bank_id || '',
           supplier_id: cur.supplier_id,
           currency_id: cur.currency_id || null,
           exchange_rate: cur.exchange_rate ? parseFloat(cur.exchange_rate) : 1,
@@ -1392,11 +1410,15 @@ export function usePurchaseFormLogic() {
       form.value.status = canConfirmDirect.value ? 'confirmed' : 'draft'
       form.value.update_pricing = true
       form.value.invoice_date = getLocalTodayDate()
+      form.value.payment_type =
+        authStore.isTreasuryLocked && !authStore.isBankLocked ? 'cash' : 'card'
 
       if (authStore.user) {
         form.value.store_id = authStore.user.store_id || ''
-        form.value.treasury_id = authStore.user.treasury_id || ''
-        form.value.bank_id = authStore.user.bank_id || ''
+        form.value.treasury_id =
+          form.value.payment_type === 'cash' ? authStore.user.treasury_id || '' : ''
+        form.value.bank_id =
+          form.value.payment_type === 'card' ? authStore.user.bank_id || '' : ''
       }
     }
 
@@ -1555,6 +1577,15 @@ export function usePurchaseFormLogic() {
 
     const finalPayload = {
       ...form.value,
+      store_id: authStore.isStoreLocked ? authStore.userStoreId : form.value.store_id,
+      treasury_id:
+        form.value.payment_type === 'cash' && authStore.isTreasuryLocked
+          ? authStore.userTreasuryId
+          : form.value.treasury_id,
+      bank_id:
+        form.value.payment_type === 'card' && authStore.isBankLocked
+          ? authStore.userBankId
+          : form.value.bank_id,
       cost_center_id: authStore.isBranchLocked
         ? authStore.userCostCenterId
         : form.value.cost_center_id

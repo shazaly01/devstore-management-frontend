@@ -3,11 +3,14 @@
   <div>
     <AppDropdown
       :id="id"
+      :label="label"
       :model-value="modelValue"
       @update:model-value="$emit('update:modelValue', $event)"
       :options="treasuries"
       :loading="loading"
       :required="required"
+      :disabled="disabled"
+      :show-clear="showClear"
       :variant="variant"
       placeholder="اختر خزنة مالية..."
     />
@@ -24,9 +27,11 @@ import AppDropdown from '@/components/ui/AppDropdown.vue'
 
 defineProps({
   id: { type: String, required: true },
-  label: { type: String, default: 'الخزنة المالية' },
-  modelValue: { type: [String, Number], default: '' },
+  label: { type: String, default: '' },
+  modelValue: { type: [String, Number, null], default: '' },
   required: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false },
+  showClear: { type: Boolean, default: true },
   variant: { type: String, default: 'default' },
 })
 

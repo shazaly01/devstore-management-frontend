@@ -81,7 +81,7 @@ const toast = useToast()
 const searchQuery = ref('')
 const voucherTypeFilter = ref('')
 const paymentMethodFilter = ref('')
-const costCenterFilter = ref(null)
+const costCenterFilter = ref(authStore.isBranchLocked ? authStore.userCostCenterId : null)
 let searchTimeout = null
 
 const accounts = ref([])
@@ -121,7 +121,7 @@ watch(
     searchQuery.value = ''
     voucherTypeFilter.value = ''
     paymentMethodFilter.value = ''
-    costCenterFilter.value = null
+    costCenterFilter.value = authStore.isBranchLocked ? authStore.userCostCenterId : null
     handlePageChange(1)
   },
 )

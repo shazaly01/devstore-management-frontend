@@ -83,11 +83,20 @@
           </select>
         </div>
 
-        <div v-if="flatCostCenters.length > 0">
+        <div v-if="authStore.isBranchLocked || flatCostCenters.length > 0">
           <label class="block text-xs font-bold text-text-secondary uppercase mb-2">
-            مركز التكلفة (اختياري)
+            مركز التكلفة {{ authStore.isBranchLocked ? '' : '(اختياري)' }}
           </label>
+          <div
+            v-if="authStore.isBranchLocked"
+            class="flex items-center justify-between w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground/75 text-text-primary text-xs font-bold select-none cursor-not-allowed"
+            title="مركز التكلفة مثبت لهذا المستخدم ولا يمكن تغييره"
+          >
+            <span class="truncate">{{ lockedCostCenterName }}</span>
+            <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
+          </div>
           <select
+            v-else
             v-model="filters.cost_center_id"
             class="block w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground text-text-primary focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 text-xs font-bold outline-none transition-all cursor-pointer shadow-sm"
           >
@@ -144,7 +153,12 @@
           رصيد الحساب الحاكم ({{ subLedgerSummaryMeta.control_account_code }})
         </div>
         <div class="text-xl font-black text-info font-mono">
-          {{ formatCurrency(subLedgerSummaryMeta.control_account_balance ?? 0) }}
+          {{
+            subLedgerSummaryMeta.control_account_balance === null ||
+            subLedgerSummaryMeta.control_account_balance === undefined
+              ? 'مخفي'
+              : formatCurrency(subLedgerSummaryMeta.control_account_balance)
+          }}
         </div>
         <div class="text-[11px] text-text-muted truncate mt-0.5">
           {{ subLedgerSummaryMeta.control_account_name || 'الحساب الإجمالي بالأستاذ العام' }}
@@ -165,22 +179,51 @@
 
       <AppCard
         class="p-4 border-r-4 bg-surface-section shadow-sm"
-        :class="subLedgerSummaryMeta.is_reconciled ? 'border-r-success' : 'border-r-warning'"
+        :class="
+          subLedgerSummaryMeta.control_account_balance === null ||
+          subLedgerSummaryMeta.control_account_balance === undefined
+            ? 'border-r-info'
+            : subLedgerSummaryMeta.is_reconciled
+              ? 'border-r-success'
+              : 'border-r-warning'
+        "
       >
         <div
           class="text-[10px] font-bold uppercase mb-1"
-          :class="subLedgerSummaryMeta.is_reconciled ? 'text-success' : 'text-warning'"
+          :class="
+            subLedgerSummaryMeta.control_account_balance === null ||
+            subLedgerSummaryMeta.control_account_balance === undefined
+              ? 'text-info'
+              : subLedgerSummaryMeta.is_reconciled
+                ? 'text-success'
+                : 'text-warning'
+          "
         >
           حالة المطابقة مع الأستاذ العام
         </div>
         <div
+          v-if="
+            subLedgerSummaryMeta.control_account_balance === null ||
+            subLedgerSummaryMeta.control_account_balance === undefined
+          "
+          class="text-sm font-bold text-info"
+        >
+          نطاق مقيد (بدون مطابقة إجمالية)
+        </div>
+        <div
+          v-else
           class="text-lg font-black"
           :class="subLedgerSummaryMeta.is_reconciled ? 'text-success' : 'text-warning'"
         >
           {{ subLedgerSummaryMeta.is_reconciled ? 'متطابق تماماً ✓' : 'يوجد فارق مطابقة' }}
         </div>
         <div
-          v-if="!subLedgerSummaryMeta.is_reconciled && subLedgerSummaryMeta.reconciliation_diff !== null"
+          v-if="
+            subLedgerSummaryMeta.control_account_balance !== null &&
+            subLedgerSummaryMeta.control_account_balance !== undefined &&
+            !subLedgerSummaryMeta.is_reconciled &&
+            subLedgerSummaryMeta.reconciliation_diff !== null
+          "
           class="text-xs font-mono font-bold text-warning mt-0.5"
         >
           الفارق: {{ formatCurrency(subLedgerSummaryMeta.reconciliation_diff) }}
@@ -244,6 +287,7 @@ import { storeToRefs } from 'pinia'
 import { useReportStore } from '@/stores/reportStore'
 import { useCostCenterStore } from '@/stores/costCenterStore'
 import { useSettingStore } from '@/stores/settingStore'
+import { useAuthStore } from '@/stores/authStore'
 import { formatCurrency } from '@/utils/formatters'
 import { ArrowPathIcon } from '@heroicons/vue/24/outline'
 
@@ -254,10 +298,20 @@ import AppButton from '@/components/ui/AppButton.vue'
 const reportStore = useReportStore()
 const costCenterStore = useCostCenterStore()
 const settingStore = useSettingStore()
+const authStore = useAuthStore()
 
 const { subLedgerSummaryList, subLedgerSummaryMeta, fiscalYearsList, loading } =
   storeToRefs(reportStore)
 const { flatCostCenters } = storeToRefs(costCenterStore)
+
+const lockedCostCenterName = computed(() => {
+  const matched = flatCostCenters.value?.find(
+    (cc) => Number(cc.id) === Number(authStore.userCostCenterId),
+  )
+  return matched
+    ? `${matched.code ? matched.code + ' - ' : ''}${matched.name}`
+    : authStore.userCostCenter?.name || 'مركز التكلفة المثبت للمستخدم'
+})
 
 const filters = ref({
   sub_ledger_type: 'customer',
@@ -265,7 +319,7 @@ const filters = ref({
   from_date: '',
   to_date: '',
   fiscal_year_id: '',
-  cost_center_id: '',
+  cost_center_id: authStore.isBranchLocked ? authStore.userCostCenterId : '',
   only_non_zero: false,
 })
 
@@ -304,7 +358,11 @@ const handleFetch = () => {
   if (filters.value.from_date) cleanFilters.from_date = filters.value.from_date
   if (filters.value.to_date) cleanFilters.to_date = filters.value.to_date
   if (filters.value.fiscal_year_id) cleanFilters.fiscal_year_id = filters.value.fiscal_year_id
-  if (filters.value.cost_center_id) cleanFilters.cost_center_id = filters.value.cost_center_id
+  if (authStore.isBranchLocked) {
+    cleanFilters.cost_center_id = authStore.userCostCenterId
+  } else if (filters.value.cost_center_id) {
+    cleanFilters.cost_center_id = filters.value.cost_center_id
+  }
   if (filters.value.only_non_zero) cleanFilters.only_non_zero = 1
 
   reportStore.fetchSubLedgerSummary(cleanFilters)

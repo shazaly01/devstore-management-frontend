@@ -128,14 +128,23 @@
       <div class="flex items-center gap-3 shrink-0">
         <div class="text-left font-mono">
           <div
-            class="text-xs sm:text-sm font-extrabold"
-            :class="balanceTextClass"
+            v-if="node.current_balance === null || node.current_balance === undefined"
+            class="text-xs font-medium text-text-muted"
+            title="الرصيد مخفي خارج نطاق صلاحياتك"
           >
-            {{ formatCurrency(node.current_balance || 0) }}
+            مخفي
           </div>
-          <div class="text-[10px] text-text-muted hidden sm:block">
-            {{ hasChildren ? 'إجمالي الفرع' : 'الرصيد الحالي' }}
-          </div>
+          <template v-else>
+            <div
+              class="text-xs sm:text-sm font-extrabold"
+              :class="balanceTextClass"
+            >
+              {{ formatCurrency(node.current_balance) }}
+            </div>
+            <div class="text-[10px] text-text-muted hidden sm:block">
+              {{ hasChildren ? 'إجمالي الفرع' : 'الرصيد الحالي' }}
+            </div>
+          </template>
         </div>
 
         <!-- أزرار الإجراءات السريعة -->

@@ -129,6 +129,23 @@
               <span class="text-danger">*</span>
             </label>
             <div
+              v-if="form.payment_method === 'cash' && authStore.isTreasuryLocked"
+              class="relative w-full h-9 px-3 bg-surface-ground/75 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none cursor-not-allowed"
+              title="الخزينة مثبتة لهذا المستخدم ولا يمكن تغييرها"
+            >
+              <span class="truncate">{{ lockedTreasuryName }}</span>
+              <span class="text-[10px] text-text-muted font-medium shrink-0">مثبتة للمستخدم</span>
+            </div>
+            <div
+              v-else-if="form.payment_method === 'bank' && authStore.isBankLocked"
+              class="relative w-full h-9 px-3 bg-surface-ground/75 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none cursor-not-allowed"
+              title="الحساب البنكي مثبت لهذا المستخدم ولا يمكن تغييره"
+            >
+              <span class="truncate">{{ lockedBankName }}</span>
+              <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
+            </div>
+            <div
+              v-else
               class="relative w-full h-9 bg-surface-ground border border-surface-border rounded-lg flex items-center px-1 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
             >
               <TreasuriesDropdown
@@ -365,7 +382,30 @@ const previewCollectionCommission = computed(() => {
   return rate > 0 && amt > 0 ? Math.round(amt * (rate / 100) * 100) / 100 : 0
 })
 
+const lockedTreasuryName = computed(() => {
+  if (!authStore.userTreasuryId) return 'الخزينة المثبتة للمستخدم'
+  const matched = treasuries.value.find((t) => Number(t.id) === Number(authStore.userTreasuryId))
+  return matched?.name || authStore.userTreasury?.name || 'الخزينة المثبتة للمستخدم'
+})
+
+const lockedBankName = computed(() => {
+  if (!authStore.userBankId) return 'البنك المثبت للمستخدم'
+  const matched = banks.value.find((b) => Number(b.id) === Number(authStore.userBankId))
+  return matched?.name || authStore.userBank?.name || 'البنك المثبت للمستخدم'
+})
+
 const syncFundSelection = () => {
+  if (form.value.payment_method === 'cash' && authStore.isTreasuryLocked) {
+    form.value.treasury_id = authStore.userTreasuryId
+    form.value.bank_id = null
+    return
+  }
+  if (form.value.payment_method === 'bank' && authStore.isBankLocked) {
+    form.value.bank_id = authStore.userBankId
+    form.value.treasury_id = null
+    return
+  }
+
   if (!selectedFundId.value) {
     form.value.treasury_id = null
     form.value.bank_id = null
@@ -391,9 +431,13 @@ watch(selectedFundId, syncFundSelection)
 
 const applyDefaultChannelForUser = () => {
   if (form.value.payment_method === 'bank') {
-    selectedFundId.value = authStore.user?.bank_id || banks.value[0]?.id || ''
+    selectedFundId.value = authStore.isBankLocked
+      ? authStore.userBankId
+      : authStore.user?.bank_id || banks.value[0]?.id || ''
   } else {
-    selectedFundId.value = authStore.user?.treasury_id || treasuries.value[0]?.id || ''
+    selectedFundId.value = authStore.isTreasuryLocked
+      ? authStore.userTreasuryId
+      : authStore.user?.treasury_id || treasuries.value[0]?.id || ''
   }
   syncFundSelection()
 }
@@ -416,7 +460,8 @@ watch(
     installmentStore.error = null
     installmentStore.validationErrors = null
 
-    const defaultMethod = authStore.user?.bank_id ? 'bank' : 'cash'
+    const defaultMethod =
+      authStore.isTreasuryLocked && !authStore.isBankLocked ? 'cash' : 'bank'
     form.value = {
       payment_method: defaultMethod,
       treasury_id: null,
@@ -473,8 +518,18 @@ const handleSubmit = async () => {
 
   const payload = {
     payment_method: form.value.payment_method,
-    treasury_id: form.value.payment_method === 'cash' ? form.value.treasury_id : null,
-    bank_id: form.value.payment_method === 'bank' ? form.value.bank_id : null,
+    treasury_id:
+      form.value.payment_method === 'cash'
+        ? authStore.isTreasuryLocked
+          ? authStore.userTreasuryId
+          : form.value.treasury_id
+        : null,
+    bank_id:
+      form.value.payment_method === 'bank'
+        ? authStore.isBankLocked
+          ? authStore.userBankId
+          : form.value.bank_id
+        : null,
     amount: Math.round(Number(form.value.amount || 0) * 100) / 100,
     payment_date: form.value.payment_date,
     distribute_excess: hasExcessAmount.value ? Boolean(form.value.distribute_excess) : false,

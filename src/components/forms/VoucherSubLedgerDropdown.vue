@@ -189,6 +189,7 @@
             <div class="flex flex-col text-right">
               <span>{{ item.name }}</span>
               <span
+                v-if="item.balance !== null && item.balance !== undefined"
                 :class="
                   item.balance < 0
                     ? 'text-rose-600 dark:text-rose-400'
@@ -206,6 +207,9 @@
                         : 'متزن'
                   }})
                 </template>
+              </span>
+              <span v-else class="text-[10px] text-text-muted font-medium mt-0.5">
+                الرصيد مخفي (تحويل فقط)
               </span>
             </div>
             <span
@@ -246,11 +250,13 @@ import { useTreasuryStore } from '@/stores/treasuryStore'
 import { useBankStore } from '@/stores/bankStore'
 import { useSettingStore } from '@/stores/settingStore'
 import { useSalesRepresentativeStore } from '@/stores/salesRepresentativeStore'
+import { useAuthStore } from '@/stores/authStore'
 
 const props = defineProps({
   label: { type: String, default: '' },
   subLedgerType: { type: String, default: '' },
   subLedgerId: { type: [String, Number], default: null },
+  voucherType: { type: String, default: '' },
   accounts: { type: Array, required: true },
   validationErrors: { type: Object, default: null },
 })
@@ -265,6 +271,7 @@ const treasuryStore = useTreasuryStore()
 const bankStore = useBankStore()
 const settingStore = useSettingStore()
 const salesRepStore = useSalesRepresentativeStore()
+const authStore = useAuthStore()
 
 const { suppliers, loading: suppliersLoading } = storeToRefs(supplierStore)
 const { customers, loading: customersLoading } = storeToRefs(customerStore)
@@ -407,7 +414,10 @@ const unifiedSubLedgers = computed(() => {
       type: 'bank',
       account_id: item.account_id,
       name: item.name,
-      balance: item.current_balance ?? 0,
+      balance:
+        item.current_balance === null || item.current_balance === undefined
+          ? null
+          : item.current_balance,
       displayType: 'بنك',
       badgeClass:
         'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-900/50',
@@ -421,7 +431,10 @@ const unifiedSubLedgers = computed(() => {
       type: 'treasury',
       account_id: item.account_id,
       name: item.name,
-      balance: item.current_balance ?? 0,
+      balance:
+        item.current_balance === null || item.current_balance === undefined
+          ? null
+          : item.current_balance,
       displayType: 'خزنة',
       badgeClass:
         'bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/40 dark:text-teal-400 dark:border-teal-900/50',
@@ -449,6 +462,23 @@ const unifiedSubLedgers = computed(() => {
 
 const filteredSubLedgers = computed(() => {
   return unifiedSubLedgers.value.filter((item) => {
+    // منع السحب (سند قبض) من خزنة أو بنك غير مثبت للمستخدم مع بقاء التحويل (سند صرف) متاحاً
+    if (props.voucherType === 'receipt') {
+      if (
+        item.type === 'treasury' &&
+        authStore.isTreasuryLocked &&
+        Number(item.id) !== Number(authStore.userTreasuryId)
+      ) {
+        return false
+      }
+      if (
+        item.type === 'bank' &&
+        authStore.isBankLocked &&
+        Number(item.id) !== Number(authStore.userBankId)
+      ) {
+        return false
+      }
+    }
     const matchesTab =
       activeTab.value === 'all' ||
       (activeTab.value === 'bank_treasury'

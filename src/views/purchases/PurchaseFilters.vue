@@ -104,6 +104,15 @@
       <div class="flex flex-col space-y-1">
         <label class="text-[11px] font-bold text-text-secondary pr-1">المستودع</label>
         <div
+          v-if="authStore.isStoreLocked"
+          class="relative w-full h-11 px-3 bg-surface-ground/75 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none cursor-not-allowed"
+          title="المستودع مثبت لهذا المستخدم ولا يمكن تغييره"
+        >
+          <span class="truncate">{{ lockedStoreName }}</span>
+          <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
+        </div>
+        <div
+          v-else
           class="relative w-full h-11 bg-surface-card border border-surface-border rounded-lg flex items-center transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 shadow-xs"
         >
           <span class="absolute right-3 text-text-muted pointer-events-none z-10">
@@ -197,7 +206,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useCostCenterStore } from '@/stores/costCenterStore'
 import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
 
-defineProps({
+const props = defineProps({
   searchQuery: { type: String, default: '' },
   statusFilter: { type: String, default: '' },
   invoiceTypeFilter: { type: String, default: '' },
@@ -223,6 +232,11 @@ const costCenterStore = useCostCenterStore()
 const showCostCenterFilter = computed(
   () => !authStore.isBranchLocked && costCenterStore.hasActiveLeafCenters,
 )
+
+const lockedStoreName = computed(() => {
+  const matched = props.stores?.find((s) => Number(s.id) === Number(authStore.userStoreId))
+  return matched?.name || authStore.userStore?.name || 'المستودع المثبت للمستخدم'
+})
 
 onMounted(() => {
   if (!authStore.isBranchLocked) {

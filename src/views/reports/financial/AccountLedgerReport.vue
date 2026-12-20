@@ -82,11 +82,20 @@
           </select>
         </div>
 
-        <div v-if="flatCostCenters.length > 0">
+        <div v-if="authStore.isBranchLocked || flatCostCenters.length > 0">
           <label class="block text-xs font-bold text-text-secondary uppercase mb-2">
-            مركز التكلفة (اختياري)
+            مركز التكلفة {{ authStore.isBranchLocked ? '' : '(اختياري)' }}
           </label>
+          <div
+            v-if="authStore.isBranchLocked"
+            class="flex items-center justify-between w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground/75 text-text-primary text-xs font-bold select-none cursor-not-allowed"
+            title="مركز التكلفة مثبت لهذا المستخدم ولا يمكن تغييره"
+          >
+            <span class="truncate">{{ lockedCostCenterName }}</span>
+            <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
+          </div>
           <select
+            v-else
             v-model="filters.cost_center_id"
             class="block w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground text-text-primary focus:border-primary focus:bg-surface-section focus:ring-2 focus:ring-primary/20 text-xs font-bold outline-none transition-all cursor-pointer shadow-sm"
           >
@@ -244,6 +253,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useReportStore } from '@/stores/reportStore'
 import { useCostCenterStore } from '@/stores/costCenterStore'
+import { useAuthStore } from '@/stores/authStore'
 import { storeToRefs } from 'pinia'
 import { formatCurrency } from '@/utils/formatters'
 import { PrinterIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
@@ -257,22 +267,34 @@ const router = useRouter()
 const route = useRoute()
 const reportStore = useReportStore()
 const costCenterStore = useCostCenterStore()
+const authStore = useAuthStore()
 
 const filters = ref({
   account_id: '',
   from_date: '',
   to_date: '',
   fiscal_year_id: '',
-  cost_center_id: '',
+  cost_center_id: authStore.isBranchLocked ? authStore.userCostCenterId : '',
 })
 
 const { accountLedgerList, accountLedgerSummary, accountsList, fiscalYearsList, loading } =
   storeToRefs(reportStore)
 const { flatCostCenters } = storeToRefs(costCenterStore)
 
+const lockedCostCenterName = computed(() => {
+  const matched = flatCostCenters.value?.find(
+    (cc) => Number(cc.id) === Number(authStore.userCostCenterId),
+  )
+  return matched
+    ? `${matched.code ? matched.code + ' - ' : ''}${matched.name}`
+    : authStore.userCostCenter?.name || 'مركز التكلفة المثبت للمستخدم'
+})
+
 const filterGridClass = computed(() => {
   const count =
-    4 + (fiscalYearsList.value.length > 0 ? 1 : 0) + (flatCostCenters.value.length > 0 ? 1 : 0)
+    4 +
+    (fiscalYearsList.value.length > 0 ? 1 : 0) +
+    (authStore.isBranchLocked || flatCostCenters.value.length > 0 ? 1 : 0)
   if (count >= 6) return 'md:grid-cols-6'
   if (count === 5) return 'md:grid-cols-5'
   return 'md:grid-cols-4'
@@ -314,7 +336,11 @@ const handleFetch = () => {
   if (filters.value.from_date) cleanFilters.from_date = filters.value.from_date
   if (filters.value.to_date) cleanFilters.to_date = filters.value.to_date
   if (filters.value.fiscal_year_id) cleanFilters.fiscal_year_id = filters.value.fiscal_year_id
-  if (filters.value.cost_center_id) cleanFilters.cost_center_id = filters.value.cost_center_id
+  if (authStore.isBranchLocked) {
+    cleanFilters.cost_center_id = authStore.userCostCenterId
+  } else if (filters.value.cost_center_id) {
+    cleanFilters.cost_center_id = filters.value.cost_center_id
+  }
 
   reportStore.fetchAccountLedger(cleanFilters)
 }

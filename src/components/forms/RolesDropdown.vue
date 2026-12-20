@@ -1,31 +1,21 @@
 <!-- src/components/forms/RolesDropdown.vue -->
 <template>
-  <div>
-    <label v-if="label" :for="id" class="block text-sm font-bold text-text-secondary mb-1">
-      {{ label }}
-    </label>
-    <select
+  <div class="w-full">
+    <AppDropdown
       :id="id"
-      :value="modelValue"
-      @change="$emit('update:modelValue', $event.target.value)"
+      :label="label"
+      :model-value="modelValue"
+      @update:model-value="$emit('update:modelValue', $event)"
+      :options="availableRoles"
+      option-label="name"
+      option-value="name"
+      :loading="loading"
       :required="required"
-      class="block w-full rounded-md shadow-sm transition-all duration-200 bg-surface-section border border-surface-border text-text-primary focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 text-sm py-2 px-3 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-      :disabled="loading"
-    >
-      <option value="" disabled class="bg-surface-section text-text-muted">اختر دورًا</option>
-      <option v-if="loading" value="" disabled class="bg-surface-section text-text-muted">
-        جاري تحميل الأدوار...
-      </option>
-      <option
-        v-for="role in availableRoles"
-        :key="role.id"
-        :value="role.name"
-        class="bg-surface-section text-text-primary"
-      >
-        {{ role.name }}
-      </option>
-    </select>
-    <p v-if="error" class="text-sm text-danger mt-1">{{ error }}</p>
+      :show-clear="showClear"
+      :variant="variant"
+      :placeholder="placeholder"
+    />
+    <p v-if="error" class="text-xs text-danger mt-1">{{ error }}</p>
   </div>
 </template>
 
@@ -33,12 +23,16 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRoleStore } from '@/stores/roleStore'
 import { storeToRefs } from 'pinia'
+import AppDropdown from '@/components/ui/AppDropdown.vue'
 
 defineProps({
   id: { type: String, required: true },
-  label: { type: String, default: 'الدور' },
+  label: { type: String, default: '' },
   modelValue: { type: String, default: '' },
   required: { type: Boolean, default: false },
+  showClear: { type: Boolean, default: false },
+  variant: { type: String, default: 'default' },
+  placeholder: { type: String, default: 'اختر دوراً...' },
 })
 
 defineEmits(['update:modelValue'])

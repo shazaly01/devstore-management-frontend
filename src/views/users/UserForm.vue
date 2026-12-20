@@ -1,54 +1,82 @@
 <!--src/views/users/UserForm.vue-->
 <template>
-  <form @submit.prevent="handleSubmit" class="space-y-4 text-right font-sans" dir="rtl">
+  <form @submit.prevent="handleSubmit" class="text-right font-sans" dir="rtl">
     <div class="space-y-4">
-      <AppInput
-        id="user-full-name"
-        label="الاسم الكامل"
-        v-model="form.full_name"
-        placeholder="ادخل الاسم الكامل"
-        required
-      />
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <AppInput
-          id="user-username"
-          label="اسم المستخدم"
-          v-model="form.username"
-          placeholder="ادخل اسم المستخدم"
-          required
-        />
-
-        <AppInput
-          id="user-phone"
-          label="رقم الهاتف / واتساب (اختياري)"
-          v-model="form.phone"
-          placeholder="مثال: 249922621110"
-        />
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <RolesDropdown id="user-role" label="الدور" v-model="form.roles[0]" required />
-
-        <AppDropdown
-          id="user-type"
-          label="نوع المستخدم الوظيفي"
-          v-model="form.type"
-          :options="userTypes"
-          option-label="name"
-          option-value="id"
-          placeholder="اختر نوع المستخدم الوظيفي..."
-          :show-clear="false"
-          required
-        />
-      </div>
-
-      <div class="border-t border-surface-border pt-4 mt-4">
-        <h4 class="font-bold text-xs text-text-secondary mb-3">
-          إعدادات الربط الافتراضي ونظام العمل (اختياري)
+      <!-- 1. البيانات الأساسية والصلاحية -->
+      <section class="rounded-xl border border-surface-border/70 bg-surface-ground/35 p-4 space-y-3.5">
+        <h4 class="text-xs font-bold text-primary tracking-wide">
+          البيانات الأساسية والصلاحية
         </h4>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <StoresDropdown id="user-store" label="المخزن الافتراضي" v-model="form.store_id" />
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <AppInput
+            id="user-full-name"
+            label="الاسم الكامل"
+            v-model="form.full_name"
+            placeholder="ادخل الاسم الكامل"
+            required
+          />
+
+          <AppInput
+            id="user-username"
+            label="اسم المستخدم"
+            v-model="form.username"
+            placeholder="مثال: ahmed.ali"
+            dir="ltr"
+            input-class="text-left font-mono"
+            required
+          />
+
+          <AppInput
+            id="user-phone"
+            label="رقم الهاتف / واتساب (اختياري)"
+            v-model="form.phone"
+            placeholder="مثال: 249922621110"
+            dir="ltr"
+            input-class="text-left font-mono"
+          />
+
+          <RolesDropdown
+            id="user-role"
+            label="الدور"
+            v-model="form.roles[0]"
+            placeholder="اختر دوراً..."
+            required
+          />
+
+          <div class="md:col-span-2">
+            <AppDropdown
+              id="user-type"
+              label="نوع المستخدم الوظيفي"
+              v-model="form.type"
+              :options="userTypes"
+              option-label="name"
+              option-value="id"
+              placeholder="اختر نوع المستخدم الوظيفي..."
+              :show-clear="false"
+              required
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. إعدادات الربط الافتراضي -->
+      <section class="rounded-xl border border-surface-border/70 bg-surface-ground/35 p-4 space-y-3.5">
+        <h4 class="text-xs font-bold text-primary tracking-wide">
+          إعدادات الربط الافتراضي ونطاق الصلاحية (اختياري)
+        </h4>
+        <p class="text-[11px] text-text-muted leading-relaxed -mt-2">
+          ترك أي حقل فارغاً يمنح المستخدم صلاحية مفتوحة للاختيار والتعامل مع جميع السجلات، بينما
+          تحديد قيمة له يُقيّد المستخدم بالعمل عليها فقط (مع السماح بالتحويل المالي لخزنة أو بنك آخر
+          دون الاطلاع على رصيده أو كشف حسابه).
+        </p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <StoresDropdown
+            id="user-store"
+            label="المخزن الافتراضي"
+            v-model="form.store_id"
+          />
 
           <TreasuriesDropdown
             id="user-treasury"
@@ -56,62 +84,65 @@
             v-model="form.treasury_id"
           />
 
-          <BanksDropdown id="user-bank" label="البنك الافتراضي" v-model="form.bank_id" />
+          <BanksDropdown
+            id="user-bank"
+            label="البنك الافتراضي"
+            v-model="form.bank_id"
+          />
 
           <CostCentersDropdown
             id="user-cost-center"
-            label="مركز التكلفة / الفرع (اتركه فارغاً للمدير العام)"
+            label="مركز التكلفة / الفرع"
             v-model="form.cost_center_id"
-            placeholder="عام / كل الفروع (مدير أو محاسب عام)"
+            placeholder="عام / كل الفروع (مدير أو محاسب)"
           />
 
           <div v-if="settingStore.isRepresentativesEnabled" class="md:col-span-2">
-            <label
-              for="user-sales-rep"
-              class="block text-sm font-medium text-text-secondary mb-1"
-            >
-              مندوب المبيعات المرتبط (اختياري)
-            </label>
             <SalesRepresentativesDropdown
               id="user-sales-rep"
+              label="مندوب المبيعات المرتبط (اختياري)"
               v-model="form.sales_representative_id"
               placeholder="بدون ربط بمندوب مبيعات..."
             />
           </div>
         </div>
 
-        <!-- خيار تفعيل الرقابة المخزنية والتحقق من الكميات -->
-        <div class="mt-4 pt-3 border-t border-surface-border/60">
-          <label class="flex items-center space-x-3 space-x-reverse cursor-pointer select-none">
-            <input
-              type="checkbox"
-              id="user-stock-control"
-              v-model="form.stock_control"
-              class="w-4 h-4 rounded border-surface-border bg-surface-ground text-primary focus:ring-primary/20 cursor-pointer"
-            />
-            <div class="flex flex-col pr-2">
-              <span class="text-sm font-bold text-text-primary">
-                تفعيل الرقابة على المخزون (التحكم بالمخزون)
-              </span>
-              <span class="text-xs text-text-muted mt-0.5">
-                عند التفعيل، لن يتمكن المستخدم من إتمام عمليات البيع إذا كان رصيد الصنف غير كافٍ أو
-                مصفراً في المخزن.
-              </span>
-            </div>
-          </label>
-        </div>
-      </div>
+        <!-- خيار تفعيل الرقابة المخزنية -->
+        <label
+          for="user-stock-control"
+          class="flex items-start gap-3 p-3 rounded-lg border border-surface-border/70 bg-surface-section/60 hover:border-primary/40 transition-colors cursor-pointer select-none"
+        >
+          <input
+            type="checkbox"
+            id="user-stock-control"
+            v-model="form.stock_control"
+            class="mt-0.5 w-4 h-4 rounded border-surface-border bg-surface-ground text-primary accent-primary focus:ring-primary/20 cursor-pointer shrink-0"
+          />
+          <div class="flex flex-col">
+            <span class="text-xs font-bold text-text-primary">
+              تفعيل الرقابة على المخزون (التحكم بالمخزون)
+            </span>
+            <span class="text-[11px] text-text-muted mt-0.5 leading-relaxed">
+              عند التفعيل، لن يتمكن المستخدم من إتمام عمليات البيع إذا كان رصيد الصنف غير كافٍ أو
+              مصفراً في المخزن.
+            </span>
+          </div>
+        </label>
+      </section>
 
-      <div class="border-t border-surface-border pt-4 mt-4">
-        <h4 class="font-bold text-xs text-text-secondary mb-2">
+      <!-- 3. كلمة المرور -->
+      <section class="rounded-xl border border-surface-border/70 bg-surface-ground/35 p-4 space-y-3.5">
+        <h4 class="text-xs font-bold text-primary tracking-wide">
           {{ form.id ? 'تغيير كلمة المرور (اختياري)' : 'كلمة المرور' }}
         </h4>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <AppInput
             id="user-password"
             label="كلمة المرور"
             type="password"
             v-model="form.password"
+            placeholder="••••••••"
             :required="!form.id"
             autocomplete="new-password"
           />
@@ -120,15 +151,17 @@
             label="تأكيد كلمة المرور"
             type="password"
             v-model="form.password_confirmation"
+            placeholder="••••••••"
             :required="!form.id || !!form.password"
             autocomplete="new-password"
           />
         </div>
-      </div>
+      </section>
     </div>
 
+    <!-- شريط الأزرار الثابت أسفل النافذة -->
     <div
-      class="mt-8 flex justify-end space-x-3 space-x-reverse pt-3 border-t border-surface-border"
+      class="sticky -bottom-5 -mx-6 mt-5 px-6 py-3.5 bg-surface-section border-t border-surface-border flex justify-end gap-3 z-10"
     >
       <AppButton type="button" variant="secondary" @click="$emit('cancel')" :disabled="isSaving">
         تراجع
@@ -136,7 +169,7 @@
 
       <AppButton type="submit" :disabled="isSaving">
         <span v-if="isSaving">جاري الحفظ...</span>
-        <span v-else>حفظ</span>
+        <span v-else>{{ form.id ? 'حفظ التعديلات' : 'حفظ المستخدم' }}</span>
       </AppButton>
     </div>
   </form>

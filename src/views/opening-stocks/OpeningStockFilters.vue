@@ -46,7 +46,8 @@
           </span>
           <select
             v-model="storeFilter"
-            class="block w-full h-full pr-10 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer"
+            :disabled="authStore.isStoreLocked"
+            class="block w-full h-full pr-10 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <option value="" class="bg-surface-section text-text-primary">
               كل المستودعات المعتمدة
@@ -68,6 +69,9 @@
 </template>
 
 <script setup>
+import { useAuthStore } from '@/stores/authStore'
+
+const authStore = useAuthStore()
 const search = defineModel('searchQuery', { type: String, default: '' })
 const storeFilter = defineModel('storeFilter', { type: [String, Number], default: '' })
 

@@ -2,6 +2,7 @@
   <div>
     <AppDropdown
       :id="id"
+      :label="label"
       :model-value="modelValue"
       @update:model-value="$emit('update:modelValue', $event)"
       :options="filteredOptions"
@@ -25,7 +26,7 @@ import AppDropdown from '@/components/ui/AppDropdown.vue'
 
 const props = defineProps({
   id: { type: String, required: true },
-  label: { type: String, default: 'مندوب المبيعات' },
+  label: { type: String, default: '' },
   modelValue: { type: [String, Number], default: null },
   required: { type: Boolean, default: false },
   showClear: { type: Boolean, default: true },

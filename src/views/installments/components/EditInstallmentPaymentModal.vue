@@ -260,6 +260,23 @@
               <span class="text-danger">*</span>
             </label>
             <div
+              v-if="form.payment_method === 'cash' && authStore.isTreasuryLocked"
+              class="relative w-full h-9 px-3 bg-surface-ground/75 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none cursor-not-allowed"
+              title="الخزينة مثبتة لهذا المستخدم ولا يمكن تغييرها"
+            >
+              <span class="truncate">{{ lockedTreasuryName }}</span>
+              <span class="text-[10px] text-text-muted font-medium shrink-0">مثبتة للمستخدم</span>
+            </div>
+            <div
+              v-else-if="form.payment_method === 'bank' && authStore.isBankLocked"
+              class="relative w-full h-9 px-3 bg-surface-ground/75 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none cursor-not-allowed"
+              title="الحساب البنكي مثبت لهذا المستخدم ولا يمكن تغييره"
+            >
+              <span class="truncate">{{ lockedBankName }}</span>
+              <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
+            </div>
+            <div
+              v-else
               class="relative w-full h-9 bg-surface-ground border border-surface-border rounded-lg flex items-center px-1 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 overflow-hidden"
             >
               <TreasuriesDropdown
@@ -420,7 +437,34 @@ const formatDateOnly = (dateStr) => {
   return String(dateStr).split(' ')[0]
 }
 
+const lockedTreasuryName = computed(() => {
+  if (!authStore.userTreasuryId) return 'الخزينة المثبتة للمستخدم'
+  const matched = treasuries.value.find((t) => Number(t.id) === Number(authStore.userTreasuryId))
+  return matched?.name || authStore.userTreasury?.name || 'الخزينة المثبتة للمستخدم'
+})
+
+const lockedBankName = computed(() => {
+  if (!authStore.userBankId) return 'البنك المثبت للمستخدم'
+  const matched = banks.value.find((b) => Number(b.id) === Number(authStore.userBankId))
+  return matched?.name || authStore.userBank?.name || 'البنك المثبت للمستخدم'
+})
+
 const syncFundChannel = () => {
+  if (form.value.payment_method === 'cash' && authStore.isTreasuryLocked) {
+    const target = treasuries.value.find((t) => Number(t.id) === Number(authStore.userTreasuryId))
+    form.value.treasury_id = authStore.userTreasuryId
+    form.value.bank_id = null
+    if (target) form.value.fund_account_id = target.account_id
+    return
+  }
+  if (form.value.payment_method === 'bank' && authStore.isBankLocked) {
+    const target = banks.value.find((b) => Number(b.id) === Number(authStore.userBankId))
+    form.value.bank_id = authStore.userBankId
+    form.value.treasury_id = null
+    if (target) form.value.fund_account_id = target.account_id
+    return
+  }
+
   if (!selectedFundId.value) {
     form.value.treasury_id = null
     form.value.bank_id = null
@@ -453,9 +497,13 @@ watch(selectedFundId, syncFundChannel)
 const handlePaymentMethodChange = () => {
   selectedFundId.value = ''
   if (form.value.payment_method === 'bank') {
-    selectedFundId.value = authStore.user?.bank_id || banks.value[0]?.id || ''
+    selectedFundId.value = authStore.isBankLocked
+      ? authStore.userBankId
+      : authStore.user?.bank_id || banks.value[0]?.id || ''
   } else {
-    selectedFundId.value = authStore.user?.treasury_id || treasuries.value[0]?.id || ''
+    selectedFundId.value = authStore.isTreasuryLocked
+      ? authStore.userTreasuryId
+      : authStore.user?.treasury_id || treasuries.value[0]?.id || ''
   }
   syncFundChannel()
 }
@@ -489,8 +537,12 @@ const loadVoucherData = async () => {
 
     selectedFundId.value =
       data.payment_method === 'cash'
-        ? data.treasury_id || data.fund_account_id || ''
-        : data.bank_id || data.fund_account_id || ''
+        ? authStore.isTreasuryLocked
+          ? authStore.userTreasuryId
+          : data.treasury_id || data.fund_account_id || ''
+        : authStore.isBankLocked
+          ? authStore.userBankId
+          : data.bank_id || data.fund_account_id || ''
 
     syncFundChannel()
   } catch (err) {

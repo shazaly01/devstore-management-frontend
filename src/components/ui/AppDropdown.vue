@@ -28,10 +28,10 @@
       :pt="{
         root: ({ state }) => ({
           class: [
-            'w-full inline-flex relative cursor-pointer select-none items-center h-full',
+            'w-full inline-flex relative cursor-pointer select-none items-center',
             props.variant === 'sales'
-              ? 'bg-transparent border-0 shadow-none outline-none ring-0'
-              : 'bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 shadow-inner transition-all duration-200 rounded-md hover:border-primary/50',
+              ? 'h-full bg-transparent border-0 shadow-none outline-none ring-0'
+              : 'h-[38px] bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 shadow-inner transition-all duration-200 rounded-md hover:border-primary/50',
             state.focused && props.variant !== 'sales'
               ? 'bg-surface-section border-primary ring-2 ring-primary/20 shadow-sm outline-none'
               : '',
@@ -40,9 +40,9 @@
         }),
         input: {
           class: [
-            'w-full bg-transparent border-0 focus:outline-none transition-colors',
+            'w-full bg-transparent border-0 focus:outline-none transition-colors truncate',
             hasValue ? 'font-bold text-text-primary' : 'font-normal text-text-muted/60',
-            props.variant === 'sales' ? 'p-0 pr-1 text-xs' : 'py-2 px-3 text-sm',
+            props.variant === 'sales' ? 'p-0 pr-1 text-xs' : 'py-2 px-3 text-sm leading-5',
           ],
         },
         trigger: {

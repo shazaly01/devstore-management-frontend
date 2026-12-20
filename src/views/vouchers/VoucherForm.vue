@@ -114,7 +114,27 @@
               />
             </svg>
           </span>
-          <div class="w-full h-full pr-8 pl-1 flex items-center">
+          <div
+            v-if="form.payment_method === 'cash' && authStore.isTreasuryLocked"
+            class="w-full h-full pr-8 pl-2 flex items-center justify-between bg-surface-ground/75 select-none cursor-not-allowed"
+            title="الخزينة مثبتة لهذا المستخدم ولا يمكن تغييرها"
+          >
+            <span class="text-xs font-bold text-text-primary truncate">{{
+              lockedTreasuryName
+            }}</span>
+            <span class="text-[10px] text-text-muted font-medium shrink-0">مثبتة للمستخدم</span>
+          </div>
+          <div
+            v-else-if="form.payment_method === 'bank' && authStore.isBankLocked"
+            class="w-full h-full pr-8 pl-2 flex items-center justify-between bg-surface-ground/75 select-none cursor-not-allowed"
+            title="الحساب البنكي مثبت لهذا المستخدم ولا يمكن تغييره"
+          >
+            <span class="text-xs font-bold text-text-primary truncate">{{
+              lockedBankName
+            }}</span>
+            <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
+          </div>
+          <div v-else class="w-full h-full pr-8 pl-1 flex items-center">
             <TreasuriesDropdown
               v-if="form.payment_method === 'cash'"
               id="fund-treasury-id"
@@ -146,6 +166,7 @@
         v-model:subLedgerType="form.sub_ledger_type"
         v-model:subLedgerId="form.sub_ledger_id"
         v-model:accountId="form.account_id"
+        :voucher-type="form.voucher_type"
         :label="targetAccountLabel"
         :accounts="accounts"
         :validationErrors="validationErrors"
@@ -444,8 +465,28 @@ const targetAccountLabel = computed(() => {
   return form.value.voucher_type === 'payment' ? 'إلى حساب *' : 'من حساب *'
 })
 
+const lockedTreasuryName = computed(() => {
+  if (!authStore.userTreasuryId) return 'الخزينة المثبتة للمستخدم'
+  const matched = treasuries.value.find((t) => Number(t.id) === Number(authStore.userTreasuryId))
+  return matched?.name || authStore.userTreasury?.name || 'الخزينة المثبتة للمستخدم'
+})
+
+const lockedBankName = computed(() => {
+  if (!authStore.userBankId) return 'البنك المثبت للمستخدم'
+  const matched = banks.value.find((b) => Number(b.id) === Number(authStore.userBankId))
+  return matched?.name || authStore.userBank?.name || 'البنك المثبت للمستخدم'
+})
+
+const resolveDefaultPaymentMethod = () =>
+  authStore.isTreasuryLocked && !authStore.isBankLocked ? 'cash' : 'bank'
+
 const createFreshForm = () => {
   const today = new Date().toISOString().split('T')[0]
+  const defaultMethod = resolveDefaultPaymentMethod()
+  const defaultTreasuryId =
+    defaultMethod === 'cash' && authStore.isTreasuryLocked ? authStore.userTreasuryId : null
+  const defaultBankId =
+    defaultMethod === 'bank' && authStore.isBankLocked ? authStore.userBankId : null
   return {
     id: null,
     voucher_type: 'payment',
@@ -454,10 +495,10 @@ const createFreshForm = () => {
     sales_representative_id: null,
     sub_ledger_type: '',
     sub_ledger_id: null,
-    payment_method: 'cash',
-    fund_account_id: '',
-    treasury_id: null,
-    bank_id: null,
+    payment_method: defaultMethod,
+    fund_account_id: defaultTreasuryId || defaultBankId || '',
+    treasury_id: defaultTreasuryId,
+    bank_id: defaultBankId,
     amount: '',
     voucher_date: today,
     notes: '',
@@ -601,11 +642,25 @@ watch(
         formattedDate = newData.voucher_date.split(' ')[0]
       }
 
+      const resolvedPaymentMethod = newData.payment_method || resolveDefaultPaymentMethod()
       let fundAccountId = newData.fund_account_id || ''
-      if (newData.payment_method === 'cash' && newData.treasury_id) {
-        fundAccountId = newData.treasury_id
-      } else if (newData.payment_method === 'bank' && newData.bank_id) {
-        fundAccountId = newData.bank_id
+      let resolvedTreasuryId = newData.treasury_id || null
+      let resolvedBankId = newData.bank_id || null
+
+      if (resolvedPaymentMethod === 'cash') {
+        if (authStore.isTreasuryLocked) {
+          resolvedTreasuryId = authStore.userTreasuryId
+          fundAccountId = authStore.userTreasuryId
+        } else if (newData.treasury_id) {
+          fundAccountId = newData.treasury_id
+        }
+      } else if (resolvedPaymentMethod === 'bank') {
+        if (authStore.isBankLocked) {
+          resolvedBankId = authStore.userBankId
+          fundAccountId = authStore.userBankId
+        } else if (newData.bank_id) {
+          fundAccountId = newData.bank_id
+        }
       }
 
       const hasLinkedPayments =
@@ -623,10 +678,10 @@ watch(
         sales_representative_id: newData.sales_representative_id || null,
         sub_ledger_type: newData.sub_ledger_type || '',
         sub_ledger_id: newData.sub_ledger_id || null,
-        payment_method: newData.payment_method || 'cash',
+        payment_method: resolvedPaymentMethod,
         fund_account_id: fundAccountId,
-        treasury_id: newData.treasury_id || null,
-        bank_id: newData.bank_id || null,
+        treasury_id: resolvedTreasuryId,
+        bank_id: resolvedBankId,
         amount: newData.amount !== undefined ? newData.amount : '',
         voucher_date: formattedDate || createFreshForm().voucher_date,
         notes: newData.notes || '',
@@ -640,6 +695,18 @@ watch(
 )
 
 const handlePaymentMethodChange = () => {
+  if (form.value.payment_method === 'cash' && authStore.isTreasuryLocked) {
+    form.value.fund_account_id = authStore.userTreasuryId
+    form.value.treasury_id = authStore.userTreasuryId
+    form.value.bank_id = null
+    return
+  }
+  if (form.value.payment_method === 'bank' && authStore.isBankLocked) {
+    form.value.fund_account_id = authStore.userBankId
+    form.value.bank_id = authStore.userBankId
+    form.value.treasury_id = null
+    return
+  }
   form.value.fund_account_id = ''
   form.value.treasury_id = null
   form.value.bank_id = null
@@ -656,13 +723,25 @@ const handleSubmit = () => {
   }
 
   if (form.value.payment_method === 'cash') {
+    const resolvedTreasuryId = authStore.isTreasuryLocked
+      ? authStore.userTreasuryId
+      : form.value.fund_account_id
+    submissionData.treasury_id = authStore.isTreasuryLocked
+      ? authStore.userTreasuryId
+      : submissionData.treasury_id
     const target = treasuries.value.find(
-      (t) => t.id == form.value.fund_account_id || t.account_id == form.value.fund_account_id,
+      (t) => t.id == resolvedTreasuryId || t.account_id == resolvedTreasuryId,
     )
     if (target) submissionData.fund_account_id = target.account_id
   } else if (form.value.payment_method === 'bank') {
+    const resolvedBankId = authStore.isBankLocked
+      ? authStore.userBankId
+      : form.value.fund_account_id
+    submissionData.bank_id = authStore.isBankLocked
+      ? authStore.userBankId
+      : submissionData.bank_id
     const target = banks.value.find(
-      (b) => b.id == form.value.fund_account_id || b.account_id == form.value.fund_account_id,
+      (b) => b.id == resolvedBankId || b.account_id == resolvedBankId,
     )
     if (target) submissionData.fund_account_id = target.account_id
   }

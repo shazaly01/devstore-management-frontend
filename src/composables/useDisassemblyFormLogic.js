@@ -346,7 +346,7 @@ export function useDisassemblyFormLogic() {
 
         form.value = {
           disassembly_date: cur.disassembly_date,
-          store_id: cur.store_id,
+          store_id: authStore.isStoreLocked ? authStore.userStoreId : cur.store_id,
           source_item_id: cur.source_item_id,
           source_item_unit_id: cur.source_item_unit_id,
           source_quantity: Number(cur.source_quantity),
@@ -381,7 +381,9 @@ export function useDisassemblyFormLogic() {
         }
       }
     } else {
-      if (authStore.user?.store_id) {
+      if (authStore.isStoreLocked) {
+        form.value.store_id = authStore.userStoreId
+      } else if (authStore.user?.store_id) {
         form.value.store_id = authStore.user.store_id
       }
       items.value = [createEmptyRow()]
@@ -418,6 +420,7 @@ export function useDisassemblyFormLogic() {
 
     const payload = {
       ...form.value,
+      store_id: authStore.isStoreLocked ? authStore.userStoreId : form.value.store_id,
       source_quantity: Number(form.value.source_quantity),
       source_unit_cost: Number(form.value.source_unit_cost || 0),
       source_total_cost: Number(form.value.source_total_cost || 0),

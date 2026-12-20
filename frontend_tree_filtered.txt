@@ -13,12 +13,14 @@
 │   ├── [DIR] forms
 │   │   ├── BanksDropdown.vue
 │   │   ├── CategoriesDropdown.vue
+│   │   ├── CostCentersDropdown.vue
 │   │   ├── CustomersDropdown.vue
 │   │   ├── DesignersDropdown.vue
 │   │   ├── ExpensesDropdown.vue
 │   │   ├── ItemsDropdown.vue
 │   │   ├── PermissionsChecklist.vue
 │   │   ├── RolesDropdown.vue
+│   │   ├── SalesRepresentativesDropdown.vue
 │   │   ├── StoresDropdown.vue
 │   │   ├── SuppliersDropdown.vue
 │   │   ├── TreasuriesDropdown.vue
@@ -75,6 +77,7 @@
 │   ├── useCrud.js
 │   ├── useDisassemblyFormLogic.js
 │   ├── useDynamicDetails.js
+│   ├── useOpeningStockFormLogic.js
 │   ├── usePurchaseFormLogic.js
 │   ├── useSaleFormLogic.js
 │   ├── useStockAdjustmentFormLogic.js
@@ -91,6 +94,7 @@
 │   ├── backupService.js
 │   ├── bankService.js
 │   ├── categoryService.js
+│   ├── costCenterService.js
 │   ├── currencyService.js
 │   ├── customerService.js
 │   ├── dashboardService.js
@@ -112,6 +116,7 @@
 │   ├── reportsService.js
 │   ├── roleService.js
 │   ├── saleService.js
+│   ├── salesRepresentativeService.js
 │   ├── settingService.js
 │   ├── stockAdjustmentService.js
 │   ├── storeService.js
@@ -127,6 +132,7 @@
 │   ├── backupStore.js
 │   ├── bankStore.js
 │   ├── categoryStore.js
+│   ├── costCenterStore.js
 │   ├── currencyStore.js
 │   ├── customerStore.js
 │   ├── dashboardStore.js
@@ -145,6 +151,7 @@
 │   ├── purchaseStore.js
 │   ├── reportStore.js
 │   ├── roleStore.js
+│   ├── salesRepresentativeStore.js
 │   ├── saleStore.js
 │   ├── settingStore.js
 │   ├── stockAdjustmentStore.js
@@ -187,6 +194,12 @@
 │   │   ├── CategoriesTable.vue
 │   │   ├── CategoryForm.vue
 │   │   ├── CategoryModal.vue
+│   ├── [DIR] cost-centers
+│   │   ├── CostCenterForm.vue
+│   │   ├── CostCenterModal.vue
+│   │   ├── CostCenterNode.vue
+│   │   ├── CostCentersList.vue
+│   │   ├── CostCentersTree.vue
 │   ├── [DIR] customers
 │   │   ├── CustomerForm.vue
 │   │   ├── CustomerModal.vue
@@ -259,7 +272,14 @@
 │   │   ├── JournalEntryForm.vue
 │   ├── LoginView.vue
 │   ├── [DIR] opening-stocks
+│   │   ├── [DIR] components
+│   │   │   ├── OpeningStockFooter.vue
+│   │   │   ├── OpeningStockHeader.vue
+│   │   │   ├── OpeningStockItemsTable.vue
+│   │   ├── OpeningStockFilters.vue
+│   │   ├── OpeningStockForm.vue
 │   │   ├── OpeningStocksList.vue
+│   │   ├── OpeningStockTable.vue
 │   ├── PlaceholderView.vue
 │   ├── [DIR] pricing
 │   │   ├── [DIR] components
@@ -306,14 +326,17 @@
 │   │   ├── [DIR] financial
 │   │   │   ├── AccountLedgerReport.vue
 │   │   │   ├── BalanceSheetReport.vue
+│   │   │   ├── CashFlowReport.vue
 │   │   │   ├── [DIR] components
 │   │   │   │   ├── SourceDocumentModal.vue
 │   │   │   │   ├── SubLedgerFilterCard.vue
 │   │   │   │   ├── SubLedgerSummaryCards.vue
 │   │   │   │   ├── useSubLedgerInfrastructure.js
 │   │   │   ├── IncomeStatementReport.vue
+│   │   │   ├── ProfitAndLossReport.vue
 │   │   │   ├── SubLedgerPrint.vue
 │   │   │   ├── SubLedgerReport.vue
+│   │   │   ├── SubLedgerSummaryReport.vue
 │   │   │   ├── TrialBalanceReport.vue
 │   │   ├── IncomeStatementReport.vue
 │   │   ├── [DIR] inventory
@@ -326,6 +349,7 @@
 │   │   ├── PrintSummary.vue
 │   │   ├── [DIR] sales
 │   │   │   ├── ItemSalesReport.vue
+│   │   │   ├── SalesRepresentativesReport.vue
 │   │   ├── StationReport.vue
 │   │   ├── StockCardReport.vue
 │   │   ├── StockValuationReport.vue
@@ -344,6 +368,8 @@
 │   │   │   ├── SaleInstallmentsPanel.vue
 │   │   │   ├── SaleItemsTable.vue
 │   │   │   ├── SalePreviewModal.vue
+│   │   │   ├── SaleQuickCatalog.vue
+│   │   │   ├── SaleThermalReceipt.vue
 │   │   ├── [DIR] headers
 │   │   │   ├── HeaderCenteredLogo.vue
 │   │   │   ├── HeaderFullBanner.vue
@@ -356,6 +382,13 @@
 │   │   ├── SalesList.vue
 │   │   ├── SaleTable.vue
 │   │   ├── TechnicianSaleForm.vue
+│   ├── [DIR] sales-representatives
+│   │   ├── SalesRepresentativeDetailsModal.vue
+│   │   ├── SalesRepresentativeForm.vue
+│   │   ├── SalesRepresentativeModal.vue
+│   │   ├── SalesRepresentativesFilter.vue
+│   │   ├── SalesRepresentativesList.vue
+│   │   ├── SalesRepresentativesTable.vue
 │   ├── [DIR] settings
 │   │   ├── BackupsList.vue
 │   │   ├── [DIR] components

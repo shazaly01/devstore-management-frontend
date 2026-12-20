@@ -7,6 +7,7 @@ import { useTreasuryStore } from '@/stores/treasuryStore'
 import { useUserStore } from '@/stores/userStore'
 import { useSettingStore } from '@/stores/settingStore'
 import { useSalesRepresentativeStore } from '@/stores/salesRepresentativeStore'
+import { useAuthStore } from '@/stores/authStore'
 import reportsService from '@/services/reportsService'
 
 export function useSubLedgerInfrastructure() {
@@ -17,6 +18,7 @@ export function useSubLedgerInfrastructure() {
   const userStore = useUserStore()
   const settingStore = useSettingStore()
   const salesRepStore = useSalesRepresentativeStore()
+  const authStore = useAuthStore()
 
   const { customers, loading: customersLoading } = storeToRefs(customerStore)
   const { suppliers, loading: suppliersLoading } = storeToRefs(supplierStore)
@@ -101,6 +103,9 @@ export function useSubLedgerInfrastructure() {
     })
 
     banks.value.forEach((item) => {
+      if (authStore.isBankLocked && Number(item.id) !== Number(authStore.userBankId)) {
+        return
+      }
       list.push({
         composite_key: `bank:${item.id}`,
         id: item.id,
@@ -112,6 +117,9 @@ export function useSubLedgerInfrastructure() {
     })
 
     treasuries.value.forEach((item) => {
+      if (authStore.isTreasuryLocked && Number(item.id) !== Number(authStore.userTreasuryId)) {
+        return
+      }
       list.push({
         composite_key: `treasury:${item.id}`,
         id: item.id,

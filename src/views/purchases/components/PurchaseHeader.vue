@@ -70,12 +70,23 @@
               />
             </svg>
           </span>
-          <div class="w-full h-full pr-8 pl-1 flex items-center">
+          <div
+            v-if="authStore.isStoreLocked"
+            class="w-full h-full pr-8 pl-2 flex items-center justify-between bg-surface-ground/75 select-none cursor-not-allowed"
+            title="المخزن مثبت لهذا المستخدم ولا يمكن تغييره"
+          >
+            <span class="text-xs font-bold text-text-primary truncate">{{
+              selectedStoreName || 'المخزن المثبت للمستخدم'
+            }}</span>
+            <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
+          </div>
+          <div v-else class="w-full h-full pr-8 pl-1 flex items-center">
             <StoresDropdown
               id="purchase-store-id"
               v-model="formData.store_id"
               variant="sales"
               label=""
+              :disabled="isReadOnly"
               class="w-full bg-transparent header-embedded-dropdown"
             />
           </div>
@@ -105,12 +116,23 @@
               />
             </svg>
           </span>
-          <div class="w-full h-full pr-8 pl-1 flex items-center">
+          <div
+            v-if="authStore.isTreasuryLocked"
+            class="w-full h-full pr-8 pl-2 flex items-center justify-between bg-surface-ground/75 select-none cursor-not-allowed"
+            title="الخزينة مثبتة لهذا المستخدم ولا يمكن تغييرها"
+          >
+            <span class="text-xs font-bold text-text-primary truncate">{{
+              selectedTreasuryName || 'الخزينة المثبتة للمستخدم'
+            }}</span>
+            <span class="text-[10px] text-text-muted font-medium shrink-0">مثبتة للمستخدم</span>
+          </div>
+          <div v-else class="w-full h-full pr-8 pl-1 flex items-center">
             <TreasuriesDropdown
               id="purchase-treasury-id"
               v-model="formData.treasury_id"
               variant="sales"
               label=""
+              :disabled="isReadOnly"
               class="w-full bg-transparent header-embedded-dropdown"
             />
           </div>
@@ -134,12 +156,23 @@
               />
             </svg>
           </span>
-          <div class="w-full h-full pr-8 pl-1 flex items-center">
+          <div
+            v-if="authStore.isBankLocked"
+            class="w-full h-full pr-8 pl-2 flex items-center justify-between bg-surface-ground/75 select-none cursor-not-allowed"
+            title="الحساب البنكي مثبت لهذا المستخدم ولا يمكن تغييره"
+          >
+            <span class="text-xs font-bold text-text-primary truncate">{{
+              selectedBankName || 'البنك المثبت للمستخدم'
+            }}</span>
+            <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
+          </div>
+          <div v-else class="w-full h-full pr-8 pl-1 flex items-center">
             <BanksDropdown
               id="purchase-bank-id"
               v-model="formData.bank_id"
               variant="sales"
               label=""
+              :disabled="isReadOnly"
               class="w-full bg-transparent header-embedded-dropdown"
             />
           </div>
@@ -581,8 +614,10 @@
 </template>
 
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useStoreStore } from '@/stores/storeStore'
+import { useTreasuryStore } from '@/stores/treasuryStore'
+import { useBankStore } from '@/stores/bankStore'
 import { useSupplierStore } from '@/stores/supplierStore'
 import { usePurchaseStore } from '@/stores/purchaseStore'
 import { useCurrencyStore } from '@/stores/currencyStore'
@@ -605,6 +640,8 @@ const props = defineProps({
 const emit = defineEmits(['load-parent-items'])
 
 const storeStore = useStoreStore()
+const treasuryStore = useTreasuryStore()
+const bankStore = useBankStore()
 const supplierStore = useSupplierStore()
 const purchaseStore = usePurchaseStore()
 const currencyStore = useCurrencyStore()
@@ -612,6 +649,27 @@ const authStore = useAuthStore()
 const costCenterStore = useCostCenterStore()
 
 const originalInvoices = ref([])
+
+const selectedStoreName = computed(() => {
+  const id = authStore.isStoreLocked ? authStore.userStoreId : formData.value.store_id
+  if (!id) return ''
+  const found = storeStore.stores?.find((s) => Number(s.id) === Number(id))
+  return found?.name || (authStore.isStoreLocked ? authStore.userStore?.name || '' : '')
+})
+
+const selectedTreasuryName = computed(() => {
+  const id = authStore.isTreasuryLocked ? authStore.userTreasuryId : formData.value.treasury_id
+  if (!id) return ''
+  const found = treasuryStore.treasuries?.find((t) => Number(t.id) === Number(id))
+  return found?.name || (authStore.isTreasuryLocked ? authStore.userTreasury?.name || '' : '')
+})
+
+const selectedBankName = computed(() => {
+  const id = authStore.isBankLocked ? authStore.userBankId : formData.value.bank_id
+  if (!id) return ''
+  const found = bankStore.banks?.find((b) => Number(b.id) === Number(id))
+  return found?.name || (authStore.isBankLocked ? authStore.userBank?.name || '' : '')
+})
 
 const handleCurrencyChange = () => {
   if (!formData.value.currency_id) {
@@ -660,11 +718,18 @@ const getFieldError = (path) => {
 }
 
 onMounted(async () => {
-  await Promise.all([
+  const tasks = [
     storeStore.fetchStores(1, { is_active: 1 }),
     supplierStore.fetchSuppliers(1, { is_active: 1 }),
     currencyStore.fetchCurrencies(),
-  ])
+  ]
+  if (authStore.isTreasuryLocked && !authStore.userTreasury?.name && !treasuryStore.treasuries?.length) {
+    tasks.push(treasuryStore.fetchTreasuries(1, { per_page: 1000 }).catch(() => []))
+  }
+  if (authStore.isBankLocked && !authStore.userBank?.name && !bankStore.banks?.length) {
+    tasks.push(bankStore.fetchBanks(1, { per_page: 1000 }).catch(() => []))
+  }
+  await Promise.all(tasks)
 
   if (formData.value.invoice_type === 'return' && formData.value.supplier_id) {
     await loadOriginalInvoices()

@@ -96,9 +96,9 @@ const canCreatePurchase = computed(() => {
 const searchQuery = ref('')
 const statusFilter = ref('')
 const invoiceTypeFilter = ref('')
-const storeFilter = ref('')
+const storeFilter = ref(authStore.isStoreLocked ? authStore.userStoreId : '')
 const supplierFilter = ref('')
-const costCenterFilter = ref(null)
+const costCenterFilter = ref(authStore.isBranchLocked ? authStore.userCostCenterId : null)
 let searchTimeout = null
 
 // محرك الفلترة النصية الذكي مع Debounce لنصف ثانية منعاً لإرهاق الخادم

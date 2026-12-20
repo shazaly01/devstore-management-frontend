@@ -97,6 +97,10 @@ const isModalOpen = ref(false)
 const selectedBank = ref(null)
 
 const openBankModal = (bank = null) => {
+  if (bank && authStore.isBankLocked && Number(bank.id) !== Number(authStore.userBankId)) {
+    toast.warning('هذا البنك خارج نطاق صلاحياتك (مسموح بالتحويل إليه فقط دون تعديله).')
+    return
+  }
   if (bank && !authStore.can('bank.update')) {
     toast.error('ليس لديك الصلاحية الكافية لتعديل بيانات هذا البنك.')
     return

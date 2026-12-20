@@ -5,6 +5,7 @@ import { useStockAdjustmentStore } from '@/stores/stockAdjustmentStore'
 import { useStoreStore } from '@/stores/storeStore'
 import { useItemStore } from '@/stores/itemStore'
 import { useSettingStore } from '@/stores/settingStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useDynamicDetails } from '@/composables/useDynamicDetails'
 import { useToast } from 'vue-toastification'
 
@@ -107,6 +108,7 @@ export function useStockAdjustmentFormLogic() {
   const storeStore = useStoreStore()
   const itemStore = useItemStore()
   const settingStore = useSettingStore()
+  const authStore = useAuthStore()
 
   const isEdit = computed(() => !!route.params.id)
   const isHydrating = ref(false)
@@ -983,7 +985,7 @@ export function useStockAdjustmentFormLogic() {
         originalAdjustmentBatchMeta.value = metaMap
 
         form.value = {
-          store_id: cur.store_id,
+          store_id: authStore.isStoreLocked ? authStore.userStoreId : cur.store_id,
           adjustment_date: cur.adjustment_date.substr(0, 10),
           notes: cur.notes || '',
         }
@@ -1057,6 +1059,9 @@ export function useStockAdjustmentFormLogic() {
       }
       isHydrating.value = false
     } else {
+      if (authStore.isStoreLocked) {
+        form.value.store_id = authStore.userStoreId
+      }
       if (items.value.length === 0) {
         triggerAddNewEmptyLine()
       }
@@ -1186,6 +1191,7 @@ export function useStockAdjustmentFormLogic() {
 
     const finalPayload = {
       ...form.value,
+      store_id: authStore.isStoreLocked ? authStore.userStoreId : form.value.store_id,
       items: dynamicItemsPayload,
     }
 

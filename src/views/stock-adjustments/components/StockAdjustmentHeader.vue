@@ -25,7 +25,7 @@
 
           <select
             v-model="formData.store_id"
-            :disabled="isEdit"
+            :disabled="isEdit || authStore.isStoreLocked"
             class="block w-full h-full pr-8 pl-8 bg-transparent text-text-primary focus:outline-none text-xs font-bold appearance-none cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             <option value="" class="bg-surface-section text-text-muted">
@@ -91,6 +91,7 @@
 <script setup>
 import { onMounted } from 'vue'
 import { useStoreStore } from '@/stores/storeStore'
+import { useAuthStore } from '@/stores/authStore'
 
 const formData = defineModel({ type: Object, required: true })
 
@@ -100,6 +101,7 @@ const props = defineProps({
 })
 
 const storeStore = useStoreStore()
+const authStore = useAuthStore()
 
 const getFieldError = (path) => {
   if (!props.validationErrors) return null

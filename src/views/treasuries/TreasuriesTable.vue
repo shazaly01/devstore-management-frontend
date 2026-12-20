@@ -35,12 +35,20 @@
         <div class="flex flex-col justify-center min-w-[120px] text-right" dir="rtl">
           <span class="text-xs text-text-muted mb-0.5">الرصيد الحالي:</span>
           <span
+            v-if="item.current_balance === null || item.current_balance === undefined"
+            class="text-xs font-medium text-text-muted"
+            title="الرصيد مخفي خارج نطاق صلاحياتك"
+          >
+            مخفي
+          </span>
+          <span
+            v-else
             :class="[
               'font-bold text-sm font-mono',
               item.current_balance >= 0 ? 'text-success' : 'text-danger',
             ]"
           >
-            {{ formatCurrency(item.current_balance || 0) }}
+            {{ formatCurrency(item.current_balance) }}
           </span>
         </div>
       </template>
@@ -59,7 +67,7 @@
         <div class="flex items-center justify-end space-x-1 space-x-reverse" @click.stop>
           <!-- تعديل الخزنة -->
           <button
-            v-if="authStore.can('treasury.update')"
+            v-if="authStore.can('treasury.update') && (!authStore.isTreasuryLocked || Number(item.id) === Number(authStore.userTreasuryId))"
             @click="$emit('edit-treasury', item)"
             class="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
             title="تعديل الخزنة"
@@ -76,7 +84,7 @@
 
           <!-- حذف الخزنة -->
           <button
-            v-if="authStore.can('treasury.delete')"
+            v-if="authStore.can('treasury.delete') && (!authStore.isTreasuryLocked || Number(item.id) === Number(authStore.userTreasuryId))"
             @click="$emit('delete-treasury', item)"
             class="p-1.5 text-danger hover:bg-danger/10 rounded-lg transition-colors cursor-pointer"
             title="حذف الخزنة"

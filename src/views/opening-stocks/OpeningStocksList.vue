@@ -65,7 +65,7 @@ const authStore = useAuthStore()
 const { openingStocks, loading, pagination } = storeToRefs(openingStockStore)
 
 const searchQuery = ref('')
-const storeFilter = ref('')
+const storeFilter = ref(authStore.isStoreLocked ? authStore.userStoreId : '')
 let searchTimeout = null
 
 const onSearch = () => {

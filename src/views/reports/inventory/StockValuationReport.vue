@@ -30,7 +30,16 @@
           <label class="block text-xs font-bold text-text-secondary uppercase mb-2">
             تصفية حسب المستودع
           </label>
+          <div
+            v-if="authStore.isStoreLocked"
+            class="flex items-center justify-between w-full h-10 px-3 border border-surface-border rounded-lg bg-surface-ground/75 text-text-primary text-xs font-bold select-none cursor-not-allowed"
+            title="المستودع مثبت لهذا المستخدم ولا يمكن تغييره"
+          >
+            <span class="truncate">{{ lockedStoreName }}</span>
+            <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
+          </div>
           <AppDropdown
+            v-else
             id="filter-store-id"
             v-model="storeId"
             :options="storesList"
@@ -119,9 +128,10 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportStore } from '@/stores/reportStore'
+import { useAuthStore } from '@/stores/authStore'
 import { storeToRefs } from 'pinia'
 import { formatCurrency } from '@/utils/formatters'
 import { PrinterIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
@@ -133,10 +143,16 @@ import AppDropdown from '@/components/ui/AppDropdown.vue'
 
 const router = useRouter()
 const reportStore = useReportStore()
+const authStore = useAuthStore()
 
-const storeId = ref('')
+const storeId = ref(authStore.isStoreLocked ? authStore.userStoreId : '')
 
 const { stockValuationList, stockValuationSummary, storesList, loading } = storeToRefs(reportStore)
+
+const lockedStoreName = computed(() => {
+  const matched = storesList.value?.find((s) => Number(s.id) === Number(authStore.userStoreId))
+  return matched?.name || authStore.userStore?.name || 'المستودع المثبت للمستخدم'
+})
 
 const tableHeaders = [
   { key: 'item_id', label: 'كود الصنف' },
@@ -148,7 +164,9 @@ const tableHeaders = [
 ]
 
 const handleFetch = () => {
-  reportStore.fetchStockValuation({ store_id: storeId.value })
+  reportStore.fetchStockValuation({
+    store_id: authStore.isStoreLocked ? authStore.userStoreId : storeId.value,
+  })
 }
 
 const handlePrint = () => {

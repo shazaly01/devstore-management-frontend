@@ -96,6 +96,14 @@ const isModalOpen = ref(false)
 const selectedTreasury = ref(null)
 
 const openTreasuryModal = (treasury = null) => {
+  if (
+    treasury &&
+    authStore.isTreasuryLocked &&
+    Number(treasury.id) !== Number(authStore.userTreasuryId)
+  ) {
+    toast.warning('هذه الخزنة خارج نطاق صلاحياتك (مسموح بالتحويل إليها فقط دون تعديلها).')
+    return
+  }
   if (treasury && !authStore.can('treasury.update')) {
     toast.error('عذراً، لا تمتلك الصلاحيات المطلوبة لتعديل بيانات هذه الخزنة.')
     return

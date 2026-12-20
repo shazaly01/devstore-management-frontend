@@ -5,6 +5,7 @@ import { useOpeningStockStore } from '@/stores/openingStockStore'
 import { useStoreStore } from '@/stores/storeStore'
 import { useItemStore } from '@/stores/itemStore'
 import { useSettingStore } from '@/stores/settingStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useDynamicDetails } from '@/composables/useDynamicDetails'
 import { useToast } from 'vue-toastification'
 
@@ -94,6 +95,7 @@ export function useOpeningStockFormLogic() {
   const storeStore = useStoreStore()
   const itemStore = useItemStore()
   const settingStore = useSettingStore()
+  const authStore = useAuthStore()
 
   const isEdit = computed(() => !!route.params.id)
   const isHydrating = ref(false)
@@ -393,7 +395,7 @@ export function useOpeningStockFormLogic() {
         const cur = openingStockStore.currentOpeningStock
 
         form.value = {
-          store_id: cur.store_id,
+          store_id: authStore.isStoreLocked ? authStore.userStoreId : cur.store_id,
           opening_date: cur.opening_date ? String(cur.opening_date).substring(0, 10) : getLocalTodayDate(),
           notes: cur.notes || '',
         }
@@ -445,6 +447,8 @@ export function useOpeningStockFormLogic() {
         }
       }
       isHydrating.value = false
+    } else if (authStore.isStoreLocked) {
+      form.value.store_id = authStore.userStoreId
     }
 
     if (items.value.length === 0) {
@@ -558,7 +562,7 @@ export function useOpeningStockFormLogic() {
       })
 
     const finalPayload = {
-      store_id: Number(form.value.store_id),
+      store_id: authStore.isStoreLocked ? authStore.userStoreId : Number(form.value.store_id),
       opening_date: form.value.opening_date,
       notes: form.value.notes || null,
       items: payloadItems,

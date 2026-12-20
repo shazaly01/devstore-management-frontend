@@ -103,7 +103,12 @@
             <label for="filter-store-id" class="block text-sm font-medium mb-1 text-text-secondary">
               المستودع / الفرع
             </label>
-            <StoresDropdown id="filter-store-id" v-model="filters.store_id" />
+            <StoresDropdown
+              id="filter-store-id"
+              v-model="filters.store_id"
+              :disabled="authStore.isStoreLocked"
+              :show-clear="!authStore.isStoreLocked"
+            />
           </div>
 
           <div>
@@ -272,6 +277,7 @@
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useReportStore } from '@/stores/reportStore'
+import { useAuthStore } from '@/stores/authStore'
 import { storeToRefs } from 'pinia'
 import { formatCurrency } from '@/utils/formatters'
 import { ArrowPathIcon, XMarkIcon } from '@heroicons/vue/24/outline'
@@ -288,6 +294,7 @@ import StoresDropdown from '@/components/forms/StoresDropdown.vue'
 import CategoriesDropdown from '@/components/forms/CategoriesDropdown.vue'
 
 const reportStore = useReportStore()
+const authStore = useAuthStore()
 
 const {
   itemSalesList,
@@ -313,7 +320,7 @@ const filters = ref({
   search: '',
   category_id: '',
   item_type: '',
-  store_id: '',
+  store_id: authStore.isStoreLocked ? authStore.userStoreId : '',
   from_date: getTodayLocalDate(),
   to_date: getTodayLocalDate(),
 })
@@ -343,7 +350,10 @@ const tableHeaders = [
 ]
 
 const handleFetch = () => {
-  reportStore.fetchItemSalesReport({ ...filters.value })
+  reportStore.fetchItemSalesReport({
+    ...filters.value,
+    ...(authStore.isStoreLocked ? { store_id: authStore.userStoreId } : {}),
+  })
 }
 
 const handleItemSearch = (search) => {
@@ -365,7 +375,7 @@ const handleResetFilters = () => {
     search: '',
     category_id: '',
     item_type: '',
-    store_id: '',
+    store_id: authStore.isStoreLocked ? authStore.userStoreId : '',
     from_date: today,
     to_date: today,
   }

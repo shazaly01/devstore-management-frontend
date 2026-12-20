@@ -49,12 +49,20 @@
         <div class="flex flex-col justify-center min-w-[120px] text-right" dir="rtl">
           <span class="text-xs text-text-muted mb-0.5">الرصيد الفعلي:</span>
           <span
+            v-if="item.current_balance === null || item.current_balance === undefined"
+            class="text-xs font-medium text-text-muted"
+            title="الرصيد مخفي خارج نطاق صلاحياتك"
+          >
+            مخفي
+          </span>
+          <span
+            v-else
             :class="[
               'font-bold text-sm font-mono',
               item.current_balance >= 0 ? 'text-success' : 'text-danger',
             ]"
           >
-            {{ formatCurrency(item.current_balance || 0) }}
+            {{ formatCurrency(item.current_balance) }}
           </span>
         </div>
       </template>
@@ -70,7 +78,7 @@
       <template #cell-actions="{ item }">
         <div class="flex items-center justify-end space-x-1 space-x-reverse" @click.stop>
           <button
-            v-if="authStore.can('bank.update')"
+            v-if="authStore.can('bank.update') && (!authStore.isBankLocked || Number(item.id) === Number(authStore.userBankId))"
             @click="$emit('edit-bank', item)"
             class="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
             title="تعديل البنك"
@@ -86,7 +94,7 @@
           </button>
 
           <button
-            v-if="authStore.can('bank.delete')"
+            v-if="authStore.can('bank.delete') && (!authStore.isBankLocked || Number(item.id) === Number(authStore.userBankId))"
             @click="$emit('delete-bank', item)"
             class="p-1.5 text-danger hover:bg-danger/10 rounded-lg transition-colors cursor-pointer"
             title="حذف البنك"

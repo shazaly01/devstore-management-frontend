@@ -43,6 +43,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useStockAdjustmentStore } from '@/stores/stockAdjustmentStore'
 import { useStoreStore } from '@/stores/storeStore'
+import { useAuthStore } from '@/stores/authStore'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
 
@@ -56,12 +57,13 @@ const toast = useToast()
 
 const stockAdjustmentStore = useStockAdjustmentStore()
 const storeStore = useStoreStore()
+const authStore = useAuthStore()
 
 // المزامنة الصارمة مع أسماء حقول الحالة (State) في الـ Store الصريح
 const { stockAdjustments, loading, pagination } = storeToRefs(stockAdjustmentStore)
 
 const searchQuery = ref('')
-const storeFilter = ref('')
+const storeFilter = ref(authStore.isStoreLocked ? authStore.userStoreId : '')
 let searchTimeout = null
 
 // محرك البحث الذكي المؤجل (Debounced Search) لتخفيف العبء على السيرفر

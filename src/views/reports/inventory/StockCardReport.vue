@@ -52,6 +52,15 @@
           <div class="flex flex-col space-y-1">
             <label class="text-[11px] font-bold text-text-secondary pr-1">المستودع</label>
             <div
+              v-if="authStore.isStoreLocked"
+              class="relative w-full h-11 px-3 bg-surface-ground/75 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none cursor-not-allowed shadow-sm"
+              title="المستودع مثبت لهذا المستخدم ولا يمكن تغييره"
+            >
+              <span class="truncate">{{ lockedStoreName }}</span>
+              <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
+            </div>
+            <div
+              v-else
               class="relative w-full h-11 bg-surface-ground border border-surface-border rounded-lg flex items-center transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 shadow-sm"
             >
               <span class="absolute right-3 text-text-muted pointer-events-none z-10">
@@ -238,9 +247,10 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportStore } from '@/stores/reportStore'
+import { useAuthStore } from '@/stores/authStore'
 import { storeToRefs } from 'pinia'
 import { formatCurrency } from '@/utils/formatters'
 import { PrinterIcon } from '@heroicons/vue/24/outline'
@@ -254,6 +264,7 @@ import SmartSearchGrid from '@/components/ui/SmartSearchGrid.vue'
 
 const router = useRouter()
 const reportStore = useReportStore()
+const authStore = useAuthStore()
 
 const {
   stockCardList,
@@ -265,9 +276,14 @@ const {
   loading,
 } = storeToRefs(reportStore)
 
+const lockedStoreName = computed(() => {
+  const matched = storesList.value?.find((s) => Number(s.id) === Number(authStore.userStoreId))
+  return matched?.name || authStore.userStore?.name || 'المستودع المثبت للمستخدم'
+})
+
 const filters = ref({
   item_id: '',
-  store_id: '',
+  store_id: authStore.isStoreLocked ? authStore.userStoreId : '',
   from_date: '',
   to_date: '',
 })
@@ -308,7 +324,10 @@ watch(
   ],
   ([itemId]) => {
     if (!itemId) return
-    reportStore.fetchStockCard({ ...filters.value })
+    reportStore.fetchStockCard({
+      ...filters.value,
+      ...(authStore.isStoreLocked ? { store_id: authStore.userStoreId } : {}),
+    })
   },
 )
 

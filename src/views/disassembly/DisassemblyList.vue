@@ -51,6 +51,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDisassemblyStore } from '@/stores/disassemblyStore'
 import { useStoreStore } from '@/stores/storeStore'
+import { useAuthStore } from '@/stores/authStore'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
 
@@ -64,11 +65,12 @@ const toast = useToast()
 
 const disassemblyStore = useDisassemblyStore()
 const storeStore = useStoreStore()
+const authStore = useAuthStore()
 
 const { disassemblies, loading, pagination } = storeToRefs(disassemblyStore)
 
 const searchQuery = ref('')
-const storeFilter = ref('')
+const storeFilter = ref(authStore.isStoreLocked ? authStore.userStoreId : '')
 const fromDateFilter = ref('')
 const toDateFilter = ref('')
 let searchTimeout = null

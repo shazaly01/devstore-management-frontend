@@ -40,8 +40,9 @@
             <label class="block text-sm font-medium text-gray-300 mb-1">المخزن / المستودع *</label>
             <select
               v-model="form.store_id"
+              :disabled="authStore.isStoreLocked"
               required
-              class="block w-full rounded-md shadow-sm px-3 bg-[#25272e] border border-[#383b45] text-white text-sm focus:outline-none focus:border-[#e05e2b] focus:ring-1 focus:ring-[#e05e2b] h-[38px]"
+              class="block w-full rounded-md shadow-sm px-3 bg-[#25272e] border border-[#383b45] text-white text-sm focus:outline-none focus:border-[#e05e2b] focus:ring-1 focus:ring-[#e05e2b] h-[38px] disabled:opacity-65 disabled:cursor-not-allowed"
             >
               <option value="" disabled>اختر المخزن المستهدف...</option>
               <option v-for="store in stores" :key="store.id" :value="store.id">
@@ -400,8 +401,10 @@ onMounted(async () => {
     await storeStore.fetchStores(1, { per_page: 100 })
     await consumptionStore.fetchConsumptions(1)
 
-    // تفعيل الاختيار التلقائي لأول مستودع متاح لتغذية الدرج فوراً تلافياً للخطوات الزائدة للفنيين
-    if (stores.value.length > 0) {
+    // تثبيت المخزن للمستخدم المقيد أو اختيار أول مخزن متاح تلقائياً
+    if (authStore.isStoreLocked) {
+      form.value.store_id = authStore.userStoreId
+    } else if (stores.value.length > 0) {
       form.value.store_id = stores.value[0].id
     }
   } catch {
@@ -439,7 +442,11 @@ const handleSubmit = async () => {
   }
 
   try {
-    await consumptionStore.createConsumption(form.value)
+    const payload = {
+      ...form.value,
+      store_id: authStore.isStoreLocked ? authStore.userStoreId : form.value.store_id,
+    }
+    await consumptionStore.createConsumption(payload)
     toast.success('تمت الحركة، وجرى تحديث الأرصدة وعكس القيود التلقائية دفترياً.')
 
     const currentStoreId = form.value.store_id

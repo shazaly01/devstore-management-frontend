@@ -19,6 +19,15 @@
           <label class="text-[11px] font-bold text-text-secondary shrink-0">المستودع:</label>
           <div class="w-56 flex flex-col">
             <div
+              v-if="authStore.isStoreLocked"
+              class="relative w-full h-8 px-2.5 bg-surface-ground/75 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none cursor-not-allowed"
+              title="المستودع مثبت لهذا المستخدم ولا يمكن تغييره"
+            >
+              <span class="truncate">{{ lockedStoreName }}</span>
+              <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
+            </div>
+            <div
+              v-else
               class="relative w-full h-8 bg-surface-card border border-surface-border rounded-lg flex items-center transition-all hover:border-primary/60 focus-within:border-primary shadow-xs"
             >
               <span class="absolute right-2 text-text-muted pointer-events-none z-10">
@@ -335,6 +344,8 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import StoresDropdown from '@/components/forms/StoresDropdown.vue'
 import { useItemStore } from '@/stores/itemStore'
+import { useAuthStore } from '@/stores/authStore'
+import { useStoreStore } from '@/stores/storeStore'
 
 const formData = defineModel({ type: Object, required: true })
 
@@ -345,6 +356,13 @@ const props = defineProps({
 })
 
 const itemStore = useItemStore()
+const authStore = useAuthStore()
+const storeStore = useStoreStore()
+
+const lockedStoreName = computed(() => {
+  const matched = storeStore.stores?.find((s) => Number(s.id) === Number(authStore.userStoreId))
+  return matched?.name || authStore.userStore?.name || 'المستودع المثبت للمستخدم'
+})
 
 const formatSmartNumber = (value) => {
   if (value === null || value === undefined || value === '') return '0'

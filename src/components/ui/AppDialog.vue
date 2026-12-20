@@ -21,22 +21,27 @@
         leave-from-class="opacity-100 scale-100"
         leave-to-class="opacity-0 scale-95"
       >
-        <div v-if="modelValue" class="w-full" :class="sizeClass">
-          <AppCard>
-            <div class="flex justify-between items-center mb-4 border-b border-surface-border pb-2">
-              <h3 class="text-xl font-bold text-text-primary">{{ title }}</h3>
-              <button
-                @click="close"
-                type="button"
-                class="text-text-muted hover:text-text-primary text-2xl leading-none transition-colors duration-150 cursor-pointer"
-              >
-                &times;
-              </button>
-            </div>
-            <div>
-              <slot />
-            </div>
-          </AppCard>
+        <div
+          v-if="modelValue"
+          class="w-full max-h-[90vh] flex flex-col bg-surface-section rounded-xl border border-surface-border shadow-2xl overflow-hidden transition-colors duration-200"
+          :class="sizeClass"
+        >
+          <div
+            class="flex justify-between items-center px-6 py-4 border-b border-surface-border shrink-0 bg-surface-section"
+          >
+            <h3 class="text-lg font-bold text-text-primary">{{ title }}</h3>
+            <button
+              @click="close"
+              type="button"
+              class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-ground text-2xl leading-none transition-colors duration-150 cursor-pointer"
+              aria-label="إغلاق"
+            >
+              &times;
+            </button>
+          </div>
+          <div class="px-6 py-5 overflow-y-auto flex-1 min-h-0 custom-scrollbar">
+            <slot />
+          </div>
         </div>
       </Transition>
     </div>
@@ -44,8 +49,6 @@
 </template>
 
 <script setup>
-import AppCard from './AppCard.vue'
-
 defineProps({
   modelValue: { type: Boolean, default: false },
   title: { type: String, required: true },
@@ -58,3 +61,19 @@ const close = () => {
   emit('update:modelValue', false)
 }
 </script>
+
+<style scoped>
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgb(var(--color-surface-border));
+  border-radius: 20px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: rgb(var(--color-text-muted));
+}
+</style>

@@ -17,6 +17,8 @@
             id="filter-store-id"
             label="تصفية حسب المخزن"
             v-model="filters.store_id"
+            :disabled="authStore.isStoreLocked"
+            :show-clear="!authStore.isStoreLocked"
           />
         </div>
 
@@ -155,6 +157,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useReportStore } from '@/stores/reportStore'
+import { useAuthStore } from '@/stores/authStore'
 import { storeToRefs } from 'pinia'
 import { PrinterIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
 
@@ -166,9 +169,10 @@ import CategoriesDropdown from '@/components/forms/CategoriesDropdown.vue'
 
 const router = useRouter()
 const reportStore = useReportStore()
+const authStore = useAuthStore()
 
 const filters = ref({
-  store_id: '',
+  store_id: authStore.isStoreLocked ? authStore.userStoreId : '',
   category_id: '',
 })
 
@@ -204,7 +208,9 @@ const tableHeaders = [
 
 const handleRefresh = () => {
   const cleanedFilters = {}
-  if (filters.value.store_id) {
+  if (authStore.isStoreLocked) {
+    cleanedFilters.store_id = authStore.userStoreId
+  } else if (filters.value.store_id) {
     cleanedFilters.store_id = filters.value.store_id
   }
   if (filters.value.category_id) {

@@ -65,6 +65,15 @@
       <div class="flex flex-col space-y-1">
         <label class="text-[11px] font-bold text-text-secondary pr-1">مخزن الصرف</label>
         <div
+          v-if="authStore.isStoreLocked"
+          class="relative w-full h-11 px-3 bg-surface-ground/75 border border-surface-border rounded-lg flex items-center justify-between text-xs font-bold text-text-primary select-none cursor-not-allowed"
+          title="المخزن مثبت لهذا المستخدم ولا يمكن تغييره"
+        >
+          <span class="truncate">{{ lockedStoreName }}</span>
+          <span class="text-[10px] text-text-muted font-medium shrink-0">مثبت للمستخدم</span>
+        </div>
+        <div
+          v-else
           class="relative w-full h-11 bg-surface-card border border-surface-border rounded-lg flex items-center transition-all duration-200 hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 shadow-xs"
         >
           <span class="absolute right-3 text-text-muted pointer-events-none z-10">
@@ -262,15 +271,22 @@
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/authStore'
 import { useCostCenterStore } from '@/stores/costCenterStore'
+import { useStoreStore } from '@/stores/storeStore'
 import StoresDropdown from '@/components/forms/StoresDropdown.vue'
 import CustomersDropdown from '@/components/forms/CustomersDropdown.vue'
 import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
 
 const authStore = useAuthStore()
 const costCenterStore = useCostCenterStore()
+const storeStore = useStoreStore()
+
+const lockedStoreName = computed(() => {
+  const matched = storeStore.stores?.find((s) => Number(s.id) === Number(authStore.userStoreId))
+  return matched?.name || authStore.userStore?.name || 'المخزن المثبت للمستخدم'
+})
 
 const search = defineModel('searchQuery', { type: String, default: '' })
 const statusFilter = defineModel('statusFilter', { type: String, default: '' })
