@@ -18,6 +18,8 @@ const ItemsList = () => import('@/views/items/ItemsList.vue')
 const CustomersList = () => import('@/views/customers/CustomersList.vue')
 const SalesRepresentativesList = () =>
   import('@/views/sales-representatives/SalesRepresentativesList.vue')
+const EmployeesList = () => import('@/views/employees/EmployeesList.vue')
+const PayrollRun = () => import('@/views/employees/PayrollRun.vue')
 const SuppliersList = () => import('@/views/suppliers/SuppliersList.vue')
 
 // --- 2. مسارات موديول المحاسبة والمالية ---
@@ -187,6 +189,18 @@ const routes = [
           permission: 'sales_representative.view',
           requiresSetting: 'sales_enable_representatives',
         },
+      },
+      {
+        path: 'employees',
+        name: 'EmployeesList',
+        component: EmployeesList,
+        meta: { permission: 'employee.view' },
+      },
+      {
+        path: 'employees/payroll',
+        name: 'PayrollRun',
+        component: PayrollRun,
+        meta: { permission: 'employee.payroll' },
       },
       {
         path: 'suppliers',

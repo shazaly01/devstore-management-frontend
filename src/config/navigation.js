@@ -157,6 +157,16 @@ export const navigationConfig = [
         requiresSetting: 'sales_enable_representatives',
       },
       {
+        name: 'الموظفون',
+        routeName: 'EmployeesList',
+        permission: 'employee.view',
+      },
+      {
+        name: 'ترحيل وصرف الرواتب',
+        routeName: 'PayrollRun',
+        permission: 'employee.payroll',
+      },
+      {
         name: 'إدارة الموردين',
         routeName: 'SuppliersList',
         permission: 'supplier.view',

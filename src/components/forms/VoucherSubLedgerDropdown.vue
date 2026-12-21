@@ -30,6 +30,15 @@
                   : 'متزن'
             }})
           </template>
+          <template v-else-if="normalizedSubLedgerType === 'employee'">
+            ({{
+              Number(currentSelectedBalance) > 0
+                ? 'له'
+                : Number(currentSelectedBalance) < 0
+                  ? 'عليه - سلفة'
+                  : 'مسدد'
+            }})
+          </template>
         </span>
       </div>
     </div>
@@ -157,6 +166,18 @@
           المصممون
         </button>
         <button
+          type="button"
+          @click="activeTab = 'employee'"
+          :class="[
+            'flex-1 text-[11px] py-1.5 px-1 rounded-md font-bold transition-all text-center cursor-pointer',
+            activeTab === 'employee'
+              ? 'bg-primary text-white shadow-sm'
+              : 'text-text-secondary hover:text-text-primary hover:bg-surface-section',
+          ]"
+        >
+          الموظفون
+        </button>
+        <button
           v-if="settingStore.isRepresentativesEnabled"
           type="button"
           @click="activeTab = 'sales_representative'"
@@ -213,7 +234,7 @@
                 class="text-[10px] font-bold mt-0.5"
               >
                 الرصيد: {{ Number(item.balance).toLocaleString() }} جنيه
-                <template v-if="item.type === 'sales_representative'">
+                <template v-if="item.type === 'sales_representative' || item.type === 'employee'">
                   ({{
                     Number(item.balance) > 0
                       ? 'مستحق له'
@@ -265,6 +286,7 @@ import { useTreasuryStore } from '@/stores/treasuryStore'
 import { useBankStore } from '@/stores/bankStore'
 import { useSettingStore } from '@/stores/settingStore'
 import { useSalesRepresentativeStore } from '@/stores/salesRepresentativeStore'
+import { useEmployeeStore } from '@/stores/employeeStore'
 import { useAuthStore } from '@/stores/authStore'
 
 const props = defineProps({
@@ -287,6 +309,7 @@ const treasuryStore = useTreasuryStore()
 const bankStore = useBankStore()
 const settingStore = useSettingStore()
 const salesRepStore = useSalesRepresentativeStore()
+const employeeStore = useEmployeeStore()
 const authStore = useAuthStore()
 
 const { suppliers, loading: suppliersLoading } = storeToRefs(supplierStore)
@@ -296,6 +319,7 @@ const { users: designers, loading: designersLoading } = storeToRefs(userStore)
 const { banks, loading: banksLoading } = storeToRefs(bankStore)
 const { treasuries, loading: treasuriesLoading } = storeToRefs(treasuryStore)
 const { salesRepresentatives, loading: salesRepsLoading } = storeToRefs(salesRepStore)
+const { activeEmployees, activeLoading: employeesLoading } = storeToRefs(employeeStore)
 
 const isDropdownOpen = ref(false)
 const activeTab = ref('all')
@@ -315,7 +339,8 @@ const isDataLoading = computed(() => {
     designersLoading.value ||
     banksLoading.value ||
     treasuriesLoading.value ||
-    salesRepsLoading.value
+    salesRepsLoading.value ||
+    employeesLoading.value
   )
 })
 
@@ -341,6 +366,9 @@ onMounted(async () => {
     if (treasuries.value.length === 0)
       promises.push(treasuryStore.fetchTreasuries(1, { per_page: 1000 }))
     if (banks.value.length === 0) promises.push(bankStore.fetchBanks(1, { per_page: 1000 }))
+    if (activeEmployees.value.length === 0 && authStore.can('employee.view')) {
+      promises.push(employeeStore.fetchActiveEmployees())
+    }
     const hasMissingTargetRep =
       normalizedSubLedgerType.value === 'sales_representative' &&
       props.subLedgerId &&
@@ -473,6 +501,19 @@ const unifiedSubLedgers = computed(() => {
     })
   }
 
+  activeEmployees.value.forEach((item) => {
+    list.push({
+      composite_key: `employee:${item.id}`,
+      id: item.id,
+      type: 'employee',
+      account_id: item.account_id,
+      name: item.name,
+      balance: item.current_balance ?? 0,
+      displayType: 'موظف',
+      badgeClass: 'bg-info/10 text-info border-info/30',
+    })
+  })
+
   return list
 })
 
@@ -577,6 +618,13 @@ watch(
       !salesRepresentatives.value.some((r) => Number(r.id) === Number(newId))
     ) {
       await salesRepStore.fetchSalesRepresentatives(1, { per_page: 100 }).catch(() => [])
+    }
+    if (
+      newType === 'employee' &&
+      newId &&
+      !activeEmployees.value.some((e) => Number(e.id) === Number(newId))
+    ) {
+      await employeeStore.fetchActiveEmployees()
     }
     syncSelectedLedgerName()
   },

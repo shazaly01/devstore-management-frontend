@@ -95,6 +95,7 @@
               :accounts="accounts"
               :validation-errors="validationErrors"
               :is-type-disabled="isTypeDisabled"
+              :balance-context="balanceContext"
               @submit="handleFormSubmit"
               @cancel="close"
             />
@@ -133,6 +134,10 @@ const props = defineProps({
   isTypeDisabled: {
     type: Boolean,
     default: false,
+  },
+  balanceContext: {
+    type: Object,
+    default: null,
   },
 })
 

@@ -426,6 +426,14 @@
         <p v-if="validationErrors?.amount" class="text-danger text-[10px] font-bold mt-1 pr-0.5">
           {{ validationErrors.amount[0] }}
         </p>
+        <!-- تلميح فوري بأثر السند على رصيد الطرف (اختياري، مثل الموظف: له / عليه) -->
+        <p
+          v-if="balanceHint"
+          class="text-[11px] font-bold mt-1.5 pr-0.5"
+          :class="balanceHint.tone"
+        >
+          {{ balanceHint.text }}
+        </p>
       </div>
 
       <!-- البيان والشرح التفصيلي -->
@@ -535,9 +543,31 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  // سياق رصيد الطرف لعرض أثر السند فوراً: { current_balance } حيث الموجب = له والسالب = عليه
+  balanceContext: {
+    type: Object,
+    default: null,
+  },
 })
 
 const emit = defineEmits(['submit', 'cancel'])
+
+const balanceHint = computed(() => {
+  if (!props.balanceContext) return null
+  const amount = Math.max(0, Number(form.value.amount || 0))
+  if (!amount) return null
+
+  const current = Number(props.balanceContext.current_balance || 0)
+  const after =
+    Math.round((form.value.voucher_type === 'receipt' ? current + amount : current - amount) * 100) /
+    100
+
+  if (after > 0) return { text: `سيتبقى له ${formatCurrency(after)}`, tone: 'text-success' }
+  if (after < 0) {
+    return { text: `سيصبح عليه ${formatCurrency(Math.abs(after))} (سلفة)`, tone: 'text-warning' }
+  }
+  return { text: 'سيصبح الحساب مسدداً بالكامل', tone: 'text-info' }
+})
 
 const treasuryStore = useTreasuryStore()
 const bankStore = useBankStore()
