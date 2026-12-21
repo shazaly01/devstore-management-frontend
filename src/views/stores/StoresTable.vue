@@ -10,9 +10,14 @@
     >
       <template #cell-store_info="{ item }">
         <div class="flex flex-col gap-1 py-1 text-right" dir="rtl">
-          <span class="font-bold text-text-primary text-base leading-tight">
-            {{ item.name }}
-          </span>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-bold text-text-primary text-base leading-tight">
+              {{ item.name }}
+            </span>
+            <AppBadge v-if="item.wholesale_only" variant="warning" size="xs" pill>
+              جملة فقط
+            </AppBadge>
+          </div>
           <div v-if="item.location" class="flex items-center gap-1 text-xs text-text-muted mt-0.5">
             <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path

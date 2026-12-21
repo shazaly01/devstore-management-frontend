@@ -41,12 +41,13 @@
             </span>
           </div>
           <p class="text-[11px] text-text-secondary mt-1">
-            الوحدة الصغرى: <span class="font-bold">{{ item.base_unit_name || '-' }}</span>
+            {{ isWholesaleItem ? 'وحدة الجملة:' : 'الوحدة الصغرى:' }}
+            <span class="font-bold">{{ displayUnitName || '-' }}</span>
             <template v-if="!(mode === 'stock_adjustment' && isBlindCount)">
               <span class="mx-2 text-text-muted">|</span>
               الرصيد الدفتري الحالي:
               <span class="font-mono font-bold text-text-primary">
-                {{ formatQty(item.current_stock ?? 0) }} {{ item.base_unit_name }}
+                {{ displayStockLabel }}
               </span>
             </template>
             <template v-else>
@@ -81,7 +82,7 @@
           class="p-3 rounded-xl bg-warning/10 border border-warning/40 text-xs text-warning flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
         >
           <span class="font-bold">
-            هذا الصنف لديه رصيد حالي ({{ formatQty(item.current_stock) }} {{ item.base_unit_name }})؛
+            هذا الصنف لديه رصيد حالي ({{ displayStockLabel }})؛
             بضاعة أول المدة ستُضاف فوقه.
           </span>
           <button
@@ -478,6 +479,7 @@
 import { ref, computed, watch, nextTick } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import { formatCurrency } from '@/utils/formatters'
+import { getAllowedUnitsForStore } from '@/utils/storeUnits'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -509,8 +511,28 @@ const usesBatchTracking = computed(() => {
   return props.item.track_batches !== false && props.item.track_batches !== 0
 })
 
+const isWholesaleItem = computed(() => Boolean(props.item?.store_wholesale_only))
+
+const effectiveUnits = computed(() =>
+  getAllowedUnitsForStore(props.item, isWholesaleItem.value),
+)
+
+const displayUnitName = computed(() =>
+  isWholesaleItem.value
+    ? props.item?.display_unit_name || effectiveUnits.value?.[0]?.unit_name || props.item?.base_unit_name
+    : props.item?.base_unit_name,
+)
+
+const displayStockLabel = computed(() => {
+  if (isWholesaleItem.value && props.item?.display_label) {
+    return props.item.display_label
+  }
+  return `${formatQty(props.item?.current_stock ?? 0)} ${props.item?.base_unit_name || ''}`.trim()
+})
+
 const baseUnit = computed(() => {
-  const units = props.item?.units || []
+  const units = effectiveUnits.value || []
+  if (isWholesaleItem.value) return units[0]
   return (
     units.find((u) => Number(u.unit_id) === Number(props.item?.base_unit_id)) ||
     [...units].sort((a, b) => Number(a.conversion_factor) - Number(b.conversion_factor))[0] ||
@@ -572,7 +594,7 @@ const buildRows = () => {
   localError.value = ''
   standardInputRefs.clear()
   batchInputRefs.clear()
-  const units = props.item?.units || []
+  const units = effectiveUnits.value || []
 
   if (!usesBatchTracking.value) {
     standardRows.value = units.map((u) => {

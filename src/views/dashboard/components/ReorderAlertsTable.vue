@@ -89,14 +89,22 @@
                     : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                 "
               >
-                {{ formatQuantity(item.current_quantity) }}
+                {{
+                  item.store_wholesale_only
+                    ? item.display_current_label || formatQuantity(item.display_current_quantity)
+                    : formatQuantity(item.current_quantity)
+                }}
               </span>
             </td>
 
             <td
               class="py-2.5 px-2.5 text-center whitespace-nowrap font-bold text-text-secondary tabular-nums"
             >
-              {{ formatQuantity(item.reorder_level) }}
+              {{
+                item.store_wholesale_only
+                  ? item.display_reorder_label || formatQuantity(item.display_reorder_level)
+                  : formatQuantity(item.reorder_level)
+              }}
             </td>
 
             <td class="py-2.5 px-2.5 text-left whitespace-nowrap">

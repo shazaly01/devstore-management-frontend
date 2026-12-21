@@ -67,10 +67,28 @@
 
       <AppCard class="p-4 border-r-4 border-r-info bg-surface-section shadow-sm">
         <div class="text-[10px] text-info uppercase tracking-widest mb-1 font-bold">
-          إجمالي كميات المخزون
+          {{
+            displaySummary.quantity_mode === 'wholesale'
+              ? 'إجمالي وحدات الجملة'
+              : displaySummary.quantity_mode === 'mixed'
+                ? 'إجمالي الكميات (عرض مختلط)'
+                : 'إجمالي كميات المخزون'
+          }}
         </div>
         <div class="text-xl font-black text-info font-mono">
-          {{ formatNumber(displaySummary.grand_total_quantity) }}
+          {{
+            formatNumber(
+              displaySummary.quantity_mode === 'wholesale'
+                ? displaySummary.display_grand_total_quantity
+                : displaySummary.grand_total_quantity,
+            )
+          }}
+        </div>
+        <div
+          v-if="displaySummary.quantity_mode === 'mixed'"
+          class="text-[10px] text-text-muted mt-0.5 font-medium"
+        >
+          بالوحدة الأساسية (لوجود مخازن جملة وقطعة معاً)
         </div>
       </AppCard>
 
@@ -116,7 +134,21 @@
         </template>
 
         <template #cell-current_quantity_base="{ item }">
-          <span class="text-text-primary font-bold font-mono text-xs">
+          <span
+            v-if="item.store_wholesale_only"
+            :class="[
+              'font-bold font-mono text-xs',
+              item.display_is_fractional ? 'text-warning' : 'text-text-primary',
+            ]"
+            :title="
+              item.display_is_fractional
+                ? 'يوجد كسر قطع تاريخي داخل مخزن الجملة'
+                : 'معروض بوحدة الجملة'
+            "
+          >
+            {{ item.display_label || `${formatDecimal(item.display_quantity)} ${item.display_unit_name || ''}` }}
+          </span>
+          <span v-else class="text-text-primary font-bold font-mono text-xs">
             {{ formatNumber(item.current_quantity_base) }}
             <span class="text-[11px] font-normal text-text-muted">({{ item.unit1_name }})</span>
           </span>
@@ -124,7 +156,7 @@
 
         <template #cell-unit_cost="{ item }">
           <span class="text-text-secondary font-mono text-xs font-medium">{{
-            formatNumber(item.unit_cost)
+            formatNumber(item.store_wholesale_only ? item.display_unit_cost : item.unit_cost)
           }}</span>
         </template>
 
@@ -139,7 +171,7 @@
 
         <template #cell-unit_price="{ item }">
           <span class="text-primary font-bold font-mono text-xs">{{
-            formatNumber(item.unit_price)
+            formatNumber(item.store_wholesale_only ? item.display_unit_price : item.unit_price)
           }}</span>
         </template>
 
@@ -184,8 +216,15 @@ const displaySummary = computed(() => {
   }
 
   const list = currentStockList.value || []
+  const wholesaleCount = list.filter((i) => i.store_wholesale_only).length
+  const allWholesale = list.length > 0 && wholesaleCount === list.length
+  const isMixed = wholesaleCount > 0 && wholesaleCount < list.length
   return {
     total_items: list.length,
+    quantity_mode: allWholesale ? 'wholesale' : isMixed ? 'mixed' : 'base',
+    display_grand_total_quantity: allWholesale
+      ? list.reduce((sum, item) => sum + Number(item.display_quantity || 0), 0)
+      : list.reduce((sum, item) => sum + Number(item.current_quantity_base || 0), 0),
     grand_total_quantity: list.reduce(
       (sum, item) => sum + Number(item.current_quantity_base || 0),
       0,
@@ -236,7 +275,10 @@ const handlePrint = () => {
       reportTitle: 'تقرير جرد الأرصدة وتقييم المخزون اللحظي',
       summary: {
         total_items: displaySummary.value.total_items,
-        grand_total_quantity: displaySummary.value.grand_total_quantity,
+        grand_total_quantity:
+          displaySummary.value.quantity_mode === 'wholesale'
+            ? displaySummary.value.display_grand_total_quantity
+            : displaySummary.value.grand_total_quantity,
         grand_total_cost_value: displaySummary.value.grand_total_cost_value,
         grand_total_sale_value: displaySummary.value.grand_total_sale_value,
       },
@@ -245,11 +287,19 @@ const handlePrint = () => {
         item_id: stock.item_id,
         item_name: stock.item_name,
         store_name: stock.store_name ?? 'غير محدد',
-        current_quantity_base: stock.current_quantity_base,
-        unit1_name: stock.unit1_name || '',
-        unit_cost: stock.unit_cost,
+        current_quantity_base: stock.store_wholesale_only
+          ? (stock.display_quantity ?? stock.current_quantity_base)
+          : stock.current_quantity_base,
+        unit1_name: stock.store_wholesale_only
+          ? (stock.display_unit_name || '')
+          : (stock.unit1_name || ''),
+        unit_cost: stock.store_wholesale_only
+          ? (stock.display_unit_cost ?? stock.unit_cost)
+          : stock.unit_cost,
         profit_margin_percentage: stock.profit_margin_percentage,
-        unit_price: stock.unit_price,
+        unit_price: stock.store_wholesale_only
+          ? (stock.display_unit_price ?? stock.unit_price)
+          : stock.unit_price,
         total_cost_value: stock.total_cost_value,
       })),
     }),
@@ -265,6 +315,15 @@ const formatNumber = (value) => {
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(Math.round(Number(value)))
+}
+
+const formatDecimal = (value) => {
+  if (value === undefined || value === null || isNaN(Number(value))) return '0'
+  const num = Number(value)
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: Number.isInteger(num) ? 0 : 4,
+  }).format(num)
 }
 
 onMounted(() => {

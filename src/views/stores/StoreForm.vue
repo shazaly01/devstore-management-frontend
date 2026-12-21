@@ -37,6 +37,26 @@
           يُستنتج تلقائياً في قيود التحويل بين المخازن دون الحاجة لإدخاله في كل تحويل.
         </p>
       </div>
+
+      <label
+        for="store-wholesale-only"
+        class="flex items-start gap-3 p-3.5 rounded-xl border border-surface-border bg-surface-ground/40 hover:border-primary/40 transition-colors cursor-pointer select-none"
+      >
+        <input
+          id="store-wholesale-only"
+          type="checkbox"
+          v-model="form.wholesale_only"
+          class="mt-0.5 h-4 w-4 rounded border-surface-border text-primary focus:ring-primary cursor-pointer"
+        />
+        <div class="space-y-0.5">
+          <span class="block text-xs font-black text-text-primary">
+            فرع جملة فقط (استبعاد الوحدة الصغرى / الحبة)
+          </span>
+          <span class="block text-[11px] text-text-muted leading-relaxed">
+            عند التفعيل تُستبعد الوحدة الأساسية الصغرى (مثل الحبة/القطعة) ويُحصر البيع والشراء والتحويل والجرد في وحدات الجملة فقط (مثل الدستة والكرتونة)، وتُمنع التحويلات الواردة بكسور الوحدة الصغرى.
+          </span>
+        </div>
+      </label>
     </div>
 
     <div class="mt-8 flex justify-end space-x-3 space-x-reverse">
@@ -84,6 +104,7 @@ const createFreshForm = () => ({
   name: '',
   location: '',
   cost_center_id: null,
+  wholesale_only: false,
 })
 
 const form = ref(createFreshForm())
@@ -113,6 +134,7 @@ watch(
         name: newData.name || '',
         location: newData.location || '',
         cost_center_id: newData.cost_center_id ?? null,
+        wholesale_only: Boolean(newData.wholesale_only),
       }
     } else {
       form.value = createFreshForm()

@@ -86,6 +86,21 @@
           >
             مخفي (جرد أعمى)
           </span>
+          <template v-else-if="item.store_wholesale_only">
+            <span
+              :class="[
+                getStockClass(item),
+                item.display_is_fractional ? '!text-warning' : '',
+              ]"
+              :title="
+                item.display_is_fractional
+                  ? 'يوجد كسر قطع تاريخي داخل مخزن الجملة'
+                  : 'الرصيد معروض بوحدة الجملة'
+              "
+            >
+              {{ item.display_label || `${item.display_stock ?? 0} ${item.display_unit_name || ''}` }}
+            </span>
+          </template>
           <template v-else>
             <span :class="getStockClass(item)">
               {{ item.current_stock }}
@@ -100,7 +115,13 @@
       <!-- 5. عمود حد الطلب المخصص -->
       <template #cell-reorder_level_info="{ item }">
         <span class="text-sm font-bold text-text-secondary font-mono tracking-wider">
-          {{ item.reorder_level ?? 0 }}
+          <template v-if="item.store_wholesale_only">
+            {{ item.display_reorder_level ?? 0 }}
+            <span class="text-[11px] font-normal text-text-muted">{{ item.display_unit_name }}</span>
+          </template>
+          <template v-else>
+            {{ item.reorder_level ?? 0 }}
+          </template>
         </span>
       </template>
 

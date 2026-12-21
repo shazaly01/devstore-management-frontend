@@ -2,6 +2,15 @@
 <script setup>
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useItemStore } from '@/stores/itemStore'
+import { useStoreStore } from '@/stores/storeStore'
+import { useToast } from 'vue-toastification'
+import {
+  getAllowedUnitsForStore,
+  getDefaultUnitForStore,
+  findBarcodeUnitConversionNotice,
+  getDisplayStockInfo,
+  resolveStoreById,
+} from '@/utils/storeUnits'
 
 const props = defineProps({
   items: { type: Array, required: true },
@@ -50,7 +59,16 @@ const props = defineProps({
 const emit = defineEmits(['update:globalProfitMargin'])
 
 const itemStore = useItemStore()
+const storeStore = useStoreStore()
+const toast = useToast()
 const tableWrapperRef = ref(null)
+
+const isWholesaleStore = computed(() => {
+  const matched = resolveStoreById(storeStore.stores, props.form?.store_id)
+  if (matched) return Boolean(matched.wholesale_only)
+  const first = itemStore.items?.[0]
+  return Boolean(first?.store_wholesale_only)
+})
 
 const applyRoundingRule = (price, rule = 'none') => {
   const numericPrice = parseFloat(price) || 0
@@ -104,13 +122,17 @@ const searchableItems = computed(() => {
 
     const allBarcodes = [...new Set([...directBarcodes, ...unitBarcodes])].filter(Boolean)
 
+    const displayStock = getDisplayStockInfo(item, isWholesaleStore.value, 'current_stock')
+    const defaultUnit = getDefaultUnitForStore(item, isWholesaleStore.value)
+
     return {
       ...item,
       id_display: `PRD-${item.id}`,
       name: item.name || '',
-      price_display: item.units?.[0] ? `${parseFloat(item.units[0].price).toFixed(2)}` : '0.00',
-      stock_display:
-        item.current_stock !== undefined
+      price_display: defaultUnit ? `${parseFloat(defaultUnit.price).toFixed(2)}` : '0.00',
+      stock_display: isWholesaleStore.value
+        ? displayStock.label
+        : item.current_stock !== undefined
           ? `${item.current_stock}`
           : item.stock !== undefined
             ? `${item.stock}`
@@ -845,10 +867,21 @@ const triggerRowFeedback = (targetRow, withFlash = true) => {
 const onSelectModernProduct = (row, product, index, initialQty = 1) => {
   if (props.isReadOnly || !row || props.items[index] !== row) return
 
-  const defaultUnit = product.units?.[0] || null
+  const allowedUnits = getAllowedUnitsForStore(product, isWholesaleStore.value)
+  const defaultUnit = getDefaultUnitForStore(product, isWholesaleStore.value)
   const defaultUnitId = defaultUnit?.id || ''
   const addQty = Number(initialQty) > 0 ? Number(initialQty) : 1
   const itemUsesBatch = resolveProductUsesBatch(product)
+
+  const conversionNotice = findBarcodeUnitConversionNotice(
+    product,
+    product.matched_barcode,
+    defaultUnit,
+    isWholesaleStore.value,
+  )
+  if (conversionNotice) {
+    toast.info(conversionNotice)
+  }
 
   // الدمج التلقائي يُطبق فقط للأصناف غير الخاضعة للتشغيلات (للعملاء القدامى والأصناف المستثناة)
   if (!itemUsesBatch) {
@@ -956,7 +989,7 @@ const onSelectModernProduct = (row, product, index, initialQty = 1) => {
   row._batchTouched = false
   row._expiryTouched = false
   row.rounding_rule = roundingRule
-  row.available_units = product.units || []
+  row.available_units = allowedUnits
   row.item_unit_id = defaultUnitId
   row.base_stock = parseFloat(
     product.current_stock !== undefined

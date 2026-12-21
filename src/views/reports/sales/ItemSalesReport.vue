@@ -133,7 +133,14 @@
           <span class="text-xs font-normal text-text-muted">صنف</span>
         </div>
         <div class="text-[11px] text-text-muted mt-1 font-mono">
-          صافي الكمية: {{ formatNumber(itemSalesSummary.total_net_quantity) }}
+          صافي الكمية:
+          {{
+            formatNumber(
+              itemSalesSummary.quantity_mode === 'wholesale'
+                ? itemSalesSummary.display_total_net_quantity
+                : itemSalesSummary.total_net_quantity,
+            )
+          }}
         </div>
       </AppCard>
 
@@ -145,7 +152,14 @@
           {{ formatCurrency(itemSalesSummary.total_sales_amount) }}
         </div>
         <div class="text-[11px] text-text-muted mt-1 font-mono">
-          الكمية المباعة: {{ formatNumber(itemSalesSummary.total_sold_quantity) }}
+          الكمية المباعة:
+          {{
+            formatNumber(
+              itemSalesSummary.quantity_mode === 'wholesale'
+                ? itemSalesSummary.display_total_sold_quantity
+                : itemSalesSummary.total_sold_quantity,
+            )
+          }}
         </div>
       </AppCard>
 
@@ -169,7 +183,14 @@
           {{ formatCurrency(itemSalesSummary.total_returns_amount) }}
         </div>
         <div class="text-[11px] text-text-muted mt-1 font-mono">
-          الكمية المرتجعة: {{ formatNumber(itemSalesSummary.total_returned_quantity) }}
+          الكمية المرتجعة:
+          {{
+            formatNumber(
+              itemSalesSummary.quantity_mode === 'wholesale'
+                ? itemSalesSummary.display_total_returned_quantity
+                : itemSalesSummary.total_returned_quantity,
+            )
+          }}
         </div>
       </AppCard>
 
@@ -193,7 +214,8 @@
               {{ item.item_name }}
             </span>
             <span class="text-[10px] text-text-muted">
-              التصنيف: {{ item.category_name }} • الوحدة: {{ item.base_unit_name }}
+              التصنيف: {{ item.category_name }} • الوحدة:
+              {{ item.store_wholesale_only ? item.display_unit_name : item.base_unit_name }}
             </span>
           </div>
         </template>
@@ -207,8 +229,12 @@
         <template #cell-sold_quantity="{ item }">
           <div class="flex flex-col font-mono text-xs">
             <span class="font-bold text-text-primary">
-              {{ formatNumber(item.sold_quantity) }}
-              <span class="text-[10px] font-normal text-text-muted">{{ item.base_unit_name }}</span>
+              {{
+                item.store_wholesale_only
+                  ? item.display_sold_label || `${formatNumber(item.display_sold_quantity)} ${item.display_unit_name}`
+                  : formatNumber(item.sold_quantity)
+              }}
+              <span v-if="!item.store_wholesale_only" class="text-[10px] font-normal text-text-muted">{{ item.base_unit_name }}</span>
             </span>
             <span class="text-[10px] text-text-muted">
               ({{ item.sales_invoices_count }} فاتورة)
@@ -234,7 +260,13 @@
         <template #cell-returned_quantity="{ item }">
           <div class="flex flex-col font-mono text-xs">
             <span :class="item.returned_quantity > 0 ? 'text-danger font-bold' : 'text-text-muted'">
-              {{ item.returned_quantity > 0 ? formatNumber(item.returned_quantity) : '-' }}
+              {{
+                item.returned_quantity > 0
+                  ? item.store_wholesale_only
+                    ? item.display_returned_label || `${formatNumber(item.display_returned_quantity)} ${item.display_unit_name}`
+                    : formatNumber(item.returned_quantity)
+                  : '-'
+              }}
             </span>
             <span v-if="item.returns_invoices_count > 0" class="text-[10px] text-text-muted">
               ({{ item.returns_invoices_count }} مرتجع)
@@ -253,7 +285,11 @@
 
         <template #cell-net_quantity="{ item }">
           <span class="font-mono font-bold text-text-primary text-xs">
-            {{ formatNumber(item.net_quantity) }}
+            {{
+              item.store_wholesale_only
+                ? item.display_net_label || `${formatNumber(item.display_net_quantity)} ${item.display_unit_name}`
+                : formatNumber(item.net_quantity)
+            }}
           </span>
         </template>
 

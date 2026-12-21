@@ -211,7 +211,7 @@ export const useReportStore = defineStore('report', () => {
       const response = await reportsService.getCurrentStock(cleaned)
       if (response.data && response.data.success) {
         currentStockList.value = response.data.data || []
-        currentStockSummary.value = response.data.grandSummary || {
+        currentStockSummary.value = response.data.summary || response.data.grandSummary || {
           total_items: 0,
           grand_total_quantity: 0,
           grand_total_cost_value: 0,
@@ -233,8 +233,34 @@ export const useReportStore = defineStore('report', () => {
     try {
       const response = await reportsService.getStockCard(cleaned)
       if (response.data && response.data.success) {
-        stockCardList.value = response.data.data || []
-        stockCardSummary.value = response.data.grandSummary || null
+        const lines = response.data.data || []
+        stockCardList.value = lines
+        const meta = response.data.meta || response.data.grandSummary || null
+        if (meta) {
+          const totalIncoming = lines
+            .filter((l) => l.direction === 'in')
+            .reduce((sum, l) => sum + Number(l.base_quantity || 0), 0)
+          const totalOutgoing = lines
+            .filter((l) => l.direction === 'out')
+            .reduce((sum, l) => sum + Math.abs(Number(l.base_quantity || 0)), 0)
+          const factor = Number(meta.display_factor) > 0 ? Number(meta.display_factor) : 1
+          const displayIncoming = meta.store_wholesale_only
+            ? Number((totalIncoming / factor).toFixed(4))
+            : totalIncoming
+          const displayOutgoing = meta.store_wholesale_only
+            ? Number((totalOutgoing / factor).toFixed(4))
+            : totalOutgoing
+
+          stockCardSummary.value = {
+            ...meta,
+            total_incoming: meta.total_incoming ?? totalIncoming,
+            total_outgoing: meta.total_outgoing ?? totalOutgoing,
+            display_total_incoming: displayIncoming,
+            display_total_outgoing: displayOutgoing,
+          }
+        } else {
+          stockCardSummary.value = null
+        }
       }
     } catch (err) {
       error.value = 'فشل في جلب تقرير كارت حركة الصنف.'

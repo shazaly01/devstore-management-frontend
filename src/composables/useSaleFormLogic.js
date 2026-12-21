@@ -7,6 +7,11 @@ import { useSettingStore } from '@/stores/settingStore'
 import { useLookupStore } from '@/stores/lookupStore'
 import { useDynamicDetails } from '@/composables/useDynamicDetails'
 import { useToast } from 'vue-toastification'
+import {
+  getAllowedUnitsForStore,
+  getDefaultUnitForStore,
+  resolveStoreById,
+} from '@/utils/storeUnits'
 
 const EPSILON = 0.0001
 
@@ -1427,8 +1432,15 @@ export function useSaleFormLogic() {
   }
 
   // حساب سعر الوحدة لصنف معين وفق فئة أسعار العميل المختار حالياً
+  const isCurrentSaleStoreWholesale = () => {
+    const matched = resolveStoreById(lookupStore.stores, form.value.store_id)
+    if (matched) return Boolean(matched.wholesale_only)
+    if (authStore.isStoreLocked) return Boolean(authStore.userStore?.wholesale_only)
+    return false
+  }
+
   const getQuickItemPrice = (product) => {
-    const matchedUnit = product?.units?.[0]
+    const matchedUnit = getDefaultUnitForStore(product, isCurrentSaleStoreWholesale())
     if (!matchedUnit) return 0
 
     const currentCustomer = lookupStore.customers?.find(
@@ -1488,7 +1500,9 @@ export function useSaleFormLogic() {
   const addOrIncrementQuickItem = (product) => {
     if (!product || form.value.invoice_type === 'return') return
 
-    const defaultUnit = product.units?.[0] || null
+    const isWholesale = isCurrentSaleStoreWholesale()
+    const allowedUnits = getAllowedUnitsForStore(product, isWholesale)
+    const defaultUnit = getDefaultUnitForStore(product, isWholesale)
     const defaultUnitId = defaultUnit?.id || ''
     const itemUsesBatch = isBatchesEnabled.value && resolveItemUsesBatchTracking(product)
 
@@ -1524,7 +1538,7 @@ export function useSaleFormLogic() {
       item_id: product.id,
       item_id_display: `PRD-${product.id}`,
       item_name: product.name || '',
-      available_units: product.units || [],
+      available_units: allowedUnits,
       item_unit_id: defaultUnitId,
       base_stock: rawBaseStock,
       sellable_stock:
@@ -1569,7 +1583,8 @@ export function useSaleFormLogic() {
   const decrementQuickItem = (product) => {
     if (!product || form.value.invoice_type === 'return') return
 
-    const defaultUnitId = product.units?.[0]?.id || ''
+    const defaultUnit = getDefaultUnitForStore(product, isCurrentSaleStoreWholesale())
+    const defaultUnitId = defaultUnit?.id || ''
     let targetIndex = items.value.findIndex((it) => {
       if (!it.item_id) return false
       if (Number(it.item_id) !== Number(product.id)) return false

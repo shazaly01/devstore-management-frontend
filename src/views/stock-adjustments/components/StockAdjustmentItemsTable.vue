@@ -2,7 +2,15 @@
 <script setup>
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useItemStore } from '@/stores/itemStore'
+import { useStoreStore } from '@/stores/storeStore'
 import { useToast } from 'vue-toastification'
+import {
+  getAllowedUnitsForStore,
+  getDefaultUnitForStore,
+  findBarcodeUnitConversionNotice,
+  getDisplayStockInfo,
+  resolveStoreById,
+} from '@/utils/storeUnits'
 
 const props = defineProps({
   items: { type: Array, required: true },
@@ -55,7 +63,14 @@ const props = defineProps({
 })
 
 const itemStore = useItemStore()
+const storeStore = useStoreStore()
 const toast = useToast()
+
+const isWholesaleStore = computed(() => {
+  const matched = resolveStoreById(storeStore.stores, props.form?.store_id)
+  if (matched) return Boolean(matched.wholesale_only)
+  return Boolean(itemStore.items?.[0]?.store_wholesale_only)
+})
 
 const tableWrapperRef = ref(null)
 
@@ -88,12 +103,19 @@ const searchableItems = computed(() => {
     const nearestBatch = activeBatchesList[0] || null
     const expiredStock = usesBatch ? Number(item.expired_stock ?? 0) : 0
 
+    const displayStock = getDisplayStockInfo(item, isWholesaleStore.value, 'current_stock')
+    const defaultUnit = getDefaultUnitForStore(item, isWholesaleStore.value)
+
     return {
       ...item,
       id_display: `PRD-${item.id}`,
       name: item.name || '',
-      price_display: item.units?.[0] ? `${parseFloat(item.units[0].price).toFixed(2)}` : '0.00',
-      stock_display: item.current_stock !== undefined ? `${item.current_stock}` : '0',
+      price_display: defaultUnit ? `${parseFloat(defaultUnit.price).toFixed(2)}` : '0.00',
+      stock_display: isWholesaleStore.value
+        ? displayStock.label
+        : item.current_stock !== undefined
+          ? `${item.current_stock}`
+          : '0',
       all_barcodes: allBarcodes,
       _uses_batch: usesBatch,
       _batches_count: activeBatchesList.length,
@@ -779,10 +801,21 @@ const onSelectModernProduct = async (
     return
   }
 
-  const defaultUnit = product.units?.[0] || null
+  const allowedUnits = getAllowedUnitsForStore(product, isWholesaleStore.value)
+  const defaultUnit = getDefaultUnitForStore(product, isWholesaleStore.value)
   const defaultUnitId = defaultUnit?.id || ''
   const addQty = Number(initialQty) > 0 ? Number(initialQty) : 1
   const itemUsesBatch = props.isBatchesEnabled && props.resolveItemUsesBatchTracking(product)
+
+  const conversionNotice = findBarcodeUnitConversionNotice(
+    product,
+    product.matched_barcode,
+    defaultUnit,
+    isWholesaleStore.value,
+  )
+  if (conversionNotice) {
+    toast.info(conversionNotice)
+  }
 
   // الدمج التلقائي يُطبق فقط للعملاء القدامى والأصناف غير الخاضعة للتشغيلات
   if (!itemUsesBatch) {
@@ -857,7 +890,7 @@ const onSelectModernProduct = async (
   row.item_id = product.id
   row.item_id_display = `PRD-${product.id}`
   row.item_name = product.name || ''
-  row.available_units = product.units || []
+  row.available_units = allowedUnits
   row.item_unit_id = defaultUnitId
   row.base_stock = parseFloat(
     product.current_stock !== undefined

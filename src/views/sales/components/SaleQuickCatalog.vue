@@ -3,6 +3,11 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useLookupStore } from '@/stores/lookupStore'
 import { useAuthStore } from '@/stores/authStore'
+import {
+  getDefaultUnitForStore,
+  getDisplayStockInfo,
+  resolveStoreById,
+} from '@/utils/storeUnits'
 
 const props = defineProps({
   mode: {
@@ -51,6 +56,13 @@ const emit = defineEmits(['select-item', 'decrement-item', 'toggle-pin'])
 
 const lookupStore = useLookupStore()
 const authStore = useAuthStore()
+
+const isWholesaleStore = computed(() => {
+  const matched = resolveStoreById(lookupStore.stores, props.storeId)
+  if (matched) return Boolean(matched.wholesale_only)
+  if (authStore.isStoreLocked) return Boolean(authStore.userStore?.wholesale_only)
+  return false
+})
 
 const selectedCategoryId = ref('all')
 const isDrawerOpen = ref(false)
@@ -194,7 +206,7 @@ const visibleItems = computed(() => {
 })
 
 const getDefaultUnitLabel = (item) => {
-  const u = item?.units?.[0]
+  const u = getDefaultUnitForStore(item, isWholesaleStore.value)
   return u?.unit_name || u?.name || ''
 }
 
@@ -210,8 +222,10 @@ const formatQtyBadge = (qty) => {
 const formatStockLabel = (item) => {
   if (item.item_type === 'service') return 'خدمة'
   if (item.is_composite) return 'تجميعي'
-  const stock = getItemAvailableStock(item)
-  return Number.isInteger(stock) ? String(stock) : stock.toFixed(2).replace(/\.?0+$/, '')
+  const field = props.isBatchesEnabled && props.resolveItemUsesBatchTracking(item)
+    ? 'sellable_stock'
+    : 'current_stock'
+  return getDisplayStockInfo(item, isWholesaleStore.value, field).label
 }
 
 const isLowStock = (item) => {

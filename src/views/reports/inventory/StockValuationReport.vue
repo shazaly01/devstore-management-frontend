@@ -105,7 +105,10 @@
         </template>
 
         <template #cell-current_quantity="{ item }">
-          <span class="font-bold text-text-primary font-mono text-xs">
+          <span v-if="item.store_wholesale_only" class="font-bold text-text-primary font-mono text-xs">
+            {{ item.display_label || `${item.display_quantity} ${item.display_unit_name || ''}` }}
+          </span>
+          <span v-else class="font-bold text-text-primary font-mono text-xs">
             {{ item.current_quantity }}
             <span class="text-[10px] text-text-muted font-normal"> {{ item.unit_name }}</span>
           </span>
@@ -113,7 +116,7 @@
 
         <template #cell-unit_cost="{ item }">
           <span class="font-mono text-text-secondary text-xs font-medium">
-            {{ formatCurrency(item.unit_cost) }}
+            {{ formatCurrency(item.store_wholesale_only ? item.display_unit_cost : item.unit_cost) }}
           </span>
         </template>
 
@@ -188,8 +191,12 @@ const handlePrint = () => {
         id: stock.item_id,
         name: stock.item_name,
         license_number: stock.store_name ?? 'كل المخازن',
-        projects_count: stock.current_quantity + ' ' + stock.unit_name,
-        total_contract_value: stock.unit_cost,
+        projects_count: stock.store_wholesale_only
+          ? (stock.display_label || `${stock.display_quantity} ${stock.display_unit_name || ''}`)
+          : `${stock.current_quantity} ${stock.unit_name}`,
+        total_contract_value: stock.store_wholesale_only
+          ? (stock.display_unit_cost ?? stock.unit_cost)
+          : stock.unit_cost,
         total_due_value: stock.total_value,
         total_paid: stock.total_value,
         total_remaining: 0,

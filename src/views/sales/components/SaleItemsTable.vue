@@ -3,6 +3,14 @@
 import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useLookupStore } from '@/stores/lookupStore'
 import { useAuthStore } from '@/stores/authStore'
+import { useToast } from 'vue-toastification'
+import {
+  getAllowedUnitsForStore,
+  getDefaultUnitForStore,
+  findBarcodeUnitConversionNotice,
+  getDisplayStockInfo,
+  resolveStoreById,
+} from '@/utils/storeUnits'
 
 const props = defineProps({
   items: { type: Array, required: true },
@@ -47,6 +55,14 @@ const props = defineProps({
 
 const lookupStore = useLookupStore()
 const authStore = useAuthStore()
+const toast = useToast()
+
+const isWholesaleStore = computed(() => {
+  const matched = resolveStoreById(lookupStore.stores, props.form?.store_id)
+  if (matched) return Boolean(matched.wholesale_only)
+  if (authStore.isStoreLocked) return Boolean(authStore.userStore?.wholesale_only)
+  return false
+})
 
 const tableWrapperRef = ref(null)
 
@@ -97,13 +113,19 @@ const searchableItems = computed(() => {
       ? Number(item.sellable_stock ?? 0)
       : Number(item.current_stock ?? item.stock ?? 0)
     const expiredStock = usesBatch ? Number(item.expired_stock ?? 0) : 0
+    const displayStock = getDisplayStockInfo(
+      item,
+      isWholesaleStore.value,
+      usesBatch ? 'sellable_stock' : 'current_stock',
+    )
+    const defaultUnit = getDefaultUnitForStore(item, isWholesaleStore.value)
 
     return {
       ...item,
       id_display: `PRD-${item.id}`,
       name: item.name || '',
-      price_display: item.units?.[0] ? `${parseFloat(item.units[0].price).toFixed(2)}` : '0.00',
-      stock_display: `${sellableStock}`,
+      price_display: defaultUnit ? `${parseFloat(defaultUnit.price).toFixed(2)}` : '0.00',
+      stock_display: isWholesaleStore.value ? displayStock.label : `${sellableStock}`,
       all_barcodes: allBarcodes,
       _uses_batch: usesBatch,
       _sellable_stock: sellableStock,
@@ -154,6 +176,14 @@ watch(
         const matchedItem = itemsById.get(Number(row.item_id))
         if (matchedItem) {
           props.hydrateRowBatchesFromStore(row, matchedItem, storeChanged && props.isFormLoaded)
+          if (storeChanged) {
+            const allowedUnits = getAllowedUnitsForStore(matchedItem, isWholesaleStore.value)
+            row.available_units = allowedUnits
+            if (isWholesaleStore.value && allowedUnits.length > 0 && !allowedUnits.some((u) => Number(u.id) === Number(row.item_unit_id))) {
+              row.item_unit_id = allowedUnits[0].id
+              syncUnitSalePrice(row)
+            }
+          }
         } else if (storeChanged && props.getRowUsesBatchTracking(row)) {
           row.available_batches = []
           row.sellable_stock = 0
@@ -189,6 +219,15 @@ watch(
               row.base_stock = parseFloat(stockMap[row.item_id]) || 0
             } else {
               row.base_stock = 0
+            }
+            const matchedItem = itemsById.get(Number(row.item_id))
+            if (matchedItem) {
+              const allowedUnits = getAllowedUnitsForStore(matchedItem, isWholesaleStore.value)
+              row.available_units = allowedUnits
+              if (isWholesaleStore.value && allowedUnits.length > 0 && !allowedUnits.some((u) => Number(u.id) === Number(row.item_unit_id))) {
+                row.item_unit_id = allowedUnits[0].id
+                syncUnitSalePrice(row)
+              }
             }
           })
         } catch (err) {
@@ -857,10 +896,21 @@ const triggerRowFeedback = (targetRow, withFlash = true) => {
 const onSelectModernProduct = async (row, product, index, initialQty = 1, isBarcode = false) => {
   if (!row || props.items[index] !== row) return
 
-  const defaultUnit = product.units?.[0] || null
+  const allowedUnits = getAllowedUnitsForStore(product, isWholesaleStore.value)
+  const defaultUnit = getDefaultUnitForStore(product, isWholesaleStore.value)
   const defaultUnitId = defaultUnit?.id || ''
   const addQty = Number(initialQty) > 0 ? Number(initialQty) : 1
   const itemUsesBatch = props.isBatchesEnabled && props.resolveItemUsesBatchTracking(product)
+
+  const conversionNotice = findBarcodeUnitConversionNotice(
+    product,
+    product.matched_barcode,
+    defaultUnit,
+    isWholesaleStore.value,
+  )
+  if (conversionNotice) {
+    toast.info(conversionNotice)
+  }
 
   // 1. فحص التكرار التلقائي والدمج الفوري للكمية
   const existingIndex = props.items.findIndex((it, idx) => {
@@ -922,7 +972,7 @@ const onSelectModernProduct = async (row, product, index, initialQty = 1, isBarc
   row.item_id = product.id
   row.item_id_display = `PRD-${product.id}`
   row.item_name = product.name || ''
-  row.available_units = product.units || []
+  row.available_units = allowedUnits
   row.item_unit_id = defaultUnitId
   row.base_stock = rawBaseStock
   row.sellable_stock =

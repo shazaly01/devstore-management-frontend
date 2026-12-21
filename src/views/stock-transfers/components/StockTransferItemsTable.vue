@@ -211,6 +211,9 @@
                 <span v-if="isRowExceedingStock(row)" class="text-[9px] text-danger font-bold">
                   يتجاوز المتاح
                 </span>
+                <span v-else-if="isRowDestinationFractional(row)" class="text-[9px] text-warning font-bold">
+                  يجب مضاعف كرتونة
+                </span>
                 <span v-else-if="isRowDuplicate(index)" class="text-[9px] text-danger font-bold">
                   سطر مكرر
                 </span>
@@ -282,7 +285,7 @@
                     : 'bg-danger/10 text-danger'
                 "
               >
-                {{ formatSmart(product.current_stock) }}
+                {{ formatStockBadge(product) }}
               </span>
             </div>
           </button>
@@ -295,6 +298,15 @@
 <script setup>
 import { ref, computed, nextTick } from 'vue'
 import { useToast } from 'vue-toastification'
+import { useStoreStore } from '@/stores/storeStore'
+import { useLookupStore } from '@/stores/lookupStore'
+import {
+  getDefaultUnitForStore,
+  getDisplayStockInfo,
+  getWholesaleUnit,
+  isExactWholesaleMultiple,
+  resolveStoreById,
+} from '@/utils/storeUnits'
 
 const props = defineProps({
   items: { type: Array, required: true },
@@ -323,6 +335,40 @@ const props = defineProps({
 })
 
 const toast = useToast()
+const storeStore = useStoreStore()
+const lookupStore = useLookupStore()
+
+const isFromStoreWholesale = computed(() => {
+  const fromStore =
+    resolveStoreById(storeStore.stores, props.form?.from_store_id) ||
+    resolveStoreById(lookupStore.stores, props.form?.from_store_id) ||
+    resolveStoreById(lookupStore.transferSourceStores, props.form?.from_store_id)
+  if (fromStore) return Boolean(fromStore.wholesale_only)
+  return Boolean(props.catalogItems?.[0]?.store_wholesale_only)
+})
+
+const isToStoreWholesale = computed(() => {
+  const toStore =
+    resolveStoreById(storeStore.stores, props.form?.to_store_id) ||
+    resolveStoreById(lookupStore.transferDestinationStores, props.form?.to_store_id) ||
+    resolveStoreById(lookupStore.stores, props.form?.to_store_id)
+  return Boolean(toStore?.wholesale_only)
+})
+
+const formatStockBadge = (product) => {
+  if (!isFromStoreWholesale.value) return formatSmart(product.current_stock)
+  return getDisplayStockInfo(product, true, 'current_stock').label
+}
+
+const isRowDestinationFractional = (row) => {
+  if (!isToStoreWholesale.value || !row?.item_id) return false
+  const catalogMatch = (props.catalogItems || []).find((i) => Number(i.id) === Number(row.item_id))
+  const units = catalogMatch?.units || row.available_units || []
+  const largest = getWholesaleUnit(units)
+  const largestFactor = Number(largest?.conversion_factor) > 0 ? Number(largest.conversion_factor) : 1
+  const baseQty = (parseFloat(row.quantity) || 0) * (props.getRowUnitFactor(row) || 1)
+  return !isExactWholesaleMultiple(baseQty, largestFactor)
+}
 
 const cellRefs = ref({})
 const activeDropdownIndex = ref(null)
@@ -484,7 +530,7 @@ const selectProduct = (product, index, qty = 1) => {
     return
   }
 
-  const defaultUnitId = product.units?.[0]?.id || ''
+  const defaultUnitId = getDefaultUnitForStore(product, isFromStoreWholesale.value)?.id || ''
   const itemUsesBatches = props.isBatchesEnabled && product.uses_batch_tracking
 
   // دمج تلقائي عند تكرار نفس الصنف والوحدة للأصناف بدون باتشات

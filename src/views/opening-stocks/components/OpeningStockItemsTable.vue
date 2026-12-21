@@ -2,8 +2,15 @@
 <script setup>
 import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useItemStore } from '@/stores/itemStore'
+import { useStoreStore } from '@/stores/storeStore'
 import { useToast } from 'vue-toastification'
 import { formatCurrency } from '@/utils/formatters'
+import {
+  getAllowedUnitsForStore,
+  getDefaultUnitForStore,
+  findBarcodeUnitConversionNotice,
+  resolveStoreById,
+} from '@/utils/storeUnits'
 
 const props = defineProps({
   items: { type: Array, required: true },
@@ -33,7 +40,14 @@ const props = defineProps({
 })
 
 const itemStore = useItemStore()
+const storeStore = useStoreStore()
 const toast = useToast()
+
+const isWholesaleStore = computed(() => {
+  const matched = resolveStoreById(storeStore.stores, props.form?.store_id)
+  if (matched) return Boolean(matched.wholesale_only)
+  return Boolean(itemStore.items?.[0]?.store_wholesale_only)
+})
 
 const cellRefs = ref({})
 const dropdownItemRefs = ref([])
@@ -69,11 +83,13 @@ const searchableItems = computed(() => {
 
     const allBarcodes = [...new Set([...directBarcodes, ...unitBarcodes])].filter(Boolean)
 
+    const defaultUnit = getDefaultUnitForStore(item, isWholesaleStore.value)
+
     return {
       ...item,
       id_display: `PRD-${item.id}`,
       name: item.name || '',
-      cost_display: item.units?.[0] ? `${parseFloat(item.units[0].cost || 0).toFixed(2)}` : '0.00',
+      cost_display: defaultUnit ? `${parseFloat(defaultUnit.cost || 0).toFixed(2)}` : '0.00',
       all_barcodes: allBarcodes,
       _uses_batch: props.isBatchesEnabled && props.resolveItemUsesBatchTracking(item),
     }
@@ -287,10 +303,21 @@ const onSelectProduct = async (row, product, index, initialQty = 1, isBarcode = 
     return
   }
 
-  const defaultUnit = product.units?.[0] || null
+  const allowedUnits = getAllowedUnitsForStore(product, isWholesaleStore.value)
+  const defaultUnit = getDefaultUnitForStore(product, isWholesaleStore.value)
   const defaultUnitId = defaultUnit?.id || ''
   const addQty = Number(initialQty) > 0 ? Number(initialQty) : 1
   const itemUsesBatch = props.isBatchesEnabled && props.resolveItemUsesBatchTracking(product)
+
+  const conversionNotice = findBarcodeUnitConversionNotice(
+    product,
+    product.matched_barcode,
+    defaultUnit,
+    isWholesaleStore.value,
+  )
+  if (conversionNotice) {
+    toast.info(conversionNotice)
+  }
 
   if (!itemUsesBatch) {
     const existingIndex = props.items.findIndex(
@@ -325,7 +352,7 @@ const onSelectProduct = async (row, product, index, initialQty = 1, isBarcode = 
   row.item_id = product.id
   row.item_id_display = `PRD-${product.id}`
   row.item_name = product.name || ''
-  row.available_units = product.units || []
+  row.available_units = allowedUnits
   row.item_unit_id = defaultUnitId
   row.uses_batch_tracking = itemUsesBatch
   row.batch_number = ''

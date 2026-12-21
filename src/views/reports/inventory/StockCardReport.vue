@@ -157,28 +157,44 @@
           الرصيد الافتتاحي السابق
         </div>
         <div class="text-xl font-black text-text-primary font-mono">
-          {{ stockCardSummary.opening_balance }}
+          {{
+            stockCardSummary.store_wholesale_only
+              ? stockCardSummary.display_opening_label || stockCardSummary.display_opening_balance
+              : stockCardSummary.opening_balance
+          }}
         </div>
       </AppCard>
 
       <AppCard class="p-4 border-r-4 border-r-success bg-surface-section shadow-sm">
         <div class="text-[10px] text-success font-bold uppercase mb-1">إجمالي حركات الوارد (+)</div>
         <div class="text-xl font-black text-success font-mono">
-          {{ stockCardSummary.total_incoming }}
+          {{
+            stockCardSummary.store_wholesale_only
+              ? `${stockCardSummary.display_total_incoming} ${stockCardSummary.display_unit_name || ''}`
+              : stockCardSummary.total_incoming
+          }}
         </div>
       </AppCard>
 
       <AppCard class="p-4 border-r-4 border-r-danger bg-surface-section shadow-sm">
         <div class="text-[10px] text-danger font-bold uppercase mb-1">إجمالي حركات الصادر (-)</div>
         <div class="text-xl font-black text-danger font-mono">
-          {{ stockCardSummary.total_outgoing }}
+          {{
+            stockCardSummary.store_wholesale_only
+              ? `${stockCardSummary.display_total_outgoing} ${stockCardSummary.display_unit_name || ''}`
+              : stockCardSummary.total_outgoing
+          }}
         </div>
       </AppCard>
 
       <AppCard class="p-4 border-r-4 border-r-primary bg-surface-section shadow-sm">
         <div class="text-[10px] text-primary font-bold uppercase mb-1">الرصيد الختامي الصافي</div>
         <div class="text-xl font-black text-primary font-mono">
-          {{ stockCardSummary.closing_balance }}
+          {{
+            stockCardSummary.store_wholesale_only
+              ? stockCardSummary.display_closing_label || stockCardSummary.display_closing_balance
+              : stockCardSummary.closing_balance
+          }}
         </div>
       </AppCard>
     </div>
@@ -238,7 +254,11 @@
           <span
             class="font-mono font-black text-xs text-text-primary bg-surface-ground px-2 py-1 rounded border border-surface-border"
           >
-            {{ item.running_balance }}
+            {{
+              stockCardSummary?.store_wholesale_only
+                ? item.display_running_label || item.display_running_balance
+                : item.running_balance
+            }}
           </span>
         </template>
       </AppTable>

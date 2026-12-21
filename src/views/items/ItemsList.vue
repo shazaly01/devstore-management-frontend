@@ -141,7 +141,12 @@
           <div class="space-y-4 my-2">
             <div>
               <label class="block text-xs font-bold text-text-secondary mb-1.5">
-                حد الطلب المقترح (بالوحدة الصغرى: {{ selectedItemForReorder?.base_unit_name }})
+                <template v-if="selectedItemForReorder?.store_wholesale_only">
+                  حد الطلب المقترح (بوحدة الجملة: {{ selectedItemForReorder?.display_unit_name }})
+                </template>
+                <template v-else>
+                  حد الطلب المقترح (بالوحدة الصغرى: {{ selectedItemForReorder?.base_unit_name }})
+                </template>
               </label>
               <AppInput
                 type="number"
@@ -878,7 +883,9 @@ const handleImportSuccess = (response) => {
 // --- معالجات إدارة وحفظ نافذة حد الطلب المنبثقة اللحظية ---
 const openReorderLevelModal = (item) => {
   selectedItemForReorder.value = item
-  reorderLevelForm.reorder_level = item.reorder_level ?? 0
+  reorderLevelForm.reorder_level = item.store_wholesale_only
+    ? (item.display_reorder_level ?? 0)
+    : (item.reorder_level ?? 0)
   isReorderModalOpen.value = true
 }
 
@@ -902,7 +909,13 @@ const submitReorderLevel = async () => {
 
     const targetItem = items.value.find((i) => i.id === selectedItemForReorder.value.id)
     if (targetItem) {
-      targetItem.reorder_level = reorderLevelForm.reorder_level
+      if (targetItem.store_wholesale_only) {
+        const factor = Number(targetItem.display_factor) > 0 ? Number(targetItem.display_factor) : 1
+        targetItem.display_reorder_level = reorderLevelForm.reorder_level
+        targetItem.reorder_level = Number((Number(reorderLevelForm.reorder_level) * factor).toFixed(4))
+      } else {
+        targetItem.reorder_level = reorderLevelForm.reorder_level
+      }
     }
 
     closeReorderLevelModal()

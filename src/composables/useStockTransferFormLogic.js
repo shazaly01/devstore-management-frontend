@@ -8,6 +8,12 @@ import { useLookupStore } from '@/stores/lookupStore'
 import { useSettingStore } from '@/stores/settingStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useToast } from 'vue-toastification'
+import {
+  getAllowedUnitsForStore,
+  getDefaultUnitForStore,
+  findBarcodeUnitConversionNotice,
+  resolveStoreById,
+} from '@/utils/storeUnits'
 
 function getLocalTodayDate() {
   const now = new Date()
@@ -472,7 +478,13 @@ export function useStockTransferFormLogic() {
       row.base_stock = parseFloat(matched.current_stock) || 0
       row.uses_batch_tracking = resolveItemUsesBatchTracking(matched)
       if (Array.isArray(matched.units) && matched.units.length > 0) {
-        row.available_units = matched.units
+        const fromStoreObj = resolveStoreById(fromStores.value, form.value.from_store_id)
+        const isFromWholesale = Boolean(fromStoreObj?.wholesale_only ?? matched.store_wholesale_only)
+        const allowedUnits = getAllowedUnitsForStore(matched, isFromWholesale)
+        row.available_units = allowedUnits
+        if (isFromWholesale && allowedUnits.length > 0 && !allowedUnits.some((u) => String(u.id) === String(row.item_unit_id))) {
+          row.item_unit_id = allowedUnits[0].id
+        }
       }
       if (row.uses_batch_tracking) {
         const merged = normalizeStoreBatches(matched.batches || [])
@@ -530,11 +542,24 @@ export function useStockTransferFormLogic() {
   }
 
   const applyProductToRow = (row, product, initialQty = 1) => {
-    const defaultUnit = product.units?.[0] || null
+    const fromStoreObj = resolveStoreById(fromStores.value, form.value.from_store_id)
+    const isFromWholesale = Boolean(fromStoreObj?.wholesale_only ?? product?.store_wholesale_only)
+    const allowedUnits = getAllowedUnitsForStore(product, isFromWholesale)
+    const defaultUnit = getDefaultUnitForStore(product, isFromWholesale)
+    const notice = findBarcodeUnitConversionNotice(
+      product,
+      product.matched_barcode,
+      defaultUnit,
+      isFromWholesale,
+    )
+    if (notice) {
+      toast.info(notice)
+    }
+
     row.item_id = product.id
     row.item_id_display = `PRD-${product.id}`
     row.item_name = product.name || ''
-    row.available_units = product.units || []
+    row.available_units = allowedUnits
     row.item_unit_id = defaultUnit?.id || ''
     row.uses_batch_tracking = resolveItemUsesBatchTracking(product)
     row.available_batches = row.uses_batch_tracking
