@@ -8,6 +8,9 @@ export const useFiscalYearStore = defineStore('fiscalYear', () => {
   const loading = ref(false)
   const saving = ref(false)
   const actionLoadingId = ref(null)
+  const closingPreview = ref(null)
+  const closingPreviewLoading = ref(false)
+  const closingPreviewError = ref(null)
   const error = ref(null)
   const validationErrors = ref(null)
 
@@ -34,6 +37,12 @@ export const useFiscalYearStore = defineStore('fiscalYear', () => {
   function clearErrors() {
     error.value = null
     validationErrors.value = null
+  }
+
+  function clearClosingPreview() {
+    closingPreview.value = null
+    closingPreviewError.value = null
+    closingPreviewLoading.value = false
   }
 
   async function fetchFiscalYears(filters = {}) {
@@ -100,6 +109,25 @@ export const useFiscalYearStore = defineStore('fiscalYear', () => {
     }
   }
 
+  async function fetchClosingPreview(id) {
+    closingPreviewLoading.value = true
+    closingPreviewError.value = null
+    closingPreview.value = null
+    try {
+      const response = await fiscalYearService.closingPreview(id)
+      closingPreview.value = response.data?.data || null
+      return closingPreview.value
+    } catch (err) {
+      closingPreviewError.value = extractErrorMessage(
+        err,
+        'تعذر تحميل تقرير جاهزية إقفال السنة المالية.',
+      )
+      throw err
+    } finally {
+      closingPreviewLoading.value = false
+    }
+  }
+
   async function closeFiscalYear(id) {
     actionLoadingId.value = id
     error.value = null
@@ -134,13 +162,18 @@ export const useFiscalYearStore = defineStore('fiscalYear', () => {
     loading,
     saving,
     actionLoadingId,
+    closingPreview,
+    closingPreviewLoading,
+    closingPreviewError,
     error,
     validationErrors,
     clearErrors,
+    clearClosingPreview,
     fetchFiscalYears,
     createFiscalYear,
     updateFiscalYear,
     deleteFiscalYear,
+    fetchClosingPreview,
     closeFiscalYear,
     reopenFiscalYear,
   }

@@ -46,6 +46,17 @@
       </div>
 
       <AppTable :headers="tableHeaders" :items="backups" :is-loading="loading">
+        <template #cell-name="{ item }">
+          <div class="flex flex-wrap items-center gap-2">
+            <span dir="ltr" class="font-mono text-xs text-text-primary font-semibold">
+              {{ item.name }}
+            </span>
+            <AppBadge v-if="item.is_protected" variant="warning" size="xs" pill dot>
+              إقفال سنة • محمية
+            </AppBadge>
+          </div>
+        </template>
+
         <template #cell-size="{ item }">
           <span dir="ltr" class="text-text-primary font-medium">{{ item.size }}</span>
         </template>
@@ -105,7 +116,7 @@
 
               <!-- زر حذف النسخة من السيرفر -->
               <button
-                v-if="authStore.can('backup.delete')"
+                v-if="authStore.can('backup.delete') && !item.is_protected"
                 @click.stop="openDeleteDialog(item)"
                 :disabled="restoring"
                 class="p-1 font-medium text-rose-500 hover:text-rose-400 disabled:opacity-50 transition-colors"
@@ -137,7 +148,7 @@
     <AppConfirmDialog
       v-model="isRestoreDialogOpen"
       title="تحذير: استعادة قاعدة البيانات"
-      :message="`إنذار أمني حاسم: هل أنت متأكد تماماً من رغبتك في استعادة قاعدة البيانات من النسخة '${backupToRestore?.name}'؟ هذا الإجراء سيقوم بحذف كافة الجداول والقيود الحالية واستبدالها بنظام هذه النسخة بالكامل. لن تتمكن من التراجع بعد البدء.`"
+      :message="restoreWarningMessage"
       @confirmed="restoreSelectedBackup"
     />
   </div>
@@ -151,6 +162,7 @@ import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
 
 // استيراد المكونات المساعدة
+import AppBadge from '@/components/ui/AppBadge.vue'
 import AppTable from '@/components/ui/AppTable.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
@@ -220,8 +232,10 @@ const deleteSelectedBackup = async () => {
     try {
       await backupStore.deleteBackup(backupToDelete.value.name)
       toast.success(`تم تدمير ملف النسخة '${backupToDelete.value.name}' بنجاح من السيرفر.`)
-    } catch {
-      toast.error('حدث خطأ أثناء محاولة تدمير الملف من القرص.')
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message || 'حدث خطأ أثناء محاولة تدمير الملف من القرص.',
+      )
     } finally {
       isDeleteDialogOpen.value = false
       backupToDelete.value = null
@@ -232,6 +246,15 @@ const deleteSelectedBackup = async () => {
 // --- منطق استعادة قاعدة البيانات ---
 const isRestoreDialogOpen = ref(false)
 const backupToRestore = ref(null)
+
+const restoreWarningMessage = computed(() => {
+  const name = backupToRestore.value?.name || ''
+  const base = `إنذار أمني حاسم: هل أنت متأكد تماماً من رغبتك في استعادة قاعدة البيانات من النسخة '${name}'؟ هذا الإجراء سيقوم بحذف كافة الجداول والقيود الحالية واستبدالها بنظام هذه النسخة بالكامل. لن تتمكن من التراجع بعد البدء.`
+  if (backupToRestore.value?.is_protected) {
+    return `${base} ملاحظة هامة: استعادة نسخة ما قبل إقفال السنة المالية ستمسح جميع الحركات والفواتير المسجلة بعدها في السنة الجديدة؛ لتصحيح أخطاء السنة السابقة دون فقدان البيانات الجديدة يُنصح باستخدام خيار (إعادة فتح السنة المالية) بدلاً من الاستعادة.`
+  }
+  return base
+})
 
 const openRestoreDialog = (item) => {
   backupToRestore.value = item

@@ -256,20 +256,32 @@ const syncUnitSalePrice = (row) => {
   updateRowTotal(row)
 }
 
+const getUnitCost = (row) => {
+  if (!row.available_units || !row.item_unit_id) return 0
+  const matchedUnit = row.available_units.find((u) => Number(u.id) === Number(row.item_unit_id))
+  return matchedUnit ? Number(matchedUnit.cost) || 0 : 0
+}
+
 const getMinAllowedPrice = (row) => {
   if (!row.available_units || !row.item_unit_id) return 0
-  const matchedUnit = row.available_units.find((u) => u.id === row.item_unit_id)
+  const matchedUnit = row.available_units.find((u) => Number(u.id) === Number(row.item_unit_id))
   return matchedUnit && matchedUnit.min_allowed_price !== undefined
     ? Number(matchedUnit.min_allowed_price) || 0
     : 0
 }
 
-const isPriceBelowMin = (row) => {
-  if (props.form?.invoice_type === 'return') return false
-  const minPrice = getMinAllowedPrice(row)
-  if (minPrice <= 0) return false
+const getPriceProtectionState = (row) => {
+  if (props.form?.invoice_type === 'return') return 'ok'
   const currentPrice = Number(row.unit_price) || 0
-  return currentPrice < minPrice
+  const unitCost = getUnitCost(row)
+  if (unitCost > 0 && currentPrice + 0.009 < unitCost) {
+    return 'below_cost'
+  }
+  const minPrice = getMinAllowedPrice(row)
+  if (minPrice > 0 && currentPrice + 0.009 < minPrice) {
+    return row.is_price_overridden ? 'manual_below_min' : 'auto_below_min'
+  }
+  return 'ok'
 }
 
 const getRowAvailableStock = (row, index) => {
@@ -549,15 +561,23 @@ const onPriceFocus = (index, event) => {
 const onPriceBlur = (row, index, event) => {
   activePriceIndex.value = null
   const val = event.target.value.replace(/[^0-9.-]/g, '')
-  row.unit_price = val === '' ? 0 : Number(val)
-  row.is_price_overridden = true
+  const nextPrice = val === '' ? 0 : Number(val)
+  const previousPrice = Number(row.unit_price) || 0
+  if (Math.abs(nextPrice - previousPrice) > 0.009) {
+    row.is_price_overridden = true
+  }
+  row.unit_price = nextPrice
   updateRowTotal(row)
 }
 
 const onPriceChange = (row, event) => {
   const val = event.target.value.replace(/[^0-9.-]/g, '')
-  row.unit_price = val === '' ? 0 : Number(val)
-  row.is_price_overridden = true
+  const nextPrice = val === '' ? 0 : Number(val)
+  const previousPrice = Number(row.unit_price) || 0
+  if (Math.abs(nextPrice - previousPrice) > 0.009) {
+    row.is_price_overridden = true
+  }
+  row.unit_price = nextPrice
   updateRowTotal(row)
 }
 
@@ -1750,16 +1770,32 @@ onBeforeUnmount(() => {
                       placeholder="0"
                       :class="[
                         'w-full h-9 px-2 text-center font-mono font-bold text-xs rounded-xl outline-none transition-all',
-                        isPriceBelowMin(row)
+                        getPriceProtectionState(row) === 'below_cost' ||
+                        getPriceProtectionState(row) === 'manual_below_min'
                           ? 'bg-danger/10 text-danger border border-danger/50 focus:border-danger shadow-sm'
-                          : 'invoice-pill-editable border text-text-primary',
+                          : getPriceProtectionState(row) === 'auto_below_min'
+                            ? 'bg-warning/10 text-warning border border-warning/50 focus:border-warning shadow-sm'
+                            : 'invoice-pill-editable border text-text-primary',
                       ]"
                     />
                     <span
-                      v-if="isPriceBelowMin(row)"
+                      v-if="getPriceProtectionState(row) === 'below_cost'"
+                      class="text-[9px] text-danger font-bold mt-0.5 whitespace-nowrap animate-pulse"
+                    >
+                      أقل من التكلفة: {{ formatSmartNumber(getUnitCost(row)) }}
+                    </span>
+                    <span
+                      v-else-if="getPriceProtectionState(row) === 'manual_below_min'"
                       class="text-[9px] text-danger font-bold mt-0.5 whitespace-nowrap animate-pulse"
                     >
                       الأدنى: {{ formatSmartNumber(getMinAllowedPrice(row)) }}
+                    </span>
+                    <span
+                      v-else-if="getPriceProtectionState(row) === 'auto_below_min'"
+                      class="text-[9px] text-warning font-bold mt-0.5 whitespace-nowrap"
+                      title="السعر المعتمد أقل قليلاً من الحد الأدنى (بسبب التقريب أو فئة السعر) — مسموح بالبيع طالما فوق التكلفة"
+                    >
+                      تنبيه — الأدنى: {{ formatSmartNumber(getMinAllowedPrice(row)) }}
                     </span>
                   </div>
                 </template>

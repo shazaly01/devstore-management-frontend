@@ -25,6 +25,10 @@ export default {
     return apiClient.delete(`${resource}/${id}`)
   },
 
+  closingPreview(id) {
+    return apiClient.get(`${resource}/${id}/closing-preview`)
+  },
+
   close(id) {
     return apiClient.post(`${resource}/${id}/close`)
   },

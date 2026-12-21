@@ -2392,23 +2392,36 @@ export function useSaleFormLogic() {
         : 0
     }
 
-    // 1. الفحص الصارم لسقف السعر الأدنى ومنع الإرسال فوراً عند وجود مخالفة (لفواتير البيع فقط)
+    // 1. الفحص الذكي لسقف السعر الأدنى (قاعدة المستويات الثلاثة) لفواتير البيع فقط:
+    //    - أقل من التكلفة (عند التكلفة > 0): منع صارم دائماً.
+    //    - تعديل يدوي من الكاشير تحت الحد الأدنى: منع صارم.
+    //    - سعر البطاقة المقرب أو فئة سعر معتمدة دون تعديل يدوي: يُسمح مع تنبيه أصفر في الجدول.
     if (form.value.invoice_type === 'sale') {
       for (let i = 0; i < items.value.length; i++) {
         const row = items.value[i]
         if (!row.item_id || !row.item_unit_id) continue
 
-        const matchedUnit = row.available_units?.find((u) => u.id === row.item_unit_id)
+        const matchedUnit = row.available_units?.find(
+          (u) => Number(u.id) === Number(row.item_unit_id),
+        )
+        const unitCost = matchedUnit ? Number(matchedUnit.cost) || 0 : 0
         const minPrice =
           matchedUnit && matchedUnit.min_allowed_price !== undefined
             ? Number(matchedUnit.min_allowed_price) || 0
             : 0
 
         const currentUnitPrice = parseFloat(row.unit_price) || 0
+        const itemName = row.item_name || `الصنف في السطر (${i + 1})`
+        const unitName = matchedUnit?.unit_name || 'الوحدة المختارة'
 
-        if (minPrice > 0 && currentUnitPrice < minPrice) {
-          const itemName = row.item_name || `الصنف في السطر (${i + 1})`
-          const unitName = matchedUnit?.unit_name || 'الوحدة المختارة'
+        if (unitCost > 0 && currentUnitPrice + 0.009 < unitCost) {
+          toast.error(
+            `لا يمكن حفظ الفاتورة: سعر الصنف [${itemName}] لوحدة [${unitName}] (${formatNumber(currentUnitPrice)}) أقل من التكلفة (${formatNumber(unitCost)}).`,
+          )
+          return
+        }
+
+        if (row.is_price_overridden && minPrice > 0 && currentUnitPrice + 0.009 < minPrice) {
           toast.error(
             `لا يمكن حفظ الفاتورة: سعر الصنف [${itemName}] لوحدة [${unitName}] (${formatNumber(currentUnitPrice)}) أقل من السعر الأدنى المسموح به (${formatNumber(minPrice)}).`,
           )

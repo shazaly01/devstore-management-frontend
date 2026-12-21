@@ -70,6 +70,24 @@
             <p v-else-if="openYears.length === 0" class="text-xs text-text-muted mt-1">
               جميع السنوات المسجلة مغلقة؛ يمكنك فتح سنة مالية جديدة للبدء بتسجيل العمليات.
             </p>
+            <div
+              v-if="upcomingMissingYearInfo"
+              class="mt-2.5 pt-2.5 border-t border-surface-border flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+            >
+              <p class="text-xs font-semibold text-warning">
+                {{ upcomingMissingYearInfo.message }}
+              </p>
+              <AppButton
+                v-if="authStore.can('fiscal_year.create')"
+                variant="secondary"
+                size="sm"
+                class="shrink-0 self-start sm:self-center"
+                @click="openNewYearFromStartDate(upcomingMissingYearInfo.nextDayStr)"
+              >
+                <PlusIcon class="w-4 h-4 ml-1.5" />
+                فتح سنة {{ upcomingMissingYearInfo.nextYear }}
+              </AppButton>
+            </div>
           </div>
         </div>
       </div>
@@ -105,11 +123,17 @@
       @confirmed="confirmDeleteFiscalYear"
     />
 
-    <AppConfirmDialog
+    <FiscalYearClosePreviewModal
       v-model="isCloseDialogOpen"
-      title="تأكيد إغلاق السنة المالية"
-      :message="`هل أنت متأكد من إغلاق '${targetFiscalYear?.name}'؟ سيقوم النظام بتوليد قيد إقفال سنوي لتصفير حسابات الإيرادات والمصروفات وبنود المصروفات وترحيل صافي الربح/الخسارة إلى الأرباح المبقاة (2203)، ومنع إنشاء أو تعديل أو حذف أي حركة ضمن فترتها (${targetFiscalYear?.start_date} إلى ${targetFiscalYear?.end_date}).`"
+      :fiscal-year="targetFiscalYear"
+      :preview="closingPreview"
+      :loading="closingPreviewLoading"
+      :error="closingPreviewError"
+      :is-closing="actionLoadingId === targetFiscalYear?.id"
+      :can-create-fiscal-year="authStore.can('fiscal_year.create')"
       @confirmed="confirmCloseFiscalYear"
+      @retry="retryClosingPreview"
+      @create-next-year="handleCreateNextYearFromPreview"
     />
 
     <AppConfirmDialog
@@ -122,7 +146,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useFiscalYearStore } from '@/stores/fiscalYearStore'
 import { useAuthStore } from '@/stores/authStore'
 import { storeToRefs } from 'pinia'
@@ -137,11 +161,20 @@ import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
 import FiscalYearsFilter from './FiscalYearsFilter.vue'
 import FiscalYearsTable from './FiscalYearsTable.vue'
 import FiscalYearModal from './FiscalYearModal.vue'
+import FiscalYearClosePreviewModal from './FiscalYearClosePreviewModal.vue'
 
 const fiscalYearStore = useFiscalYearStore()
 const authStore = useAuthStore()
-const { fiscalYears, loading, saving, actionLoadingId, validationErrors } =
-  storeToRefs(fiscalYearStore)
+const {
+  fiscalYears,
+  loading,
+  saving,
+  actionLoadingId,
+  closingPreview,
+  closingPreviewLoading,
+  closingPreviewError,
+  validationErrors,
+} = storeToRefs(fiscalYearStore)
 const toast = useToast()
 
 const searchQuery = ref('')
@@ -154,6 +187,65 @@ const openYears = computed(() =>
 )
 
 const oldestOpenYear = computed(() => openYears.value[0] || null)
+
+const latestOpenYear = computed(() =>
+  openYears.value.length > 0 ? openYears.value[openYears.value.length - 1] : null,
+)
+
+const addOneDayToDateString = (dateStr) => {
+  const [y, m, d] = String(dateStr).split('-').map(Number)
+  if (!y || !m || !d) return ''
+  const next = new Date(Date.UTC(y, m - 1, d + 1))
+  return next.toISOString().slice(0, 10)
+}
+
+const daysBetweenTodayAnd = (dateStr) => {
+  const [y, m, d] = String(dateStr).split('-').map(Number)
+  if (!y || !m || !d) return null
+  const now = new Date()
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  const targetUtc = Date.UTC(y, m - 1, d)
+  return Math.round((targetUtc - todayUtc) / 86400000)
+}
+
+const upcomingMissingYearInfo = computed(() => {
+  const latest = latestOpenYear.value
+  if (!latest?.end_date) return null
+
+  const nextDayStr = addOneDayToDateString(latest.end_date)
+  if (!nextDayStr) return null
+
+  const hasCoveringYear = fiscalYears.value.some(
+    (fy) =>
+      fy.start_date &&
+      fy.end_date &&
+      String(fy.start_date) <= nextDayStr &&
+      String(fy.end_date) >= nextDayStr,
+  )
+  if (hasCoveringYear) return null
+
+  const daysRemaining = daysBetweenTodayAnd(latest.end_date)
+  if (daysRemaining === null || daysRemaining > 15) return null
+
+  const nextYear = nextDayStr.slice(0, 4)
+  let message
+  if (daysRemaining < 0) {
+    message = `انتهت السنة المالية (${latest.name}) منذ ${Math.abs(daysRemaining)} يوم ولم تُنشأ سنة مالية تغطي (${nextDayStr}) بعد.`
+  } else if (daysRemaining === 0) {
+    message = `تنتهي السنة المالية (${latest.name}) اليوم (${latest.end_date}) ولم تُنشأ سنة مالية تغطي (${nextDayStr}) بعد.`
+  } else {
+    message = `تنبيه: تنتهي السنة المالية (${latest.name}) خلال ${daysRemaining} يوم (${latest.end_date}) ولم تُنشأ سنة مالية تغطي (${nextDayStr}) بعد.`
+  }
+
+  return {
+    yearName: latest.name,
+    endDate: latest.end_date,
+    nextDayStr,
+    nextYear,
+    daysRemaining,
+    message,
+  }
+})
 
 const latestClosedStartDate = computed(() => {
   const closedDates = fiscalYears.value
@@ -205,6 +297,16 @@ const openFiscalYearModal = (fiscalYear = null) => {
   isModalOpen.value = true
 }
 
+const openNewYearFromStartDate = (startDateStr) => {
+  const targetYear = String(startDateStr || '').slice(0, 4) || String(new Date().getFullYear())
+  openFiscalYearModal({
+    name: `السنة المالية ${targetYear}`,
+    start_date: startDateStr || `${targetYear}-01-01`,
+    end_date: `${targetYear}-12-31`,
+    notes: '',
+  })
+}
+
 const openNewYearModal = () => {
   const years = fiscalYears.value
     .map((fy) => parseInt(String(fy.end_date || '').slice(0, 4), 10))
@@ -253,7 +355,25 @@ const openDeleteDialog = (fiscalYear) => {
 const openCloseDialog = (fiscalYear) => {
   targetFiscalYear.value = fiscalYear
   isCloseDialogOpen.value = true
+  fiscalYearStore.fetchClosingPreview(fiscalYear.id).catch(() => {})
 }
+
+const retryClosingPreview = () => {
+  if (!targetFiscalYear.value) return
+  fiscalYearStore.fetchClosingPreview(targetFiscalYear.value.id).catch(() => {})
+}
+
+const handleCreateNextYearFromPreview = (nextDayDate) => {
+  isCloseDialogOpen.value = false
+  openNewYearFromStartDate(nextDayDate)
+}
+
+watch(isCloseDialogOpen, (isOpen) => {
+  if (!isOpen) {
+    fiscalYearStore.clearClosingPreview()
+    targetFiscalYear.value = null
+  }
+})
 
 const openReopenDialog = (fiscalYear) => {
   targetFiscalYear.value = fiscalYear
@@ -280,9 +400,12 @@ const confirmDeleteFiscalYear = async () => {
 
 const confirmCloseFiscalYear = async () => {
   if (!targetFiscalYear.value) return
+  const closingId = targetFiscalYear.value.id
+  const closingName = targetFiscalYear.value.name
   try {
-    await fiscalYearStore.closeFiscalYear(targetFiscalYear.value.id)
-    toast.success(`تم إغلاق '${targetFiscalYear.value.name}' بنجاح.`)
+    const result = await fiscalYearStore.closeFiscalYear(closingId)
+    toast.success(result?.message || `تم إغلاق '${closingName}' بنجاح.`)
+    isCloseDialogOpen.value = false
     await loadFiscalYears()
   } catch (error) {
     toast.error(
@@ -290,9 +413,9 @@ const confirmCloseFiscalYear = async () => {
         error.response?.data?.message ||
         'تعذر إغلاق السنة المالية.',
     )
-  } finally {
-    isCloseDialogOpen.value = false
-    targetFiscalYear.value = null
+    if (isCloseDialogOpen.value && targetFiscalYear.value?.id === closingId) {
+      fiscalYearStore.fetchClosingPreview(closingId).catch(() => {})
+    }
   }
 }
 

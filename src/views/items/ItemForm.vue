@@ -175,16 +175,7 @@
         />
       </div>
 
-      <!-- 4. تبويب سياسات وهوامش التسعير المتقدمة -->
-      <div v-show="activeTab === 'advanced_pricing'">
-        <ItemAdvancedPricingTab
-          :form-state="form"
-          @update:form-state="handleFormStateUpdate"
-          @clear-error="clearBackendError"
-        />
-      </div>
-
-      <!-- 5. تبويب مكونات الصنف التجميعي (ديناميكي) -->
+      <!-- 4. تبويب مكونات الصنف التجميعي (ديناميكي) -->
       <div v-show="activeTab === 'components' && form.is_composite">
         <ItemComponentsSection
           :form-state="form"
@@ -233,7 +224,6 @@ import AppInput from '@/components/ui/AppInput.vue'
 import ItemBaseInfo from './components/ItemBaseInfo.vue'
 import ItemPriceListsTab from './components/ItemPriceListsTab.vue'
 import ItemUnitsSplitLayout from './components/ItemUnitsSplitLayout.vue'
-import ItemAdvancedPricingTab from './components/ItemAdvancedPricingTab.vue'
 import ItemComponentsSection from './components/ItemComponentsSection.vue'
 
 const route = useRoute()
@@ -260,7 +250,6 @@ const visibleTabs = computed(() => {
     { id: 'general', label: 'البيانات والتسعير السريع', icon: '⚡' },
     { id: 'price_lists', label: 'فئات الأسعار والخصومات', icon: '📊' },
     { id: 'units', label: 'الوحدات الإضافية والتحويلات', icon: '📦' },
-    { id: 'advanced_pricing', label: 'سياسات وهوامش التسعير', icon: '⚙️' },
   ]
 
   if (form.is_composite) {
@@ -280,6 +269,9 @@ const hasTabErrors = (tabId) => {
         errors.category_id ||
           errors.base_unit_id ||
           errors.profit_margin ||
+          errors.pricing_policy ||
+          errors.min_margin_percentage ||
+          errors.rounding_rule ||
           errors.expiry_date ||
           errors.track_batches,
       )
@@ -287,8 +279,6 @@ const hasTabErrors = (tabId) => {
       return Boolean(errors.units)
     case 'components':
       return Object.keys(errors).some((key) => key.startsWith('components'))
-    case 'advanced_pricing':
-      return Boolean(errors.pricing_policy || errors.min_margin_percentage || errors.rounding_rule)
     default:
       return false
   }
@@ -585,7 +575,13 @@ const submitForm = async () => {
         'عفواً، يرجى مراجعة وتصحيح أخطاء التحقق بالبيانات المدخلة.'
       toast.error(errorMessage)
 
-      if (batchTrackError && !nameError) {
+      if (
+        (batchTrackError ||
+          itemStore.validationErrors?.pricing_policy ||
+          itemStore.validationErrors?.min_margin_percentage ||
+          itemStore.validationErrors?.rounding_rule) &&
+        !nameError
+      ) {
         activeTab.value = 'general'
       }
 

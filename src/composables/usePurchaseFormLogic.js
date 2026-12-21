@@ -1452,8 +1452,16 @@ export function usePurchaseFormLogic() {
       }
 
       if (isRowMarginInvalid(row)) {
+        const unitCost = parseFloat(row.unit_cost) || 0
+        const minMargin = parseFloat(Number(row.min_margin_percentage).toFixed(2))
+        const minAllowedPrice = parseFloat((unitCost * (1 + minMargin / 100)).toFixed(2))
+        const sellingPrice =
+          row.selling_price !== null && row.selling_price !== '' && row.selling_price !== undefined
+            ? parseFloat(Number(row.selling_price).toFixed(2))
+            : parseFloat((unitCost * (1 + (parseFloat(row.profit_margin) || 0) / 100)).toFixed(2))
+
         toast.error(
-          `الصنف "${label}": نسبة الربح (${row.profit_margin}%) أقل من الحد الأدنى المسموح به (${row.min_margin_percentage}%).`,
+          `الصنف "${label}": سعر البيع (${formatNumber(sellingPrice)}) بنسبة ربح (${row.profit_margin}%) أقل من الحد الأدنى المسموح به: ${formatNumber(minAllowedPrice)} (${row.min_margin_percentage}%).`,
         )
         return false
       }

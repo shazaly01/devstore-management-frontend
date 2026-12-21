@@ -143,6 +143,21 @@ const getRowAvailableStock = (row) => {
   return parseFloat((row.base_stock / factor).toFixed(2))
 }
 
+const getRowMinAllowedPrice = (row) => {
+  const cost = parseFloat(row?.unit_cost) || 0
+  if (
+    cost <= 0 ||
+    row?.min_margin_percentage === null ||
+    row?.min_margin_percentage === '' ||
+    row?.min_margin_percentage === undefined
+  ) {
+    return 0
+  }
+  const minMargin = parseFloat(row.min_margin_percentage) || 0
+  if (minMargin <= 0) return 0
+  return parseFloat((cost * (1 + minMargin / 100)).toFixed(2))
+}
+
 const isReturnMode = computed(() => props.form.invoice_type === 'return')
 
 const getDisplayStockForRow = (row) => {
@@ -1801,7 +1816,9 @@ onBeforeUnmount(() => {
                   >
                     {{
                       getValidationError(`items.${index}.profit_margin`) ||
-                      `أقل من الحد (${row.min_margin_percentage}%)`
+                      (getRowMinAllowedPrice(row) > 0
+                        ? `أقل من ${formatSmartNumber(getRowMinAllowedPrice(row))} (${row.min_margin_percentage}%)`
+                        : `أقل من الحد (${row.min_margin_percentage}%)`)
                     }}
                   </p>
                 </template>
@@ -1837,6 +1854,13 @@ onBeforeUnmount(() => {
                     class="text-danger text-[10px] font-bold mt-1 text-center leading-tight"
                   >
                     {{ getValidationError(`items.${index}.min_margin_percentage`) }}
+                  </p>
+                  <p
+                    v-else-if="getRowMinAllowedPrice(row) > 0"
+                    class="text-text-muted text-[10px] font-mono font-semibold mt-0.5 text-center whitespace-nowrap"
+                    title="أقل سعر بيع مسموح محسوباً من التكلفة وأقل هامش ربح"
+                  >
+                    الأدنى: {{ formatSmartNumber(getRowMinAllowedPrice(row)) }}
                   </p>
                 </template>
                 <div

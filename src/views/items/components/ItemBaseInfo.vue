@@ -103,6 +103,37 @@
           تنبيه: لا يوجد سعر صرف مسجل لـ ({{ selectedCurrencyInfo?.name }}) بعد — يتم استخدام القيمة
           1 مؤقتاً. أدخل سعر الصرف يدوياً أو سجّله من شاشة العملة وسياسات التسعير.
         </p>
+
+        <!-- سياسة التسعير المطبقة للصنف (مرتبطة مباشرة بسعر الصرف) -->
+        <div class="pt-2 border-t border-surface-border/60">
+          <label
+            for="pricing-policy"
+            class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
+          >
+            سياسة التسعير المطبقة للصنف
+          </label>
+          <AppDropdown
+            id="pricing-policy"
+            :model-value="props.formState.pricing_policy"
+            @update:model-value="(val) => updateField('pricing_policy', val)"
+            :options="pricingPolicies"
+            placeholder="اختر السياسة..."
+            :show-clear="false"
+          />
+          <p class="text-[11px] text-text-muted mt-1">
+            (تلقائي مرتبط بسعر الصرف): يتيح تحديث سعر البيع تلقائياً عند اعتماد فاتورة مشتريات،
+            وفلترة هذه الأصناف وحدها في شاشة تحديث أسعار البيع.
+          </p>
+          <div v-if="validationErrors && validationErrors.pricing_policy" class="mt-1 space-y-0.5">
+            <p
+              v-for="(err, i) in validationErrors.pricing_policy"
+              :key="i"
+              class="text-danger text-xs font-bold"
+            >
+              {{ err }}
+            </p>
+          </div>
+        </div>
       </div>
 
       <!-- 4. كبسولة التسعير التبادلي المزدوج (أجنبي ⇄ محلي) وهامش وسعر البيع -->
@@ -148,40 +179,68 @@
           />
         </div>
 
-        <!-- ج. هامش الربح المستهدف (%) -->
-        <div>
-          <label
-            for="direct-profit-margin"
-            class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
-          >
-            هامش الربح المستهدف (%)
-          </label>
-          <div class="relative w-32">
-            <AppInput
-              id="direct-profit-margin"
-              :model-value="props.formState.profit_margin"
-              @update:model-value="(val) => updateProfitMargin(val ? Number(val) : 0)"
-              type="number"
-              dir="ltr"
-              min="0"
-              step="0.01"
-              placeholder="0.00"
-              input-class="h-10 font-mono text-right pr-3 pl-7 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-            />
-            <span
-              class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-text-muted pointer-events-none select-none"
+        <!-- ج. هامش الربح المستهدف (%) وقاعدة التقريب السعري -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+          <div class="sm:col-span-4">
+            <label
+              for="direct-profit-margin"
+              class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
             >
-              %
-            </span>
+              هامش الربح المستهدف (%)
+            </label>
+            <div class="relative">
+              <AppInput
+                id="direct-profit-margin"
+                :model-value="props.formState.profit_margin"
+                @update:model-value="(val) => updateProfitMargin(val ? Number(val) : 0)"
+                type="number"
+                dir="ltr"
+                min="0"
+                step="0.01"
+                placeholder="0.00"
+                input-class="h-10 font-mono text-right pr-3 pl-7 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              />
+              <span
+                class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-text-muted pointer-events-none select-none"
+              >
+                %
+              </span>
+            </div>
+            <div v-if="validationErrors && validationErrors.profit_margin" class="mt-1 space-y-0.5">
+              <p
+                v-for="(err, i) in validationErrors.profit_margin"
+                :key="i"
+                class="text-danger text-xs font-bold"
+              >
+                {{ err }}
+              </p>
+            </div>
           </div>
-          <div v-if="validationErrors && validationErrors.profit_margin" class="mt-1 space-y-0.5">
-            <p
-              v-for="(err, i) in validationErrors.profit_margin"
-              :key="i"
-              class="text-danger text-xs font-bold"
+
+          <div class="sm:col-span-8">
+            <label
+              for="rounding-rule"
+              class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
             >
-              {{ err }}
-            </p>
+              قاعدة التقريب السعري
+            </label>
+            <AppDropdown
+              id="rounding-rule"
+              :model-value="props.formState.rounding_rule"
+              @update:model-value="(val) => handleRoundingRuleChange(val)"
+              :options="roundingRules"
+              placeholder="اختر قاعدة التقريب..."
+              :show-clear="false"
+            />
+            <div v-if="validationErrors && validationErrors.rounding_rule" class="mt-1 space-y-0.5">
+              <p
+                v-for="(err, i) in validationErrors.rounding_rule"
+                :key="i"
+                class="text-danger text-xs font-bold"
+              >
+                {{ err }}
+              </p>
+            </div>
           </div>
         </div>
 
@@ -196,6 +255,105 @@
             input-class="!h-10 !font-mono !text-right !border-primary/50 focus:!border-primary ring-1 ring-primary/20"
             @update:model-value="handleDirectPriceInput"
           />
+        </div>
+
+        <!-- هـ. الحد الأدنى للبيع (حماية السعر): احتساب تبادلي بين النسبة وأقل سعر بيع -->
+        <div class="pt-3 border-t border-primary/15 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-text-primary flex items-center gap-1.5">
+              <span>الحد الأدنى للبيع (حماية السعر)</span>
+            </span>
+            <button
+              v-if="baseUnitCost > 0 && baseUnitPrice > 0"
+              type="button"
+              @click="matchMinPriceToSellingPrice"
+              class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-surface-section text-primary border border-primary/30 hover:bg-primary hover:text-white transition-colors cursor-pointer select-none"
+              title="ضبط أقل سعر بيع مسموح ليساوي سعر بيع الجمهور الحالي"
+            >
+              = نفس سعر البيع
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+            <div>
+              <label
+                for="min-margin"
+                class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
+              >
+                أقل هامش ربح (%)
+              </label>
+              <div class="relative">
+                <AppInput
+                  id="min-margin"
+                  :model-value="props.formState.min_margin_percentage"
+                  @update:model-value="handleMinMarginInput"
+                  type="number"
+                  dir="ltr"
+                  min="0"
+                  step="0.01"
+                  placeholder="0.00"
+                  input-class="h-10 font-mono text-right pr-3 pl-7 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                />
+                <span
+                  class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-text-muted pointer-events-none select-none"
+                >
+                  %
+                </span>
+              </div>
+              <div
+                v-if="validationErrors && validationErrors.min_margin_percentage"
+                class="mt-1 space-y-0.5"
+              >
+                <p
+                  v-for="(err, i) in validationErrors.min_margin_percentage"
+                  :key="i"
+                  class="text-danger text-xs font-bold"
+                >
+                  {{ err }}
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <AppCurrencyInput
+                id="min-selling-price"
+                label="أقل سعر بيع مسموح"
+                :model-value="displayedMinPrice"
+                :precision="2"
+                :disabled="baseUnitCost <= 0"
+                label-class="!text-xs !font-semibold !text-text-muted !mb-1.5"
+                input-class="!h-10 !font-mono !text-right"
+                @update:model-value="handleMinPriceInput"
+              />
+              <p v-if="baseUnitCost <= 0" class="text-[10px] text-text-muted mt-1">
+                أدخل التكلفة أولاً لتحديد أقل سعر بيع مباشرة.
+              </p>
+            </div>
+          </div>
+
+          <p class="text-[11px] text-text-muted leading-relaxed">
+            اكتب أقل سعر بيع بدون كسور ليحسب النظام النسبة تلقائياً، أو أدخل النسبة لمشاهدة المبلغ
+            المقابل لها فوراً. يُستخدم في فواتير المبيعات والمشتريات ورادار الهوامش.
+          </p>
+
+          <!-- تنبيه فوري عند تعارض التقريب أو ارتفاع الحد الأدنى عن سعر البيع المعتمد -->
+          <div
+            v-if="isMinPriceAboveSellingPrice"
+            class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-warning/10 border border-warning/35 text-xs text-warning font-semibold"
+          >
+            <span>
+              تنبيه: سعر البيع الحالي ({{ formatDisplayNumber(baseUnitPrice) }}) أقل من الحد الأدنى
+              ({{ formatDisplayNumber(effectiveMinPrice) }} —
+              {{ formatDisplayNumber(props.formState.min_margin_percentage) }}%).
+            </span>
+            <button
+              type="button"
+              @click="matchMinPriceToSellingPrice"
+              class="shrink-0 px-2.5 py-1 rounded-lg bg-warning text-white font-bold text-[11px] hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              ضبط الحد الأدنى على {{ formatDisplayNumber(baseUnitPrice) }}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -432,13 +590,35 @@ const formattedReadOnlyExpiry = computed(() =>
 
 const quickBarcode = ref('')
 const customExchangeRate = ref(null)
+const minPriceOverride = ref(null)
 
-// تفريغ حقل الباركود تلقائياً عند تصفير اسم الصنف للصنف الجديد
+const pricingPolicies = computed(() => {
+  const options = [
+    { id: 'manual', name: 'تسعير يدوي مستقل' },
+    { id: 'auto_indexed', name: 'تلقائي مرتبط بسعر الصرف' },
+  ]
+  if (props.formState.pricing_policy === 'phased') {
+    options.push({ id: 'phased', name: 'تسعير مرحلي / شرائح (قديم)' })
+  }
+  return options
+})
+
+const roundingRules = [
+  { id: 'none', name: 'بدون تقريب (الكسور المباشرة)' },
+  { id: 'nearest_50', name: 'لأقرب 50 جنيه' },
+  { id: 'nearest_100', name: 'لأقرب 100 جنيه' },
+  { id: 'nearest_500', name: 'لأقرب 500 جنيه' },
+  { id: 'psychological_90', name: 'تقريب نفسي (ينتهي بـ 90)' },
+  { id: 'psychological_900', name: 'تقريب نفسي (ينتهي بـ 900)' },
+]
+
+// تفريغ حقل الباركود والسعر الأدنى المؤقت تلقائياً عند تصفير اسم الصنف للصنف الجديد
 watch(
   () => props.formState.name,
   (newVal) => {
     if (!newVal) {
       quickBarcode.value = ''
+      minPriceOverride.value = null
     }
   },
 )
@@ -449,6 +629,7 @@ watch(
   (newVal) => {
     if (!newVal) {
       quickBarcode.value = ''
+      minPriceOverride.value = null
     }
   },
 )
@@ -529,6 +710,44 @@ const baseUnitPrice = computed(() => {
   return props.formState.units?.[0]?.price ?? 0
 })
 
+const calculatedMinPrice = computed(() => {
+  const cost = Number(baseUnitCost.value) || 0
+  const minMargin = Number(props.formState.min_margin_percentage) || 0
+  if (cost <= 0 || minMargin <= 0) return 0
+  return Number((cost * (1 + minMargin / 100)).toFixed(2))
+})
+
+const displayedMinPrice = computed(() => {
+  if (minPriceOverride.value !== null) {
+    return minPriceOverride.value
+  }
+  return calculatedMinPrice.value
+})
+
+const effectiveMinPrice = computed(() => {
+  if (minPriceOverride.value !== null) {
+    return Number(minPriceOverride.value) || 0
+  }
+  return calculatedMinPrice.value
+})
+
+const isMinPriceAboveSellingPrice = computed(() => {
+  const cost = Number(baseUnitCost.value) || 0
+  const price = Number(baseUnitPrice.value) || 0
+  const minMargin = Number(props.formState.min_margin_percentage) || 0
+  if (cost <= 0 || price <= 0 || minMargin <= 0) return false
+  return effectiveMinPrice.value - price > 0.009
+})
+
+const formatDisplayNumber = (value) => {
+  const num = Number(value)
+  if (!Number.isFinite(num)) return '0'
+  return new Intl.NumberFormat('en-US', {
+    minimumFractionDigits: num % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(num)
+}
+
 const baseUnitBarcodes = computed(() => {
   return props.formState.units?.[0]?.barcodes || []
 })
@@ -581,6 +800,7 @@ const updatePricesArray = (pricesList, newPrice, roundingRule) => {
  */
 const handleForeignCostInput = (foreignVal) => {
   if (!props.formState.units || props.formState.units.length === 0) return
+  minPriceOverride.value = null
 
   const fCost = foreignVal !== null && foreignVal !== undefined ? Number(foreignVal) : 0
   const rate = activeExchangeRate.value
@@ -619,6 +839,7 @@ const handleForeignCostInput = (foreignVal) => {
  */
 const handleLocalCostInput = (localVal) => {
   if (!props.formState.units || props.formState.units.length === 0) return
+  minPriceOverride.value = null
 
   const lCost = localVal !== null && localVal !== undefined ? Number(localVal) : 0
   const rate = activeExchangeRate.value
@@ -718,6 +939,81 @@ const handleDirectPriceInput = (priceVal) => {
 }
 
 /**
+ * 4.5. إدارة قاعدة التقريب السعري والحد الأدنى التبادلي (أقل هامش % ⇄ أقل سعر بيع)
+ */
+const handleRoundingRuleChange = (ruleValue) => {
+  emit('clear-error', 'rounding_rule')
+
+  const rule = ruleValue || 'none'
+  const margin = Number(props.formState.profit_margin || 0)
+
+  let clonedUnits = JSON.parse(JSON.stringify(props.formState.units || []))
+
+  if (clonedUnits.length > 0) {
+    const baseCost = Number(clonedUnits[0].cost || 0)
+    const rawBasePrice = baseCost * (1 + margin / 100)
+    const basePrice = applyRounding(rawBasePrice, rule)
+
+    clonedUnits[0].price = basePrice
+    clonedUnits[0].prices = updatePricesArray(clonedUnits[0].prices, basePrice, rule)
+
+    for (let i = 1; i < clonedUnits.length; i++) {
+      const factor = Number(clonedUnits[i].conversion_factor || 1)
+      const unitPrice = applyRounding(basePrice * factor, rule)
+      clonedUnits[i].price = unitPrice
+      clonedUnits[i].prices = updatePricesArray(clonedUnits[i].prices, unitPrice, rule)
+    }
+  }
+
+  emit('update:formState', {
+    ...props.formState,
+    rounding_rule: rule,
+    units: clonedUnits,
+  })
+}
+
+const handleMinMarginInput = (val) => {
+  emit('clear-error', 'min_margin_percentage')
+  minPriceOverride.value = null
+  const numericVal = val !== '' && val !== null && val !== undefined ? Math.max(0, Number(val)) : 0
+  emit('update:formState', {
+    ...props.formState,
+    min_margin_percentage: Number.isFinite(numericVal) ? numericVal : 0,
+  })
+}
+
+const handleMinPriceInput = (priceVal) => {
+  emit('clear-error', 'min_margin_percentage')
+  const cost = Number(baseUnitCost.value) || 0
+  if (cost <= 0) return
+
+  const pVal =
+    priceVal !== null && priceVal !== undefined && priceVal !== '' ? Number(priceVal) : 0
+  if (!Number.isFinite(pVal) || pVal <= 0) {
+    minPriceOverride.value = null
+    emit('update:formState', {
+      ...props.formState,
+      min_margin_percentage: 0,
+    })
+    return
+  }
+
+  minPriceOverride.value = pVal
+  const computedMargin = pVal > cost ? Number((((pVal - cost) / cost) * 100).toFixed(2)) : 0
+  emit('update:formState', {
+    ...props.formState,
+    min_margin_percentage: computedMargin,
+  })
+}
+
+const matchMinPriceToSellingPrice = () => {
+  const price = Number(baseUnitPrice.value) || 0
+  if (price > 0) {
+    handleMinPriceInput(price)
+  }
+}
+
+/**
  * 5. ضبط سعر الصرف المخصص للصنف (يبقى ثابتاً في الذاكرة لتسهيل إدخال الأصناف التالية)
  */
 const handleRateAdjustment = (newRate) => {
@@ -765,6 +1061,7 @@ const handleCurrencyChange = (currId) => {
  */
 const handleBaseUnitChange = (unitId) => {
   emit('clear-error', 'base_unit_id')
+  minPriceOverride.value = null
 
   let updatedUnits = []
   if (unitId) {

@@ -34,8 +34,9 @@
             id="fiscal-year-start-date"
             type="date"
             v-model="form.start_date"
+            :disabled="isClosedYear"
             required
-            class="block w-full rounded-md py-2 px-3 bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 text-sm font-bold font-mono text-text-primary shadow-inner hover:border-primary/50 focus:bg-surface-section focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all cursor-pointer"
+            class="block w-full rounded-md py-2 px-3 bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 text-sm font-bold font-mono text-text-primary shadow-inner hover:border-primary/50 focus:bg-surface-section focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           />
           <p
             v-if="localErrors.start_date || getFieldError('start_date')"
@@ -56,8 +57,9 @@
             id="fiscal-year-end-date"
             type="date"
             v-model="form.end_date"
+            :disabled="isClosedYear"
             required
-            class="block w-full rounded-md py-2 px-3 bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 text-sm font-bold font-mono text-text-primary shadow-inner hover:border-primary/50 focus:bg-surface-section focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all cursor-pointer"
+            class="block w-full rounded-md py-2 px-3 bg-surface-ground/75 dark:bg-surface-ground/90 border border-surface-border/90 text-sm font-bold font-mono text-text-primary shadow-inner hover:border-primary/50 focus:bg-surface-section focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           />
           <p
             v-if="localErrors.end_date || getFieldError('end_date')"
@@ -69,6 +71,13 @@
             }}
           </p>
         </div>
+      </div>
+
+      <div
+        v-if="isClosedYear"
+        class="p-2.5 bg-warning/10 border border-warning/30 text-warning rounded-lg text-xs font-semibold"
+      >
+        لا يمكن تعديل نطاق تواريخ سنة مالية مغلقة؛ لتعديل التواريخ يرجى إعادة فتحها أولاً. يمكنك تعديل الاسم والملاحظات فقط.
       </div>
 
       <div>
@@ -129,10 +138,13 @@ const createFreshForm = () => ({
   name: `السنة المالية ${currentYear}`,
   start_date: `${currentYear}-01-01`,
   end_date: `${currentYear}-12-31`,
+  status: 'open',
   notes: '',
 })
 
 const form = ref(createFreshForm())
+
+const isClosedYear = computed(() => Boolean(form.value.id && form.value.status === 'closed'))
 
 watch(
   () => props.initialData,
@@ -147,6 +159,7 @@ watch(
         name: newData.name || '',
         start_date: newData.start_date || '',
         end_date: newData.end_date || '',
+        status: newData.status || 'open',
         notes: newData.notes || '',
       }
     } else {
