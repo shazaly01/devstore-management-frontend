@@ -419,8 +419,9 @@ const hasNoLinkedStores = computed(
 )
 
 const activeCostCenterBadge = computed(() => {
-  const cc = stats.value.cost_center || authStore.userCostCenter
-  if (!cc) return ''
+  // عند عدم الفلترة بمركز (للمدير غير المقيّد) تكون الأرقام شاملة لكل المراكز، فلا نعرض المركز الافتراضي للمستخدم
+  const cc = stats.value.cost_center || (authStore.isBranchLocked ? authStore.userCostCenter : null)
+  if (!cc) return authStore.isBranchLocked ? '' : 'جميع مراكز التكلفة'
   const label = cc.code ? `${cc.code} - ${cc.name}` : cc.name
   return cc.is_locked || authStore.isBranchLocked ? `المركز: ${label}` : `مركز التكلفة: ${label}`
 })
