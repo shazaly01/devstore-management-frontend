@@ -129,6 +129,73 @@
         </p>
       </div>
 
+      <!-- الشراء على حساب الموظف: عميل مرتبط تُخصم مشترياته الآجلة من الراتب عند الترحيل -->
+      <div class="p-3 rounded-xl bg-surface-ground border border-surface-border space-y-2">
+        <label class="block text-sm font-medium text-text-secondary">
+          الشراء على حساب الموظف (اختياري)
+        </label>
+        <div class="flex flex-wrap gap-1 p-1 bg-surface-section border border-surface-border rounded-lg w-fit">
+          <button
+            v-for="opt in purchaseModes"
+            :key="opt.value"
+            type="button"
+            @click="form.purchase_mode = opt.value"
+            :class="[
+              'px-3 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer',
+              form.purchase_mode === opt.value
+                ? 'bg-primary text-white shadow-xs'
+                : 'text-text-secondary hover:text-text-primary',
+            ]"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+
+        <!-- إنشاء عميل تلقائياً -->
+        <div v-if="form.purchase_mode === 'create'" class="space-y-1.5">
+          <label for="emp-price-list" class="block text-xs font-medium text-text-secondary">
+            قائمة أسعار الموظف
+          </label>
+          <select
+            id="emp-price-list"
+            v-model="form.customer_price_list_id"
+            class="block w-full h-10 px-3 bg-surface-section border border-surface-border rounded-lg text-text-primary text-xs font-bold focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none cursor-pointer"
+          >
+            <option :value="null">بدون قائمة مخصصة (السعر الافتراضي)</option>
+            <option v-for="list in priceLists" :key="list.id" :value="list.id">{{ list.name }}</option>
+          </select>
+          <p class="text-[11px] text-text-muted">
+            سيُنشأ عميل باسم «{{ form.name?.trim() || 'الموظف' }} (موظف)» يُختار في فاتورة البيع الآجل.
+          </p>
+        </div>
+
+        <!-- ربط عميل موجود -->
+        <div v-if="form.purchase_mode === 'link'" class="space-y-1.5">
+          <CustomersDropdown id="emp-customer" v-model="form.customer_id" />
+          <p
+            v-if="linkedCustomer && Number(form.customer_id) === Number(linkedCustomer.id)"
+            class="text-[11px] text-text-muted"
+          >
+            مشتريات لم تُخصم بعد:
+            <span class="font-mono font-bold text-text-primary">{{ formatCurrency(linkedCustomerBalance) }}</span>
+          </p>
+        </div>
+
+        <p v-if="fieldError('customer_id')" class="text-danger text-xs font-bold">
+          {{ fieldError('customer_id') }}
+        </p>
+        <p
+          v-if="form.purchase_mode === 'none' && linkedCustomer && linkedCustomerBalance > 0"
+          class="text-xs font-bold text-warning bg-warning/10 border border-warning/30 rounded-lg px-3 py-2"
+        >
+          تنبيه: على الموظف مشتريات غير مخصومة {{ formatCurrency(linkedCustomerBalance) }}؛ عند فك الربط لن تُخصم
+          من راتبه تلقائياً.
+        </p>
+        <p v-if="form.purchase_mode !== 'none'" class="text-[11px] text-text-muted">
+          تُخصم مشتريات الموظف الآجلة من راتبه تلقائياً عند ترحيل الرواتب. لا تستخدم البيع بالأقساط لهذا العميل.
+        </p>
+      </div>
+
       <!-- الملاحظات -->
       <div>
         <label for="emp-notes" class="block text-sm font-medium text-text-secondary mb-1">
@@ -181,9 +248,11 @@ import { ref, watch, computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/authStore'
 import { useCostCenterStore } from '@/stores/costCenterStore'
 import { formatCurrency } from '@/utils/formatters'
+import priceListService from '@/services/priceListService'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
+import CustomersDropdown from '@/components/forms/CustomersDropdown.vue'
 
 const props = defineProps({
   initialData: { type: Object, default: null },
@@ -215,16 +284,39 @@ const createFreshForm = () => ({
   opening_balance_side: 'credit',
   is_active: true,
   notes: '',
+  purchase_mode: 'none',
+  customer_id: null,
+  customer_price_list_id: null,
 })
 
 const form = ref(createFreshForm())
 const isEditing = computed(() => Boolean(form.value.id))
 const currentBalance = computed(() => Number(props.initialData?.current_balance || 0))
+const priceLists = ref([])
+
+// العميل المرتبط حالياً (من بيانات الموظف المحفوظة)
+const linkedCustomer = computed(() => props.initialData?.customer || null)
+const linkedCustomerBalance = computed(() => Number(linkedCustomer.value?.current_balance || 0))
+
+// خيار «إنشاء عميل» يظهر فقط إذا لم يكن للموظف عميل مرتبط بالفعل
+const purchaseModes = computed(() => [
+  { value: 'none', label: 'غير مسموح' },
+  ...(linkedCustomer.value ? [] : [{ value: 'create', label: 'إنشاء عميل تلقائياً' }]),
+  { value: 'link', label: linkedCustomer.value ? 'العميل المرتبط' : 'ربط عميل موجود' },
+])
 
 const fieldError = (key) => localErrors.value[key] || props.validationErrors?.[key]?.[0] || ''
 
 onMounted(() => {
   costCenterStore.fetchLeafCostCenters().catch(() => [])
+  priceListService
+    .get()
+    .then((response) => {
+      priceLists.value = response.data?.data || response.data || []
+    })
+    .catch(() => {
+      priceLists.value = []
+    })
 })
 
 watch(
@@ -247,6 +339,9 @@ watch(
       opening_balance_side: opening < 0 ? 'debit' : 'credit',
       is_active: data.is_active !== undefined ? Boolean(data.is_active) : true,
       notes: data.notes || '',
+      purchase_mode: data.customer_id ? 'link' : 'none',
+      customer_id: data.customer_id ? Number(data.customer_id) : null,
+      customer_price_list_id: null,
     }
   },
   { immediate: true },
@@ -268,7 +363,19 @@ const handleSubmit = () => {
 
   const opening = form.value.opening_balance === '' ? 0 : Math.abs(Number(form.value.opening_balance))
 
+  if (form.value.purchase_mode === 'link' && !form.value.customer_id) {
+    localErrors.value.customer_id = 'اختر العميل المرتبط بمشتريات الموظف.'
+    return
+  }
+
+  // none = فك الربط، create = إنشاء عميل تلقائياً، link = ربط العميل المختار
+  const purchasePayload =
+    form.value.purchase_mode === 'create'
+      ? { create_customer: true, customer_price_list_id: form.value.customer_price_list_id || null }
+      : { customer_id: form.value.purchase_mode === 'link' ? Number(form.value.customer_id) : null }
+
   emit('submit', {
+    ...purchasePayload,
     id: form.value.id,
     name: form.value.name.trim(),
     phone: form.value.phone ? String(form.value.phone).trim() : null,

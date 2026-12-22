@@ -42,6 +42,15 @@
             >
               {{ employee.is_active ? 'نشط' : 'غير نشط' }}
             </AppBadge>
+            <!-- مشتريات الموظف الآجلة غير المخصومة بعد من الراتب -->
+            <AppBadge
+              v-if="employee?.customer"
+              :variant="Number(employee.customer.current_balance) > 0 ? 'warning' : 'neutral'"
+              size="xs"
+              pill
+            >
+              مشتريات غير مخصومة: {{ formatCurrency(Math.max(0, Number(employee.customer.current_balance || 0))) }}
+            </AppBadge>
           </div>
 
           <div class="flex items-center gap-2">
@@ -261,6 +270,7 @@ const balanceTone = computed(() => {
 const KIND_META = {
   opening: { label: 'افتتاحي', variant: 'neutral' },
   salary: { label: 'راتب', variant: 'success' },
+  purchases: { label: 'خصم مشتريات', variant: 'danger' },
   payment: { label: 'صرف', variant: 'warning' },
   receipt: { label: 'استرداد', variant: 'info' },
   journal: { label: 'قيد', variant: 'neutral' },

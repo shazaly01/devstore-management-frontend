@@ -49,6 +49,7 @@
             <input
               type="date"
               v-model="runDate"
+              @change="loadPreview"
               class="h-10 px-3 bg-surface-ground border border-surface-border rounded-lg text-text-primary font-mono text-sm font-bold focus:border-primary outline-none"
             />
           </div>
@@ -80,6 +81,7 @@
                 <th class="px-3 py-2.5">الفرع</th>
                 <th class="px-3 py-2.5">الراتب</th>
                 <th class="px-3 py-2.5">عليه من سلف</th>
+                <th v-if="hasPurchases" class="px-3 py-2.5">مشتريات تُخصم</th>
                 <th class="px-3 py-2.5">الصافي له بعد الترحيل</th>
               </tr>
             </thead>
@@ -103,6 +105,9 @@
                 <td class="px-3 py-2 font-mono font-bold text-danger">
                   {{ line.current_balance < 0 ? formatCurrency(Math.abs(line.current_balance)) : '-' }}
                 </td>
+                <td v-if="hasPurchases" class="px-3 py-2 font-mono font-bold text-warning">
+                  {{ Number(line.purchases_due) > 0 ? formatCurrency(line.purchases_due) : '-' }}
+                </td>
                 <td class="px-3 py-2 font-mono font-black" :class="netOf(line) >= 0 ? 'text-success' : 'text-danger'">
                   {{ formatCurrency(Math.abs(netOf(line))) }}
                   <span class="text-[10px] font-bold">{{ netOf(line) >= 0 ? 'له' : 'عليه' }}</span>
@@ -113,14 +118,22 @@
               <tr>
                 <td class="px-3 py-2.5" colspan="2">الإجمالي</td>
                 <td class="px-3 py-2.5 font-mono">{{ formatCurrency(runTotal) }}</td>
-                <td colspan="2"></td>
+                <td></td>
+                <td v-if="hasPurchases" class="px-3 py-2.5 font-mono text-warning">
+                  {{ formatCurrency(purchasesTotal) }}
+                </td>
+                <td></td>
               </tr>
             </tfoot>
           </table>
         </div>
 
+        <p v-if="hasPurchases && !preview?.already_posted" class="text-[11px] text-text-muted">
+          مشتريات الموظفين الآجلة حتى تاريخ القيد تُخصم تلقائياً من رواتبهم ضمن الترحيل.
+        </p>
+
         <div v-if="runLines.length > 0 && !preview?.already_posted" class="flex justify-end">
-          <AppButton :disabled="isPosting || runTotal <= 0" @click="confirmRun = true">
+          <AppButton :disabled="isPosting || (runTotal <= 0 && purchasesTotal <= 0)" @click="confirmRun = true">
             {{ isPosting ? 'جاري الترحيل...' : `ترحيل رواتب ${periodLabel}` }}
           </AppButton>
         </div>
@@ -290,7 +303,7 @@
     <AppConfirmDialog
       v-model="confirmRun"
       title="تأكيد ترحيل الرواتب"
-      :message="`سيتم ترحيل رواتب ${periodLabel} بإجمالي ${formatCurrency(runTotal)}. متابعة؟`"
+      :message="`سيتم ترحيل رواتب ${periodLabel} بإجمالي ${formatCurrency(runTotal)}${purchasesTotal > 0 ? ` وخصم مشتريات بإجمالي ${formatCurrency(purchasesTotal)}` : ''}. متابعة؟`"
       @confirmed="submitRun"
     />
     <AppConfirmDialog
@@ -369,13 +382,20 @@ const periodLabel = computed(() => {
 const runTotal = computed(() =>
   runLines.value.reduce((sum, l) => sum + Math.max(0, Number(l.amount) || 0), 0),
 )
-const netOf = (line) => Math.round((Number(line.current_balance || 0) + (Number(line.amount) || 0)) * 100) / 100
+const purchasesTotal = computed(() =>
+  runLines.value.reduce((sum, l) => sum + Math.max(0, Number(l.purchases_due) || 0), 0),
+)
+const hasPurchases = computed(() => purchasesTotal.value > 0)
+const netOf = (line) =>
+  Math.round(
+    (Number(line.current_balance || 0) + (Number(line.amount) || 0) - (Number(line.purchases_due) || 0)) * 100,
+  ) / 100
 
 const loadPreview = async () => {
   if (!period.value) return
   previewLoading.value = true
   try {
-    const { data } = await payrollService.preview(period.value)
+    const { data } = await payrollService.preview(period.value, runDate.value)
     preview.value = data.data
     runLines.value = (data.data.employees || []).map((e) => ({ ...e, amount: e.basic_salary }))
   } catch (err) {

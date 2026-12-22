@@ -7,8 +7,9 @@ export default {
     return apiClient.get(resource, { params: { page, ...params } })
   },
 
-  preview(period) {
-    return apiClient.get(`${resource}/preview`, { params: { period } })
+  // runDate اختياري: تُحتسب مشتريات الموظفين حتى هذا التاريخ
+  preview(period, runDate = null) {
+    return apiClient.get(`${resource}/preview`, { params: { period, run_date: runDate || undefined } })
   },
 
   find(id) {
