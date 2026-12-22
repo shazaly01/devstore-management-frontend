@@ -38,6 +38,17 @@
             {{ balanceMeta(item).label }}
           </AppBadge>
         </div>
+        <!-- مشتريات الموظف الآجلة بانتظار الخصم من الراتب، والصافي المتوقع بعد خصمها -->
+        <div v-if="Number(item.pending_purchases) > 0" class="text-[11px] font-bold mt-1 leading-relaxed">
+          <span class="text-warning">مشتريات بانتظار الخصم: {{ formatCurrency(item.pending_purchases) }}</span>
+          <span class="text-text-muted">
+            • الصافي المتوقع:
+            <span class="font-mono" :class="Number(item.expected_balance) >= 0 ? 'text-success' : 'text-danger'">
+              {{ Number(item.expected_balance) >= 0 ? 'له' : 'عليه' }}
+              {{ formatCurrency(Math.abs(Number(item.expected_balance))) }}
+            </span>
+          </span>
+        </div>
       </template>
 
       <template #cell-status="{ item }">
@@ -133,7 +144,7 @@ const tableHeaders = [
   { key: 'info', label: 'الموظف', class: 'min-w-[200px]' },
   { key: 'branch', label: 'الفرع' },
   { key: 'basic_salary', label: 'الراتب' },
-  { key: 'balance', label: 'الرصيد', class: 'min-w-[160px]' },
+  { key: 'balance', label: 'الرصيد', class: 'min-w-[220px]' },
   { key: 'status', label: 'الحالة' },
   { key: 'actions', label: 'إجراءات', class: 'text-left min-w-[180px]' },
 ]

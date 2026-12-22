@@ -42,15 +42,6 @@
             >
               {{ employee.is_active ? 'نشط' : 'غير نشط' }}
             </AppBadge>
-            <!-- مشتريات الموظف الآجلة غير المخصومة بعد من الراتب -->
-            <AppBadge
-              v-if="employee?.customer"
-              :variant="Number(employee.customer.current_balance) > 0 ? 'warning' : 'neutral'"
-              size="xs"
-              pill
-            >
-              مشتريات غير مخصومة: {{ formatCurrency(Math.max(0, Number(employee.customer.current_balance || 0))) }}
-            </AppBadge>
           </div>
 
           <div class="flex items-center gap-2">
@@ -97,7 +88,10 @@
 
           <template v-else-if="statementData">
             <!-- بطاقات الملخص -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div
+              class="grid grid-cols-1 gap-3"
+              :class="hasPurchasesCustomer ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-3'"
+            >
               <div
                 class="p-3.5 rounded-xl bg-surface-card border border-surface-border border-r-4"
                 :class="balanceTone.border"
@@ -125,6 +119,23 @@
                   {{ formatCurrency(summary.total_debit || 0) }}
                 </div>
                 <div class="text-[10px] text-text-muted mt-0.5">رواتب مصروفة وسلف</div>
+              </div>
+
+              <!-- مشتريات الموظف الآجلة بانتظار الخصم (للعرض فقط، لا تدخل في الرصيد الحالي) -->
+              <div
+                v-if="hasPurchasesCustomer"
+                class="p-3.5 rounded-xl bg-surface-card border border-surface-border border-r-4 border-r-danger"
+              >
+                <div class="text-[11px] font-bold text-text-muted">مشتريات بانتظار الخصم</div>
+                <div class="text-lg font-black font-mono text-danger mt-1">
+                  {{ formatCurrency(pendingPurchases.pending_amount || 0) }}
+                </div>
+                <div class="text-[10px] text-text-muted mt-0.5">
+                  الصافي المتوقع:
+                  <span class="font-mono font-bold" :class="toneFor(expectedBalance)">
+                    {{ balanceText(expectedBalance) }}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -225,6 +236,96 @@
                 </tbody>
               </table>
             </div>
+
+            <!-- مشتريات بانتظار الخصم من الراتب: حركات العميل المرتبط منذ آخر خصم (لا تتأثر بفلتر الفترة) -->
+            <div v-if="hasPurchasesCustomer" class="space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="text-sm font-black text-text-primary">مشتريات بانتظار الخصم من الراتب</h4>
+                <span class="text-[11px] font-bold text-text-muted">
+                  عميل المشتريات: {{ pendingPurchases.customer_name }}
+                  <template v-if="pendingPurchases.since_date">
+                    • منذ آخر خصم بتاريخ <span class="font-mono">{{ pendingPurchases.since_date }}</span>
+                  </template>
+                </span>
+              </div>
+
+              <div
+                v-if="pendingLines.length === 0 && Number(pendingPurchases.carried_balance) === 0"
+                class="py-6 text-center text-xs text-text-muted bg-surface-ground rounded-xl border border-surface-border"
+              >
+                لا توجد مشتريات بانتظار الخصم.
+              </div>
+              <div v-else class="overflow-x-auto rounded-xl border border-surface-border">
+                <table class="min-w-full text-xs text-right">
+                  <thead class="bg-surface-ground text-text-secondary font-bold border-b border-surface-border">
+                    <tr>
+                      <th class="px-3 py-2.5">التاريخ</th>
+                      <th class="px-3 py-2.5">البيان</th>
+                      <th class="px-3 py-2.5">رقم المستند</th>
+                      <th class="px-3 py-2.5">مشتريات</th>
+                      <th class="px-3 py-2.5">مرتجع / سداد</th>
+                      <th class="px-3 py-2.5">المتبقي</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-surface-border bg-surface-card">
+                    <tr v-if="Number(pendingPurchases.carried_balance) !== 0" class="bg-surface-ground/50">
+                      <td class="px-3 py-2.5 font-mono text-text-muted">{{ pendingPurchases.since_date || '-' }}</td>
+                      <td class="px-3 py-2.5 font-bold text-text-secondary" colspan="4">رصيد مرحَّل</td>
+                      <td class="px-3 py-2.5 font-mono font-black text-danger">
+                        {{ formatCurrency(pendingPurchases.carried_balance) }}
+                      </td>
+                    </tr>
+                    <tr v-for="line in pendingLines" :key="line.id" class="hover:bg-surface-ground/60">
+                      <td class="px-3 py-2.5 font-mono text-text-muted whitespace-nowrap">{{ line.date }}</td>
+                      <td class="px-3 py-2.5">
+                        <div class="flex items-center gap-2">
+                          <AppBadge :variant="pendingKindMeta(line.kind).variant" size="xs" pill>
+                            {{ pendingKindMeta(line.kind).label }}
+                          </AppBadge>
+                          <span class="text-text-primary font-bold truncate max-w-[240px]" :title="line.description">
+                            {{ line.description }}
+                          </span>
+                        </div>
+                      </td>
+                      <td class="px-3 py-2.5 font-mono font-bold">
+                        <button
+                          v-if="line.sale_id"
+                          type="button"
+                          class="text-primary hover:underline cursor-pointer"
+                          title="طباعة الفاتورة"
+                          @click="printSale(line.sale_id)"
+                        >
+                          {{ line.document_number }}
+                        </button>
+                        <button
+                          v-else-if="line.voucher_id"
+                          type="button"
+                          class="text-primary hover:underline cursor-pointer"
+                          title="طباعة السند"
+                          @click="printVoucher(line.voucher_id)"
+                        >
+                          {{ line.document_number }}
+                        </button>
+                        <span v-else class="text-text-secondary">{{ line.document_number || '-' }}</span>
+                      </td>
+                      <td class="px-3 py-2.5 font-mono font-bold text-danger">
+                        {{ line.debit > 0 ? formatCurrency(line.debit) : '-' }}
+                      </td>
+                      <td class="px-3 py-2.5 font-mono font-bold text-success">
+                        {{ line.credit > 0 ? formatCurrency(line.credit) : '-' }}
+                      </td>
+                      <td class="px-3 py-2.5 font-mono font-black whitespace-nowrap text-text-primary">
+                        {{ formatCurrency(line.balance) }}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="text-[11px] text-text-muted">
+                تُخصم هذه المشتريات تلقائياً من راتب الموظف عند ترحيل رواتب الشهر، ولا تدخل في رصيد الكشف أعلاه حتى ذلك
+                الحين.
+              </p>
+            </div>
           </template>
         </div>
       </div>
@@ -277,6 +378,25 @@ const KIND_META = {
 }
 const kindMeta = (kind) => KIND_META[kind] || KIND_META.journal
 
+// مشتريات الموظف بانتظار الخصم من الراتب (من استجابة الكشف)
+const pendingPurchases = computed(() => statementData.value?.pending_purchases || {})
+const hasPurchasesCustomer = computed(() => Boolean(pendingPurchases.value.customer_id))
+const pendingLines = computed(() => pendingPurchases.value.lines || [])
+const expectedBalance = computed(
+  () => Math.round((currentBalance.value - Number(pendingPurchases.value.pending_amount || 0)) * 100) / 100,
+)
+
+const PENDING_KIND_META = {
+  opening: { label: 'افتتاحي', variant: 'neutral' },
+  sale: { label: 'فاتورة', variant: 'danger' },
+  return: { label: 'مرتجع', variant: 'success' },
+  receipt: { label: 'سداد', variant: 'success' },
+  payment: { label: 'صرف', variant: 'warning' },
+  deduction: { label: 'خصم راتب', variant: 'info' },
+  journal: { label: 'قيد', variant: 'neutral' },
+}
+const pendingKindMeta = (kind) => PENDING_KIND_META[kind] || PENDING_KIND_META.journal
+
 const toneFor = (value) => (Number(value) > 0 ? 'text-success' : Number(value) < 0 ? 'text-danger' : 'text-text-secondary')
 const balanceText = (value) => {
   const n = Number(value || 0)
@@ -305,6 +425,10 @@ const close = () => emit('update:modelValue', false)
 
 const printVoucher = (voucherId) => {
   window.open(`/print/vouchers/${voucherId}`, '_blank')
+}
+
+const printSale = (saleId) => {
+  window.open(`/print/sales/${saleId}`, '_blank')
 }
 
 // إعادة استخدام صفحة طباعة كشف الحساب المساعد القائمة بنفس هيكل بياناتها
