@@ -111,7 +111,10 @@
     </div>
 
     <!-- حالة التحميل -->
-    <div v-if="loading" class="flex flex-col items-center justify-center flex-1 my-20 no-print">
+    <div
+      v-if="loading || settingStore.runtimeLoading"
+      class="flex flex-col items-center justify-center flex-1 my-20 no-print"
+    >
       <div class="relative w-16 h-16">
         <div
           class="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-orange-500"
@@ -165,12 +168,27 @@
           <!-- استدعاء مكون الترويسة المختار ديناميكياً -->
           <component
             :is="activeHeaderComponent"
+            :key="reportLogoUrl"
             :purchase="currentPurchase"
             :logo="reportLogoUrl"
-            :company-name="companyName"
+            :company-name="displayCompanyName"
             :paper-size="selectedPaperSize"
             :logo-height="logoHeight"
           />
+
+          <!-- بيانات الشركة من الضبط (الهاتف والعنوان والرقم الضريبي) -->
+          <div
+            v-if="showCompanyInfoStrip"
+            class="mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-0.5 text-[10px] text-slate-600 font-bold"
+          >
+            <span v-if="companyAddress">العنوان: {{ companyAddress }}</span>
+            <span v-if="companyPhonesText">
+              الهاتف: <span dir="ltr" class="font-mono">{{ companyPhonesText }}</span>
+            </span>
+            <span v-if="companyTaxNumberText">
+              الرقم الضريبي: <span class="font-mono">{{ companyTaxNumberText }}</span>
+            </span>
+          </div>
 
           <!-- تفاصيل المورد والمستودع وقناة السداد والملاحظات -->
           <div :class="selectedPaperSize === 'a5' ? 'my-2' : 'my-3'">
@@ -421,6 +439,14 @@
               </div>
             </div>
           </div>
+
+          <!-- نص تذييل الفواتير من الضبط -->
+          <p
+            v-if="footerText"
+            class="mt-2 text-center text-[10px] text-slate-500 font-bold whitespace-pre-line"
+          >
+            {{ footerText }}
+          </p>
         </div>
       </div>
     </div>
@@ -431,6 +457,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { usePurchaseStore } from '@/stores/purchaseStore'
+import { useSettingStore } from '@/stores/settingStore'
 import { storeToRefs } from 'pinia'
 
 // استيراد مكونات ترويسة طباعة المشتريات المعزولة
@@ -441,11 +468,29 @@ import PurchaseHeaderFullLogo from './headers/PurchaseHeaderFullLogo.vue'
 
 const route = useRoute()
 const purchaseStore = usePurchaseStore()
+const settingStore = useSettingStore()
 const { currentPurchase, loading, error } = storeToRefs(purchaseStore)
 
-// استدعاء الشعار المباشر
-const reportLogoUrl = '/ReportLogo.png'
+// الشعار واسم الشركة من الضبط مع الإبقاء على القيم الافتراضية كبديل
+const DEFAULT_REPORT_LOGO = '/ReportLogo.png'
+const reportLogoUrl = computed(() => settingStore.companyLogoUrl || DEFAULT_REPORT_LOGO)
 const companyName = import.meta.env.VITE_COMPANY_NAME || ''
+const displayCompanyName = computed(() => settingStore.companyName || companyName)
+
+// بيانات الشركة الإضافية من الضبط
+const companyAddress = computed(() => settingStore.companyAddress)
+const companyPhonesText = computed(() =>
+  settingStore.printShowPhone ? settingStore.companyPhones.join(' - ') : '',
+)
+const companyTaxNumberText = computed(() =>
+  settingStore.printShowTaxNumber ? settingStore.companyTaxNumber : '',
+)
+const footerText = computed(() => settingStore.printInvoiceFooterText)
+const showCompanyInfoStrip = computed(
+  () =>
+    selectedHeader.value !== 'full-logo' &&
+    Boolean(companyAddress.value || companyPhonesText.value || companyTaxNumberText.value),
+)
 
 // التفضيلات المحلية المحفوظة (موحّدة مع إعدادات طباعة النظام)
 const STORAGE_KEY_HEADER = 'panda_invoice_header_layout'
@@ -533,9 +578,13 @@ const closeWindow = () => {
 onMounted(async () => {
   loadPreferences()
   const purchaseId = route.params.id
+  const tasks = [settingStore.fetchRuntimeSettings()]
+
   if (purchaseId) {
-    await purchaseStore.fetchPurchase(purchaseId)
+    tasks.push(purchaseStore.fetchPurchase(purchaseId))
   }
+
+  await Promise.all(tasks)
 })
 </script>
 
