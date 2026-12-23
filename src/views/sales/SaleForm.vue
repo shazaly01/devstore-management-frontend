@@ -18,6 +18,7 @@ const {
   isDraftInvoice,
   isConfirmedInvoice,
   isWhatsAppSource,
+  isRepAppSource,
   isReadOnly,
   canDraft,
   canConfirmDirect,
@@ -332,6 +333,12 @@ onBeforeUnmount(() => {
           class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-info/10 text-info border border-info/30"
         >
           واردة من واتساب
+        </span>
+        <span
+          v-if="isRepAppSource"
+          class="px-2 py-0.5 text-[10px] font-bold rounded-md bg-info/10 text-info border border-info/30"
+        >
+          واردة من تطبيق المندوب
         </span>
         <span
           v-if="isBatchesEnabled"

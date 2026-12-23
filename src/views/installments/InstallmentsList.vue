@@ -509,6 +509,14 @@
                         >
                           <td class="p-2 font-mono font-bold text-primary">
                             {{ subInst.invoice_number }}
+                            <span
+                              v-if="subInst.pending_rep_collection_amount > 0"
+                              class="block mt-1 w-fit px-1.5 py-0.5 rounded-md bg-warning/10 border border-warning/30 text-warning font-sans text-[10px] font-bold"
+                              title="مبلغ حصّله المندوب على هذه الفاتورة ولم يُعتمد بعد من شاشة تحصيلات المناديب"
+                            >
+                              تحصيل مندوب بانتظار الاعتماد:
+                              {{ formatCurrency(subInst.pending_rep_collection_amount) }}
+                            </span>
                           </td>
                           <td class="p-2 font-mono font-black">{{ subInst.label }}</td>
                           <td class="p-2 text-center font-mono">
@@ -761,6 +769,15 @@
                   {{ inst.invoice_number }}
                 </RouterLink>
                 <span v-else class="font-mono text-text-muted">-</span>
+                <RouterLink
+                  v-if="inst.pending_rep_collection_amount > 0"
+                  :to="{ name: 'RepCollectionVouchersList' }"
+                  class="mt-1 mx-auto block w-fit px-1.5 py-0.5 rounded-md bg-warning/10 border border-warning/30 text-warning text-[10px] font-bold hover:underline"
+                  title="مبلغ حصّله المندوب على هذه الفاتورة ولم يُعتمد بعد — اضغط للاعتماد من تحصيلات المناديب"
+                >
+                  تحصيل مندوب بانتظار الاعتماد:
+                  {{ formatCurrency(inst.pending_rep_collection_amount) }}
+                </RouterLink>
               </td>
 
               <!-- مسمى الدفعة -->

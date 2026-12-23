@@ -191,6 +191,9 @@
             <option value="" class="bg-surface-section text-text-primary">كل المصادر</option>
             <option value="web" class="bg-surface-section text-text-primary">النظام</option>
             <option value="whatsapp" class="bg-surface-section text-text-primary">واتساب</option>
+            <option value="rep_app" class="bg-surface-section text-text-primary">
+              تطبيق المندوب
+            </option>
           </select>
           <span class="absolute left-3 text-text-muted pointer-events-none text-[10px]">▼</span>
         </div>

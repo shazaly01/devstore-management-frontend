@@ -4,6 +4,7 @@ import { createPinia } from 'pinia'
 
 import App from './App.vue'
 import router from './router'
+import { initPwa } from './composables/usePwaInstall'
 
 // --- إضافاتنا الجديدة ---
 import PrimeVue from 'primevue/config'
@@ -16,6 +17,9 @@ import ConfirmationService from 'primevue/confirmationservice'
 import Toast from 'vue-toastification'
 // استيراد ملف الأنماط الخاص بالمكتبة
 import 'vue-toastification/dist/index.css'
+
+// تثبيت التطبيق على الجوال: التقاط حدث التثبيت مبكراً وتسجيل عامل الخدمة (الإنتاج فقط)
+initPwa()
 
 const app = createApp(App)
 

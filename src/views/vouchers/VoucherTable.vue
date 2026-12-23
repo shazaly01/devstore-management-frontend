@@ -17,8 +17,27 @@
             <AppBadge :variant="isDraft(item) ? 'warning' : 'success'" size="xs">
               {{ isDraft(item) ? 'مسودة' : 'مؤكد' }}
             </AppBadge>
+            <AppBadge v-if="item.source === 'rep_app'" variant="info" size="xs">
+              {{ item.source_lbl }}
+            </AppBadge>
           </div>
           <span class="text-xs text-text-muted"> مسلسل رقم: {{ item.voucher_sequence }} </span>
+          <span
+            v-if="
+              item.source === 'rep_app' &&
+              (item.sales_representative_name || item.target_sale_number)
+            "
+            class="text-[11px] text-info font-bold"
+          >
+            {{
+              [
+                item.sales_representative_name && `المندوب: ${item.sales_representative_name}`,
+                item.target_sale_number && `عن فاتورة ${item.target_sale_number}`,
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            }}
+          </span>
         </div>
       </template>
 

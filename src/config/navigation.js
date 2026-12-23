@@ -41,6 +41,13 @@ export const navigationConfig = [
         permission: 'sale.view',
       },
       {
+        name: 'طلبات المناديب',
+        routeName: 'RepSaleDraftsList',
+        permission: 'sale.view',
+        requiresSetting: 'sales_enable_representatives',
+        badgeKey: 'pendingRepSales',
+      },
+      {
         name: 'السدادات والأقساط',
         routeName: 'InstallmentsList',
         permission: 'installment.view',
@@ -89,6 +96,13 @@ export const navigationConfig = [
         name: 'سندات القبض',
         routeName: 'ReceiptVouchersList',
         permission: 'receipt_voucher.view',
+      },
+      {
+        name: 'تحصيلات المناديب',
+        routeName: 'RepCollectionVouchersList',
+        permission: 'receipt_voucher.view',
+        requiresSetting: 'sales_enable_representatives',
+        badgeKey: 'pendingRepCollections',
       },
       {
         name: 'سندات الصرف',

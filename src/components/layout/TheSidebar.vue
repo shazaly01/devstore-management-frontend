@@ -135,6 +135,12 @@
                       <span class="mx-2 text-[13px] font-medium leading-none">{{
                         child.name
                       }}</span>
+                      <span
+                        v-if="child.badgeKey && navBadges[child.badgeKey] > 0"
+                        class="mr-auto min-w-[1.25rem] h-5 px-1.5 rounded-full bg-danger text-white text-[11px] font-bold flex items-center justify-center"
+                      >
+                        {{ navBadges[child.badgeKey] > 99 ? '99+' : navBadges[child.badgeKey] }}
+                      </span>
                     </a>
                   </RouterLink>
                 </template>
@@ -160,6 +166,7 @@ import { computed, shallowRef, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { useSettingStore } from '@/stores/settingStore'
+import { useRepDraftsStore } from '@/stores/repDraftsStore'
 import { ArrowLeftOnRectangleIcon, XMarkIcon, ChevronDownIcon } from '@heroicons/vue/24/outline'
 import { navigationConfig } from '@/config/navigation'
 
@@ -170,6 +177,13 @@ defineEmits(['close-sidebar'])
 const authStore = useAuthStore()
 const settingStore = useSettingStore()
 const route = useRoute()
+const repDraftsStore = useRepDraftsStore()
+
+// شارات العدّ على الروابط الفرعية (المفتاح badgeKey في navigation.js)
+const navBadges = computed(() => ({
+  pendingRepCollections: repDraftsStore.pendingCollectionsCount,
+  pendingRepSales: repDraftsStore.pendingSalesCount,
+}))
 
 const projectName = ref(import.meta.env.VITE_APP_NAME || 'لوحة تحكم')
 

@@ -23,6 +23,9 @@
             <AppBadge v-if="item.source === 'whatsapp'" variant="info" size="xs">
               واتساب
             </AppBadge>
+            <AppBadge v-if="item.source === 'rep_app'" variant="info" size="xs">
+              تطبيق المندوب
+            </AppBadge>
             <AppBadge :variant="item.invoice_type === 'sale' ? 'success' : 'danger'" size="xs">
               {{ item.invoice_type === 'sale' ? 'فاتورة مبيعات' : 'مردودات مبيعات' }}
             </AppBadge>

@@ -22,7 +22,19 @@ export const useThemeStore = defineStore('theme', () => {
 
     // ب. يقوم بحفظ الاختيار الجديد في localStorage.
     localStorage.setItem('theme', currentTheme.value)
+
+    // ج. مزامنة لون شريط الحالة في التطبيق المثبت على الجوال مع لون الترويسة من متغيرات main.css
+    syncThemeColorMeta()
   })
+
+  function syncThemeColorMeta() {
+    const meta = document.querySelector('meta[name="theme-color"]')
+    if (!meta) return
+    const channels = getComputedStyle(document.documentElement)
+      .getPropertyValue('--color-surface-section')
+      .trim()
+    if (channels) meta.setAttribute('content', `rgb(${channels})`)
+  }
 
   // 4. إرجاع الحالة والدوال لجعلها متاحة للمكونات الأخرى.
   return {

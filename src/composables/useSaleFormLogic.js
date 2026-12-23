@@ -330,6 +330,7 @@ export function useSaleFormLogic() {
   const isWhatsAppSource = computed(
     () => isEdit.value && saleStore.currentSale?.source === 'whatsapp',
   )
+  const isRepAppSource = computed(() => isEdit.value && saleStore.currentSale?.source === 'rep_app')
 
   const canDraft = computed(() => {
     if (authStore.isReadOnly) return false
@@ -2708,6 +2709,7 @@ export function useSaleFormLogic() {
     isDraftInvoice,
     isConfirmedInvoice,
     isWhatsAppSource,
+    isRepAppSource,
     isReadOnly,
     canDraft,
     canConfirmDirect,

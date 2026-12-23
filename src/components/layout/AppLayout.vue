@@ -57,17 +57,25 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { RouterView } from 'vue-router'
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import { useSettingStore } from '@/stores/settingStore'
+import { useRepDraftsStore } from '@/stores/repDraftsStore'
 import TheSidebar from './TheSidebar.vue'
 import TheHeader from './TheHeader.vue'
 
 const isSidebarOpen = ref(false)
 const settingStore = useSettingStore()
+const repDraftsStore = useRepDraftsStore()
 
-onMounted(() => {
-  settingStore.fetchRuntimeSettings()
+onMounted(async () => {
+  await settingStore.fetchRuntimeSettings()
+  // عدّادات طلبات وتحصيلات المناديب المعلقة (تتجاهل نفسها إن لم تكن الميزة أو الصلاحية متاحة)
+  repDraftsStore.startPolling()
+})
+
+onUnmounted(() => {
+  repDraftsStore.stopPolling()
 })
 </script>

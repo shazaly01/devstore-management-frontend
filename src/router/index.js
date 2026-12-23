@@ -83,6 +83,18 @@ const PrintSummary = () => import('@/views/reports/PrintSummary.vue')
 // --- مسارات موديول التسعير المتقدم وأسعار الصرف ---
 const PricingView = () => import('@/views/pricing/PricingView.vue')
 
+// --- 6. تطبيق المندوب على الجوال (تخطيط مستقل بشريط تنقل سفلي) ---
+const RepLayout = () => import('@/components/layout/RepLayout.vue')
+const RepHomeView = () => import('@/views/rep/RepHomeView.vue')
+const RepCustomersView = () => import('@/views/rep/RepCustomersView.vue')
+const RepCustomerDetailsView = () => import('@/views/rep/RepCustomerDetailsView.vue')
+const RepCustomerStatementView = () => import('@/views/rep/RepCustomerStatementView.vue')
+const RepAccountView = () => import('@/views/rep/RepAccountView.vue')
+const RepCollectView = () => import('@/views/rep/RepCollectView.vue')
+const RepReceiptsView = () => import('@/views/rep/RepReceiptsView.vue')
+const RepSaleView = () => import('@/views/rep/RepSaleView.vue')
+const RepSalesView = () => import('@/views/rep/RepSalesView.vue')
+
 const routes = [
   // --- المسارات العامة (لا تتطلب مصادقة) ---
   {
@@ -280,6 +292,17 @@ const routes = [
         meta: { permission: 'receipt_voucher.view' },
         props: { forcedType: 'receipt' },
       },
+      {
+        // نفس شاشة سندات القبض مقصورة على مسودات تطبيق المندوب بانتظار الاعتماد
+        path: 'vouchers/receipt/rep-collections',
+        name: 'RepCollectionVouchersList',
+        component: VouchersList,
+        meta: {
+          permission: 'receipt_voucher.view',
+          requiresSetting: 'sales_enable_representatives',
+        },
+        props: { forcedType: 'receipt', forcedSource: 'rep_app', initialStatus: 'draft' },
+      },
 
       // ==========================================
       // جـ. مجموعة مسارات موديول الحركات والعمليات التجارية
@@ -327,6 +350,17 @@ const routes = [
         name: 'SalesList',
         component: SalesList,
         meta: { permission: 'sale.view' },
+      },
+      {
+        // نفس شاشة الفواتير مفتوحة على مسودات تطبيق المندوب بانتظار الاعتماد (الفلاتر قابلة للتغيير)
+        path: 'sales/rep-orders',
+        name: 'RepSaleDraftsList',
+        component: SalesList,
+        meta: {
+          permission: 'sale.view',
+          requiresSetting: 'sales_enable_representatives',
+        },
+        props: { initialSource: 'rep_app', initialStatus: 'draft' },
       },
       {
         path: 'sales/create',
@@ -549,6 +583,101 @@ const routes = [
     ],
   },
 
+  // --- تطبيق المندوب على الجوال (البيانات مقيّدة في الخادم بالمندوب المرتبط بالمستخدم) ---
+  {
+    path: '/rep',
+    component: RepLayout,
+    meta: { requiresAuth: true, permission: 'rep_portal.access' },
+    children: [
+      {
+        path: '',
+        name: 'RepHome',
+        component: RepHomeView,
+        meta: { title: 'الرئيسية', repSection: 'home' },
+      },
+      {
+        path: 'customers',
+        name: 'RepCustomers',
+        component: RepCustomersView,
+        meta: { title: 'عملائي', repSection: 'customers' },
+      },
+      {
+        path: 'customers/:id',
+        name: 'RepCustomerDetails',
+        component: RepCustomerDetailsView,
+        meta: { title: 'بطاقة العميل', repSection: 'customers', repBack: 'RepCustomers' },
+      },
+      {
+        path: 'customers/:id/statement',
+        name: 'RepCustomerStatement',
+        component: RepCustomerStatementView,
+        meta: { title: 'كشف حساب العميل', repSection: 'customers', repBack: 'RepCustomers' },
+      },
+      {
+        path: 'customers/:id/collect',
+        name: 'RepCollect',
+        component: RepCollectView,
+        meta: {
+          title: 'تحصيل',
+          repSection: 'customers',
+          repBack: 'RepCustomers',
+          permission: 'rep_portal.receipt_draft',
+        },
+      },
+      {
+        path: 'customers/:id/order',
+        name: 'RepSaleCreate',
+        component: RepSaleView,
+        meta: {
+          title: 'طلب جديد',
+          repSection: 'customers',
+          repBack: 'RepCustomers',
+          permission: 'rep_portal.sale_draft',
+        },
+      },
+      {
+        path: 'sales',
+        name: 'RepSales',
+        component: RepSalesView,
+        meta: { title: 'طلباتي', repSection: 'sales' },
+      },
+      {
+        path: 'sales/:saleId/edit',
+        name: 'RepSaleEdit',
+        component: RepSaleView,
+        meta: {
+          title: 'تعديل الطلب',
+          repSection: 'sales',
+          repBack: 'RepSales',
+          permission: 'rep_portal.sale_draft',
+        },
+      },
+      {
+        path: 'receipts',
+        name: 'RepReceipts',
+        component: RepReceiptsView,
+        meta: { title: 'تحصيلاتي', repSection: 'receipts' },
+      },
+      {
+        path: 'receipts/:voucherId/edit',
+        name: 'RepReceiptEdit',
+        component: RepCollectView,
+        meta: {
+          title: 'تعديل التحصيل',
+          repSection: 'receipts',
+          repBack: 'RepReceipts',
+          permission: 'rep_portal.receipt_draft',
+        },
+      },
+      {
+        path: 'account',
+        name: 'RepAccount',
+        component: RepAccountView,
+        meta: { title: 'حسابي', repSection: 'account' },
+      },
+    ],
+  },
+
   // --- مسارات نوافذ الطباعة الكاملة المعزولة ---
   {
     path: '/print/companies-summary',
@@ -610,6 +739,16 @@ router.beforeEach(async (to, from, next) => {
       authStore.returnUrl = to.fullPath
       next({ name: 'Login' })
     } else {
+      // المندوب الذي لا يملك لوحة التحكم يُوجَّه دائماً إلى تطبيق الجوال الخاص به
+      const isRepOnlyUser =
+        typeof authStore.can === 'function' &&
+        authStore.can('rep_portal.access') &&
+        !authStore.can('dashboard.view')
+      if (isRepOnlyUser && !to.path.startsWith('/rep')) {
+        next({ name: 'RepHome' })
+        return
+      }
+
       const requiredPermission = to.meta.permission
 
       if (requiredPermission && typeof authStore.can === 'function') {

@@ -3,7 +3,7 @@
   <div class="space-y-6">
     <div class="flex justify-between items-center mb-6">
       <div class="text-right" dir="rtl">
-        <h1 class="text-2xl font-black text-text-primary">إدارة فواتير المبيعات</h1>
+        <h1 class="text-2xl font-black text-text-primary">{{ pageTitle }}</h1>
         <p class="text-xs text-text-secondary mt-1">
           استعراض، تتبع، وفلترة حركة المبيعات ومردودات المبيعات ومراقبة تأثيرها اللحظي على الأرصدة.
         </p>
@@ -77,11 +77,12 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSaleStore } from '@/stores/saleStore'
 import { useLookupStore } from '@/stores/lookupStore'
 import { useAuthStore } from '@/stores/authStore'
+import { useRepDraftsStore } from '@/stores/repDraftsStore'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
 
@@ -90,14 +91,31 @@ import SaleFilters from './SaleFilters.vue'
 import SaleTable from './SaleTable.vue'
 import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
 
+// القيم الافتراضية للفلاتر عند فتح الشاشة من رابط "طلبات المناديب"
+const props = defineProps({
+  initialSource: {
+    type: String,
+    default: '',
+  },
+  initialStatus: {
+    type: String,
+    default: '',
+  },
+})
+
 const router = useRouter()
 const toast = useToast()
 
 const saleStore = useSaleStore()
 const lookupStore = useLookupStore()
 const authStore = useAuthStore()
+const repDraftsStore = useRepDraftsStore()
 
 const { sales, loading, pagination } = storeToRefs(saleStore)
+
+const pageTitle = computed(() =>
+  props.initialSource === 'rep_app' ? 'طلبات المناديب' : 'إدارة فواتير المبيعات',
+)
 
 const canCreateSale = computed(() => {
   if (authStore.isReadOnly) return false
@@ -109,8 +127,8 @@ const canCreateSale = computed(() => {
 })
 
 const searchQuery = ref('')
-const statusFilter = ref('')
-const sourceFilter = ref('')
+const statusFilter = ref(props.initialStatus)
+const sourceFilter = ref(props.initialSource)
 const invoiceTypeFilter = ref('')
 const storeFilter = ref(authStore.isStoreLocked ? authStore.userStoreId : '')
 const customerFilter = ref('')
@@ -150,10 +168,22 @@ const handlePageChange = (page = 1) => {
 // تحديث الجدول عند إعادة تركيز المستخدم على هذه النافذة بعد إغلاق الـ POS
 const onWindowFocus = () => {
   handlePageChange(pagination.value?.current_page || 1)
+  repDraftsStore.refreshPendingCounts()
 }
+
+// التنقل بين "فواتير المبيعات" و"طلبات المناديب" يعيد استخدام نفس الشاشة: تُضبط الفلاتر من جديد
+watch(
+  () => [props.initialSource, props.initialStatus],
+  () => {
+    statusFilter.value = props.initialStatus
+    sourceFilter.value = props.initialSource
+    handlePageChange(1)
+  },
+)
 
 onMounted(async () => {
   handlePageChange(1)
+  repDraftsStore.refreshPendingCounts()
 
   await Promise.all([
     lookupStore.fetchStores({ is_active: 1 }),
@@ -316,6 +346,7 @@ const confirmSelectedSale = async () => {
     await saleStore.confirmSale(target.id)
     toast.success(`تم اعتماد وترحيل فاتورة المبيعات رقم "${docNumber}" بنجاح.`)
     await handlePageChange(pagination.value?.current_page || 1)
+    repDraftsStore.refreshPendingCounts()
   } catch {
     const errorMessage = saleStore.error || 'فشلت عملية اعتماد وترحيل مسودة المبيعات.'
     toast.error(errorMessage)
@@ -356,6 +387,7 @@ const deleteSelectedSale = async () => {
           ? `تم حذف مسودة المبيعات رقم "${docNumber}" بنجاح.`
           : `تم حذف وإلغاء مستند المبيعات رقم "${docNumber}" وعكس أثره بنجاح.`,
       )
+      repDraftsStore.refreshPendingCounts()
 
       if (sales.value.length === 1 && pagination.value?.current_page > 1) {
         await handlePageChange(pagination.value.current_page - 1)

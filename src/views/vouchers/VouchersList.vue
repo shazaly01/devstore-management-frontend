@@ -47,10 +47,59 @@
 
     <AppConfirmDialog
       v-model="isConfirmDialogOpen"
-      title="تأكيد اعتماد وترحيل مسودة السند المالي"
+      :title="isRepCollection ? 'اعتماد تحصيل مندوب' : 'تأكيد اعتماد وترحيل مسودة السند المالي'"
       :message="`هل أنت متأكد من اعتماد وترحيل السند رقم '${voucherToConfirm?.voucher_number}'؟ سيؤدي ذلك إلى توليد القيد اليومي وتحديث الأرصدة وتسوية الأقساط (إن كانت محددة).`"
       @confirmed="confirmSelectedVoucher"
-    />
+    >
+      <!-- تحصيلات المناديب: عرض تفاصيل المبلغ ليطابقه المحاسب مع ما استلمه فعلياً -->
+      <div v-if="isRepCollection" class="space-y-3">
+        <dl class="rounded-lg border border-surface-border bg-surface-ground p-3 space-y-2 text-xs">
+          <div class="flex justify-between gap-3">
+            <dt class="text-text-secondary">المندوب</dt>
+            <dd class="font-bold text-text-primary">
+              {{ voucherToConfirm.sales_representative_name || '—' }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-text-secondary">العميل</dt>
+            <dd class="font-bold text-text-primary">
+              {{ voucherToConfirm.sub_ledger_name || '—' }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-text-secondary">عن</dt>
+            <dd class="font-bold text-text-primary">
+              {{
+                voucherToConfirm.target_sale_number
+                  ? `فاتورة ${voucherToConfirm.target_sale_number}`
+                  : 'دفعة على الحساب'
+              }}
+            </dd>
+          </div>
+          <div class="flex justify-between gap-3">
+            <dt class="text-text-secondary">طريقة الدفع</dt>
+            <dd class="font-bold text-text-primary">
+              {{ voucherToConfirm.payment_method_lbl }}
+              <span
+                v-if="voucherToConfirm.treasury_name || voucherToConfirm.bank_name"
+                class="font-normal text-text-secondary"
+              >
+                ({{ voucherToConfirm.treasury_name || voucherToConfirm.bank_name }})
+              </span>
+            </dd>
+          </div>
+          <div class="flex justify-between gap-3 border-t border-surface-border pt-2">
+            <dt class="text-text-secondary">المبلغ</dt>
+            <dd class="text-base font-black text-success">
+              {{ formatCurrency(voucherToConfirm.amount) }}
+            </dd>
+          </div>
+        </dl>
+        <p class="text-xs font-bold leading-relaxed text-warning">
+          اعتمد فقط بعد استلام المبلغ فعلياً. إذا اختلف المبلغ المستلم فعدّل السند أولاً.
+        </p>
+      </div>
+    </AppConfirmDialog>
 
     <AppConfirmDialog
       v-model="isDeleteDialogOpen"
@@ -65,8 +114,10 @@
 import { ref, onMounted, computed, watch } from 'vue'
 import { useVoucherStore } from '@/stores/voucherStore'
 import { useAuthStore } from '@/stores/authStore'
+import { useRepDraftsStore } from '@/stores/repDraftsStore'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
+import { formatCurrency } from '@/utils/formatters'
 
 import AppButton from '@/components/ui/AppButton.vue'
 import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
@@ -81,16 +132,27 @@ const props = defineProps({
     type: String,
     default: '', // يمكن أن تكون 'payment' أو 'receipt' أو فارغة للموحد
   },
+  // حصر الشاشة على مصدر معين (مثل 'rep_app' لتحصيلات المناديب)
+  forcedSource: {
+    type: String,
+    default: '',
+  },
+  // الحالة الافتراضية لفلتر الحالة عند فتح الشاشة
+  initialStatus: {
+    type: String,
+    default: '',
+  },
 })
 
 const voucherStore = useVoucherStore()
 const authStore = useAuthStore()
+const repDraftsStore = useRepDraftsStore()
 const { vouchers, loading, pagination, validationErrors } = storeToRefs(voucherStore)
 const toast = useToast()
 
 const searchQuery = ref('')
 const voucherTypeFilter = ref('')
-const statusFilter = ref('')
+const statusFilter = ref(props.initialStatus)
 const paymentMethodFilter = ref('')
 const costCenterFilter = ref(authStore.isBranchLocked ? authStore.userCostCenterId : null)
 let searchTimeout = null
@@ -127,6 +189,7 @@ const canCreateCurrentType = computed(() => {
 
 // احتساب عنوان الشاشة بدقة متناهية بناءً على سياق الراوتر
 const pageTitle = computed(() => {
+  if (props.forcedSource === 'rep_app') return 'تحصيلات المناديب'
   if (props.forcedType === 'payment') return 'إدارة سندات الصرف'
   if (props.forcedType === 'receipt') return 'إدارة سندات القبض'
   return 'إدارة سندات الصرف والقبض الموحدة'
@@ -147,6 +210,7 @@ const handlePageChange = (page = 1) => {
     status: statusFilter.value,
     payment_method: paymentMethodFilter.value,
     cost_center_id: costCenterFilter.value || '',
+    source: props.forcedSource,
   }
 
   voucherStore.fetchVouchers(page, filters).catch(() => {
@@ -156,11 +220,11 @@ const handlePageChange = (page = 1) => {
 
 // حارس ومراقب حركي متأهب لإعادة تصفية وجلب البيانات فوراً عند تبديل المستخدم بين الشاشتين
 watch(
-  () => props.forcedType,
+  () => [props.forcedType, props.forcedSource],
   () => {
     searchQuery.value = ''
     voucherTypeFilter.value = ''
-    statusFilter.value = ''
+    statusFilter.value = props.initialStatus
     paymentMethodFilter.value = ''
     costCenterFilter.value = authStore.isBranchLocked ? authStore.userCostCenterId : null
     handlePageChange(1)
@@ -229,6 +293,7 @@ const handleSaveVoucher = async (formData) => {
     }
 
     await handlePageChange(pagination.value?.current_page || 1)
+    repDraftsStore.refreshPendingCounts()
     isModalOpen.value = false
   } catch (error) {
     const entryDateError = error.response?.data?.errors?.entry_date?.[0]
@@ -242,6 +307,7 @@ const handleSaveVoucher = async (formData) => {
 
 const isConfirmDialogOpen = ref(false)
 const voucherToConfirm = ref(null)
+const isRepCollection = computed(() => voucherToConfirm.value?.source === 'rep_app')
 
 const openConfirmDialog = (voucher) => {
   voucherToConfirm.value = voucher
@@ -254,6 +320,7 @@ const confirmSelectedVoucher = async () => {
     await voucherStore.confirmVoucher(voucherToConfirm.value.id)
     toast.success(`تم اعتماد وترحيل السند المالي '${voucherToConfirm.value.voucher_number}' بنجاح.`)
     await handlePageChange(pagination.value?.current_page || 1)
+    repDraftsStore.refreshPendingCounts()
   } catch {
     toast.error(voucherStore.error || 'فشلت عملية اعتماد وترحيل السند المالي.')
   } finally {
@@ -279,6 +346,7 @@ const deleteSelectedVoucher = async () => {
     try {
       await voucherStore.deleteVoucher(voucherToDelete.value.id)
       toast.success(`تم إلغاء وحذف السند المالي '${voucherToDelete.value.voucher_number}' بنجاح.`)
+      repDraftsStore.refreshPendingCounts()
 
       if (vouchers.value.length === 1 && pagination.value?.current_page > 1) {
         await handlePageChange(pagination.value.current_page - 1)

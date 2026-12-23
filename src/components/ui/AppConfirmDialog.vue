@@ -7,7 +7,11 @@
       dir="rtl"
     >
       <h3 class="text-lg font-bold text-text-primary mb-2">{{ title }}</h3>
-      <p class="text-xs leading-relaxed text-text-secondary mb-6">{{ message }}</p>
+      <div class="mb-6">
+        <slot>
+          <p class="text-xs leading-relaxed text-text-secondary">{{ message }}</p>
+        </slot>
+      </div>
       <div class="flex justify-end space-x-2 space-x-reverse">
         <AppButton variant="outline" size="sm" @click="cancel">إلغاء</AppButton>
         <AppButton variant="danger" size="sm" @click="confirm">تأكيد</AppButton>
