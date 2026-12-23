@@ -193,6 +193,71 @@
           </div>
         </div>
 
+        <div
+          v-if="fundShortage"
+          class="p-2.5 rounded-lg bg-warning/10 border border-warning/30 text-xs font-bold text-warning"
+        >
+          رصيد {{ payForm.payment_method === 'cash' ? 'الخزينة' : 'البنك' }} الحالي
+          <span class="font-mono">{{ formatCurrency(fundBalance) }}</span>
+          أقل من إجمالي الصرف <span class="font-mono">{{ formatCurrency(payTotal) }}</span>.
+        </div>
+
+        <!-- توزيع المبلغ المستلم من الإدارة على الموظفين -->
+        <div
+          v-if="!payLoading && payLines.length > 0"
+          class="p-3 rounded-xl bg-surface-ground border border-surface-border space-y-2.5"
+        >
+          <div class="flex flex-wrap items-end gap-3">
+            <div>
+              <label class="block text-[11px] font-bold text-text-secondary mb-1">
+                المبلغ المستلم للصرف (اختياري)
+              </label>
+              <div class="flex items-center gap-2">
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  v-model.number="availableAmount"
+                  placeholder="مثال: 15000"
+                  class="w-48 h-10 px-3 bg-surface-card border border-surface-border rounded-lg text-text-primary font-mono text-sm font-bold focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
+                />
+                <AppButton v-if="isDistributing" size="sm" variant="secondary" @click="availableAmount = ''">
+                  مسح
+                </AppButton>
+              </div>
+            </div>
+            <p class="flex-1 min-w-[220px] text-[11px] text-text-muted leading-relaxed">
+              إذا لم يكفِ المبلغ لكل المستحقات، يُوزَّع تلقائياً على المحددين بنسبة مستحق كل موظف ويبقى الباقي رصيداً
+              له. عدّل مبلغ أي موظف ليُثبَّت ويُعاد توزيع الباقي على البقية.
+            </p>
+          </div>
+
+          <div
+            v-if="isDistributing"
+            class="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 border-t border-surface-border text-xs font-bold text-text-secondary"
+          >
+            <span>
+              مستحقات المحددين: <span class="font-mono text-text-primary">{{ formatCurrency(selectedDue) }}</span>
+            </span>
+            <span>
+              الموزّع: <span class="font-mono text-primary">{{ formatCurrency(payTotal) }}</span>
+            </span>
+            <span>
+              نسبة الصرف: <span class="font-mono text-text-primary">{{ payRatio }}%</span>
+            </span>
+            <span>
+              يبقى لهم: <span class="font-mono text-warning">{{ formatCurrency(selectedRemaining) }}</span>
+            </span>
+            <span v-if="distributionGap === 0" class="text-success">✓ مطابق للمبلغ المستلم</span>
+            <span v-else-if="distributionGap > 0" class="text-warning">
+              يتبقى {{ formatCurrency(distributionGap) }} من المبلغ المستلم بدون توزيع
+            </span>
+            <span v-else class="text-warning">
+              إجمالي الصرف يتجاوز المبلغ المستلم بـ {{ formatCurrency(Math.abs(distributionGap)) }}
+            </span>
+          </div>
+        </div>
+
         <div v-if="payLoading" class="py-10 text-center text-sm text-text-muted">جاري التحميل...</div>
         <div
           v-else-if="payLines.length === 0"
@@ -215,6 +280,7 @@
                 <th class="px-3 py-2.5">الموظف</th>
                 <th class="px-3 py-2.5">المستحق له</th>
                 <th class="px-3 py-2.5">مبلغ الصرف</th>
+                <th class="px-3 py-2.5">يبقى له</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-surface-border bg-surface-card">
@@ -225,17 +291,48 @@
                 <td class="px-3 py-2 font-bold text-text-primary">{{ line.name }}</td>
                 <td class="px-3 py-2 font-mono font-bold text-success">{{ formatCurrency(line.balance) }}</td>
                 <td class="px-3 py-2">
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    v-model.number="line.amount"
-                    :disabled="!line.selected"
-                    class="w-32 h-9 px-2 bg-surface-ground border border-surface-border rounded-lg text-text-primary font-mono font-bold text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none disabled:opacity-60"
-                  />
+                  <div class="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      v-model.number="line.amount"
+                      @change="pinLine(line)"
+                      :disabled="!line.selected"
+                      class="w-32 h-9 px-2 bg-surface-ground border border-surface-border rounded-lg text-text-primary font-mono font-bold text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none disabled:opacity-60"
+                    />
+                    <button
+                      v-if="line.pinned"
+                      type="button"
+                      @click="unpinLine(line)"
+                      title="إلغاء التثبيت وإعادة التوزيع"
+                      class="px-1.5 py-0.5 rounded-md bg-info/10 border border-info/30 text-[10px] font-bold text-info hover:bg-info/20 transition-colors cursor-pointer"
+                    >
+                      يدوي ×
+                    </button>
+                  </div>
+                </td>
+                <td
+                  class="px-3 py-2 font-mono font-bold"
+                  :class="remainingOf(line) > 0 ? 'text-warning' : remainingOf(line) < 0 ? 'text-danger' : 'text-text-muted'"
+                >
+                  <template v-if="remainingOf(line) === 0">-</template>
+                  <template v-else>
+                    {{ formatCurrency(Math.abs(remainingOf(line))) }}
+                    <span class="text-[10px] font-bold">{{ remainingOf(line) > 0 ? 'له' : 'عليه' }}</span>
+                  </template>
                 </td>
               </tr>
             </tbody>
+            <tfoot class="bg-surface-ground font-black text-text-primary border-t border-surface-border">
+              <tr>
+                <td></td>
+                <td class="px-3 py-2.5">الإجمالي</td>
+                <td class="px-3 py-2.5 font-mono text-success">{{ formatCurrency(dueTotal) }}</td>
+                <td class="px-3 py-2.5 font-mono text-primary">{{ formatCurrency(payTotal) }}</td>
+                <td class="px-3 py-2.5 font-mono text-warning">{{ formatCurrency(remainingTotal) }}</td>
+              </tr>
+            </tfoot>
           </table>
         </div>
 
@@ -309,7 +406,7 @@
     <AppConfirmDialog
       v-model="confirmPay"
       title="تأكيد صرف الرواتب"
-      :message="`سيتم إنشاء ${selectedPayItems.length} سند صرف بإجمالي ${formatCurrency(payTotal)}. متابعة؟`"
+      :message="payConfirmMessage"
       @confirmed="submitPay"
     />
     <AppConfirmDialog
@@ -322,7 +419,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from 'vue-toastification'
 import { storeToRefs } from 'pinia'
@@ -332,6 +429,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useTreasuryStore } from '@/stores/treasuryStore'
 import { useBankStore } from '@/stores/bankStore'
 import { formatCurrency } from '@/utils/formatters'
+import { distributeByEntitlement } from '@/utils/payrollDistribution'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
@@ -342,8 +440,10 @@ const router = useRouter()
 const toast = useToast()
 const authStore = useAuthStore()
 const employeeStore = useEmployeeStore()
-const { treasuries } = storeToRefs(useTreasuryStore())
-const { banks } = storeToRefs(useBankStore())
+const treasuryStore = useTreasuryStore()
+const bankStore = useBankStore()
+const { treasuries } = storeToRefs(treasuryStore)
+const { banks } = storeToRefs(bankStore)
 
 // تاريخ اليوم بالتوقيت المحلي (toISOString يعيد UTC فيُرجع تاريخ أمس بعد منتصف الليل محلياً)
 const today = () => {
@@ -458,8 +558,92 @@ const payTotal = computed(() => selectedPayItems.value.reduce((s, l) => s + Numb
 const allSelected = computed(() => payLines.value.length > 0 && payLines.value.every((l) => l.selected))
 const toggleAll = (checked) => payLines.value.forEach((l) => (l.selected = checked))
 
+// ---------- توزيع المبلغ المستلم من الإدارة ----------
+const round2 = (value) => Math.round((Number(value) || 0) * 100) / 100
+const availableAmount = ref('')
+const isDistributing = computed(() => Number(availableAmount.value) > 0)
+
+// ما يبقى للموظف بعد هذا الصرف (غير المحدد يبقى له كامل مستحقه)
+const remainingOf = (line) => round2(line.balance - (line.selected ? Number(line.amount) || 0 : 0))
+const selectedLines = computed(() => payLines.value.filter((l) => l.selected))
+const selectedDue = computed(() => round2(selectedLines.value.reduce((s, l) => s + l.balance, 0)))
+const selectedRemaining = computed(() =>
+  round2(selectedLines.value.reduce((s, l) => s + Math.max(0, remainingOf(l)), 0)),
+)
+const dueTotal = computed(() => round2(payLines.value.reduce((s, l) => s + l.balance, 0)))
+const remainingTotal = computed(() => round2(payLines.value.reduce((s, l) => s + remainingOf(l), 0)))
+const payRatio = computed(() => (selectedDue.value > 0 ? Math.round((payTotal.value / selectedDue.value) * 100) : 0))
+const distributionGap = computed(() => round2(Number(availableAmount.value) - payTotal.value))
+
+const applyDistribution = () => {
+  if (!isDistributing.value) return
+  const lines = selectedLines.value
+  const amounts = distributeByEntitlement({
+    total: availableAmount.value,
+    lines: lines.map((l) => ({
+      id: l.employee_id,
+      cap: l.balance,
+      pinned: l.pinned ? Number(l.amount) || 0 : null,
+    })),
+  })
+  lines.forEach((l) => {
+    if (!l.pinned) l.amount = amounts[l.employee_id] ?? 0
+  })
+}
+const resetPayAmounts = () =>
+  payLines.value.forEach((l) => {
+    l.pinned = false
+    l.amount = l.balance
+  })
+// تعديل مبلغ موظف أثناء التوزيع يثبّته، ويُعاد توزيع الباقي على البقية
+const pinLine = (line) => {
+  if (isDistributing.value) line.pinned = true
+}
+const unpinLine = (line) => (line.pinned = false)
+
+// إعادة التوزيع عند تغيّر المبلغ المستلم أو تحديد الموظفين أو المبالغ المثبتة يدوياً
+watch(
+  () =>
+    `${availableAmount.value}#` +
+    payLines.value.map((l) => `${l.employee_id}:${l.selected}:${l.pinned ? l.amount : ''}`).join('|'),
+  applyDistribution,
+)
+// مسح المبلغ المستلم يعيد الوضع الافتراضي: صرف كامل المستحق لكل موظف
+watch(isDistributing, (active, wasActive) => {
+  if (!active && wasActive) resetPayAmounts()
+})
+
+// رصيد الخزينة أو البنك المختار (null إذا كان مخفياً عن المستخدم أو غير محمّل)
+const fundBalance = computed(() => {
+  const isCash = payForm.value.payment_method === 'cash'
+  const id = isCash ? payForm.value.treasury_id : payForm.value.bank_id
+  const fund = (isCash ? treasuries.value : banks.value).find((f) => Number(f.id) === Number(id))
+  return fund?.current_balance === null || fund?.current_balance === undefined ? null : Number(fund.current_balance)
+})
+const fundShortage = computed(() => fundBalance.value !== null && round2(payTotal.value) > fundBalance.value)
+
+// تحديث أرصدة الخزائن والبنوك المحمّلة مسبقاً (المخزن لا يُعاد جلبه تلقائياً) حتى يقارن التنبيه بالرصيد الفعلي
+const refreshFundBalances = () => {
+  if (treasuries.value.length > 0) treasuryStore.fetchTreasuries(1, { per_page: 1000 })
+  if (banks.value.length > 0) bankStore.fetchBanks(1, { per_page: 1000 })
+}
+
+const payConfirmMessage = computed(() => {
+  let message = `سيتم إنشاء ${selectedPayItems.value.length} سند صرف بإجمالي ${formatCurrency(payTotal.value)}`
+  if (selectedRemaining.value > 0) {
+    message += ` من أصل مستحقات ${formatCurrency(selectedDue.value)}، ويبقى للموظفين ${formatCurrency(selectedRemaining.value)} كرصيد مستحق لهم`
+  }
+  message += '.'
+  if (fundShortage.value) {
+    const fundLabel = payForm.value.payment_method === 'cash' ? 'الخزينة' : 'البنك'
+    message += ` تنبيه: رصيد ${fundLabel} الحالي ${formatCurrency(fundBalance.value)} أقل من إجمالي الصرف.`
+  }
+  return `${message} متابعة؟`
+})
+
 const loadPayLines = async () => {
   payLoading.value = true
+  refreshFundBalances()
   try {
     const list = await employeeStore.fetchActiveEmployees()
     payLines.value = list
@@ -470,6 +654,7 @@ const loadPayLines = async () => {
         balance: Number(e.current_balance),
         amount: Number(e.current_balance),
         selected: true,
+        pinned: false,
       }))
   } finally {
     payLoading.value = false
@@ -487,6 +672,7 @@ const submitPay = async () => {
       items: selectedPayItems.value.map((l) => ({ employee_id: l.employee_id, amount: Number(l.amount) })),
     })
     toast.success(data.message)
+    availableAmount.value = ''
     await loadPayLines()
   } catch (err) {
     toast.error(errorMessage(err, 'تعذر صرف الرواتب.'))
