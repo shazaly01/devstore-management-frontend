@@ -241,7 +241,6 @@ export const navigationConfig = [
   {
     name: 'قسم التقارير',
     icon: DocumentChartBarIcon,
-    permission: 'report.view',
     theme: 'indigo',
     children: [
       {
