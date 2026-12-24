@@ -85,7 +85,17 @@
 
       <!-- مساحة الفاتورة القابلة للتمرير مع حصر الإطار بنمط A5 القياسي -->
       <div class="p-3 sm:p-5 overflow-y-auto bg-slate-100 flex justify-center flex-1">
+        <!-- قالب الفاتورة المؤطرة (يظهر فقط عند تفعيله من الضبط) -->
+        <SaleBorderedInvoice
+          v-if="settingStore.isBorderedInvoiceEnabled"
+          id="invoice-screenshot-target"
+          class="self-start max-w-[14.8cm]"
+          :sale="normalizedSale"
+          size="preview"
+        />
+
         <div
+          v-else
           id="invoice-screenshot-target"
           class="bg-white rounded-lg border border-slate-300 p-4 shadow-sm w-full max-w-[14.8cm] text-slate-800 space-y-3 font-sans"
         >
@@ -327,6 +337,7 @@ import HeaderSideLogo from '../headers/HeaderSideLogo.vue'
 import HeaderCenteredLogo from '../headers/HeaderCenteredLogo.vue'
 import HeaderFullBanner from '../headers/HeaderFullBanner.vue'
 import HeaderFullLogo from '../headers/HeaderFullLogo.vue'
+import SaleBorderedInvoice from './SaleBorderedInvoice.vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },

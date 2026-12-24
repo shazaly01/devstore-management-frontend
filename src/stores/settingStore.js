@@ -28,6 +28,18 @@ function normalizePhones(value) {
   return []
 }
 
+function normalizeText(value) {
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+const DEFAULT_PRINT_PRIMARY_COLOR = '#f97316'
+const DEFAULT_PRINT_SECONDARY_COLOR = '#334155'
+
+function normalizeColor(value, fallback) {
+  const color = normalizeText(value)
+  return /^#[0-9a-f]{6}$/i.test(color) ? color : fallback
+}
+
 export const useSettingStore = defineStore('setting', () => {
   // --- State ---
   const settings = ref([])
@@ -42,6 +54,13 @@ export const useSettingStore = defineStore('setting', () => {
     print_show_tax_number: false,
     print_show_phone: true,
     print_receipt_width: 80,
+    print_bordered_invoice_enabled: false,
+    print_business_activity: '',
+    print_manager_line: '',
+    print_payment_line: '',
+    print_primary_color: DEFAULT_PRINT_PRIMARY_COLOR,
+    print_secondary_color: DEFAULT_PRINT_SECONDARY_COLOR,
+    print_amount_in_words: true,
     inventory_enable_batches: false,
     inventory_expiry_warning_days: 90,
     inventory_block_expired_sale: true,
@@ -81,6 +100,15 @@ export const useSettingStore = defineStore('setting', () => {
     const width = toPositiveInteger(runtimeSettings.value.print_receipt_width, 80)
     return width === 57 || width === 58 ? 58 : 80
   })
+  const isBorderedInvoiceEnabled = computed(() =>
+    Boolean(runtimeSettings.value.print_bordered_invoice_enabled),
+  )
+  const printBusinessActivity = computed(() => runtimeSettings.value.print_business_activity || '')
+  const printManagerLine = computed(() => runtimeSettings.value.print_manager_line || '')
+  const printPaymentLine = computed(() => runtimeSettings.value.print_payment_line || '')
+  const printPrimaryColor = computed(() => runtimeSettings.value.print_primary_color)
+  const printSecondaryColor = computed(() => runtimeSettings.value.print_secondary_color)
+  const printAmountInWords = computed(() => Boolean(runtimeSettings.value.print_amount_in_words))
   const isBatchesEnabled = computed(() => Boolean(runtimeSettings.value.inventory_enable_batches))
   const expiryWarningDays = computed(() =>
     toPositiveInteger(runtimeSettings.value.inventory_expiry_warning_days, 90),
@@ -150,6 +178,40 @@ export const useSettingStore = defineStore('setting', () => {
       runtimeSettings.value.print_receipt_width = toPositiveInteger(
         map.get('print_receipt_width'),
         80,
+      )
+    }
+
+    if (map.has('print_bordered_invoice_enabled')) {
+      runtimeSettings.value.print_bordered_invoice_enabled = toBoolean(
+        map.get('print_bordered_invoice_enabled'),
+        false,
+      )
+    }
+
+    for (const key of ['print_business_activity', 'print_manager_line', 'print_payment_line']) {
+      if (map.has(key)) {
+        runtimeSettings.value[key] = normalizeText(map.get(key))
+      }
+    }
+
+    if (map.has('print_primary_color')) {
+      runtimeSettings.value.print_primary_color = normalizeColor(
+        map.get('print_primary_color'),
+        DEFAULT_PRINT_PRIMARY_COLOR,
+      )
+    }
+
+    if (map.has('print_secondary_color')) {
+      runtimeSettings.value.print_secondary_color = normalizeColor(
+        map.get('print_secondary_color'),
+        DEFAULT_PRINT_SECONDARY_COLOR,
+      )
+    }
+
+    if (map.has('print_amount_in_words')) {
+      runtimeSettings.value.print_amount_in_words = toBoolean(
+        map.get('print_amount_in_words'),
+        true,
       )
     }
 
@@ -258,6 +320,19 @@ export const useSettingStore = defineStore('setting', () => {
           print_show_tax_number: toBoolean(data.print_show_tax_number, false),
           print_show_phone: toBoolean(data.print_show_phone, true),
           print_receipt_width: toPositiveInteger(data.print_receipt_width, 80),
+          print_bordered_invoice_enabled: toBoolean(data.print_bordered_invoice_enabled, false),
+          print_business_activity: normalizeText(data.print_business_activity),
+          print_manager_line: normalizeText(data.print_manager_line),
+          print_payment_line: normalizeText(data.print_payment_line),
+          print_primary_color: normalizeColor(
+            data.print_primary_color,
+            DEFAULT_PRINT_PRIMARY_COLOR,
+          ),
+          print_secondary_color: normalizeColor(
+            data.print_secondary_color,
+            DEFAULT_PRINT_SECONDARY_COLOR,
+          ),
+          print_amount_in_words: toBoolean(data.print_amount_in_words, true),
           inventory_enable_batches: toBoolean(data.inventory_enable_batches, false),
           inventory_expiry_warning_days: toPositiveInteger(data.inventory_expiry_warning_days, 90),
           inventory_block_expired_sale: toBoolean(data.inventory_block_expired_sale, true),
@@ -394,6 +469,13 @@ export const useSettingStore = defineStore('setting', () => {
     printShowTaxNumber,
     printShowPhone,
     printReceiptWidth,
+    isBorderedInvoiceEnabled,
+    printBusinessActivity,
+    printManagerLine,
+    printPaymentLine,
+    printPrimaryColor,
+    printSecondaryColor,
+    printAmountInWords,
     isBatchesEnabled,
     expiryWarningDays,
     blockExpiredSale,

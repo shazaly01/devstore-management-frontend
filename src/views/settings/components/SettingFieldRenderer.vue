@@ -280,6 +280,31 @@
       </div>
     </div>
 
+    <!-- نوع الحقل: لون (Color Picker) -->
+    <div
+      v-else-if="setting.type === 'color'"
+      class="flex items-center justify-between gap-4 p-3.5 bg-surface-card border border-surface-border rounded-xl transition-all hover:border-primary/40 shadow-2xs"
+    >
+      <div class="space-y-1 pr-1 flex-1">
+        <label :for="`setting-${setting.key}`" class="text-xs font-bold text-text-primary block">
+          {{ setting.label || setting.key }}
+        </label>
+        <p v-if="setting.description" class="text-[11px] text-text-muted leading-relaxed">
+          {{ setting.description }}
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0" dir="ltr">
+        <span class="text-xs font-mono font-bold text-text-secondary">{{ modelValue }}</span>
+        <input
+          :id="`setting-${setting.key}`"
+          type="color"
+          v-model="modelValue"
+          class="h-9 w-14 p-1 bg-surface-ground border border-surface-border focus:border-primary rounded-lg cursor-pointer focus:ring-2 focus:ring-primary/20 outline-none shadow-2xs"
+        />
+      </div>
+    </div>
+
     <!-- 4. نوع الحقل: رقمي أو نصي (String / Integer / Textarea) -->
     <div
       v-else

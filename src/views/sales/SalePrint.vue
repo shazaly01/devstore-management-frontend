@@ -13,7 +13,7 @@
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-3">
           <!-- اختيار شكل الترويسة والشعار (يظهر في مقاسات A4 / A5 فقط) -->
-          <div v-if="!isThermalPaper" class="flex items-center gap-2">
+          <div v-if="!isThermalPaper && !isBorderedInvoice" class="flex items-center gap-2">
             <label class="font-bold text-slate-600 whitespace-nowrap">شكل الترويسة:</label>
             <select
               v-model="selectedHeader"
@@ -71,7 +71,7 @@
 
       <!-- الصف الثاني: شريط التحكم بارتفاع الشعار (يظهر فقط عند اختيار شعار كامل في A4/A5) -->
       <div
-        v-if="!isThermalPaper && selectedHeader === 'full-logo'"
+        v-if="!isThermalPaper && !isBorderedInvoice && selectedHeader === 'full-logo'"
         class="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-3 bg-slate-50/80 px-3 py-2 rounded-lg border border-slate-200/70"
       >
         <label
@@ -168,6 +168,15 @@
         :show-phone="settingStore.printShowPhone"
         :show-tax-number="settingStore.printShowTaxNumber"
       />
+    </div>
+
+    <!-- قالب الفاتورة المؤطرة (يظهر فقط عند تفعيله من الضبط) -->
+    <div
+      v-else-if="isBorderedInvoice"
+      class="bordered-invoice-box w-full shadow-xl"
+      :class="selectedPaperSize === 'a5' ? 'max-w-[13.8cm]' : 'max-w-[20cm]'"
+    >
+      <SaleBorderedInvoice :sale="currentSale" :size="selectedPaperSize" />
     </div>
 
     <div
@@ -497,6 +506,7 @@ import HeaderCenteredLogo from './headers/HeaderCenteredLogo.vue'
 import HeaderFullBanner from './headers/HeaderFullBanner.vue'
 import HeaderFullLogo from './headers/HeaderFullLogo.vue'
 import SaleThermalReceipt from './components/SaleThermalReceipt.vue'
+import SaleBorderedInvoice from './components/SaleBorderedInvoice.vue'
 
 const route = useRoute()
 const saleStore = useSaleStore()
@@ -521,6 +531,10 @@ const logoHeight = ref(DEFAULT_LOGO_HEIGHT)
 
 const isThermalPaper = computed(
   () => selectedPaperSize.value === '80mm' || selectedPaperSize.value === '58mm',
+)
+
+const isBorderedInvoice = computed(
+  () => settingStore.isBorderedInvoiceEnabled && !isThermalPaper.value,
 )
 
 // خانات التوقيع أسفل الفاتورة المكتبية (A4 / A5)
@@ -667,6 +681,11 @@ onBeforeUnmount(() => {
     border-radius: 0 !important;
     padding: 2mm !important;
     min-height: auto !important;
+  }
+
+  .bordered-invoice-box {
+    max-width: 100% !important;
+    box-shadow: none !important;
   }
 
   table {
