@@ -462,6 +462,22 @@
               </tbody>
             </table>
           </div>
+
+          <!-- التوقيعات الرسمية -->
+          <div
+            class="grid grid-cols-4 text-center break-inside-avoid"
+            :class="
+              selectedPaperSize === 'a5' ? 'gap-2 pt-3 pb-1 text-[10px]' : 'gap-4 pt-5 pb-2 text-xs'
+            "
+          >
+            <div v-for="label in SIGNATURE_LABELS" :key="label">
+              <p class="font-bold text-slate-700">{{ label }}</p>
+              <div
+                class="border-b border-dashed border-slate-400 mx-auto"
+                :class="selectedPaperSize === 'a5' ? 'w-20 pt-6' : 'w-32 pt-9'"
+              ></div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -506,6 +522,14 @@ const logoHeight = ref(DEFAULT_LOGO_HEIGHT)
 const isThermalPaper = computed(
   () => selectedPaperSize.value === '80mm' || selectedPaperSize.value === '58mm',
 )
+
+// خانات التوقيع أسفل الفاتورة المكتبية (A4 / A5)
+const SIGNATURE_LABELS = [
+  'توقيع مكتب المبيعات',
+  'توقيع المحاسب',
+  'توقيع المخزن',
+  'توقيع المستلم',
+]
 
 // أقساط الفاتورة القابلة للطباعة (لا تظهر في المرتجع ويُستبعد الملغي منها)
 const printableInstallments = computed(() => {

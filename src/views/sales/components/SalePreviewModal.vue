@@ -293,13 +293,17 @@
           </div>
 
           <!-- 5. التوقيعات الرسمية -->
-          <div class="grid grid-cols-3 gap-2 text-center text-slate-500 pt-2 pb-1 text-[10px]">
+          <div class="grid grid-cols-4 gap-2 text-center text-slate-500 pt-2 pb-1 text-[10px]">
             <div>
-              <p class="font-bold text-slate-700">توقيع المنشئ</p>
+              <p class="font-bold text-slate-700">توقيع مكتب المبيعات</p>
               <div class="border-b border-dashed border-slate-300 mx-auto w-16 pt-2"></div>
             </div>
             <div>
               <p class="font-bold text-slate-700">توقيع المحاسب</p>
+              <div class="border-b border-dashed border-slate-300 mx-auto w-16 pt-2"></div>
+            </div>
+            <div>
+              <p class="font-bold text-slate-700">توقيع المخزن</p>
               <div class="border-b border-dashed border-slate-300 mx-auto w-16 pt-2"></div>
             </div>
             <div>
