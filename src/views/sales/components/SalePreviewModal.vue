@@ -92,10 +92,12 @@
           <!-- 1. استدعاء الترويسة المحددة ديناميكياً -->
           <component
             :is="activeHeaderComponent"
+            :key="reportLogoUrl"
             :sale="normalizedSale"
             :logo="reportLogoUrl"
             :company-name="companyName"
             paper-size="a5"
+            :logo-height="headerPreferences.logoHeight"
           />
 
           <!-- 2. بيانات العميل والملاحظات -->
@@ -312,13 +314,15 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useCustomerStore } from '@/stores/customerStore'
+import { useSettingStore } from '@/stores/settingStore'
 import { useToast } from 'vue-toastification'
 
 import HeaderSideLogo from '../headers/HeaderSideLogo.vue'
 import HeaderCenteredLogo from '../headers/HeaderCenteredLogo.vue'
 import HeaderFullBanner from '../headers/HeaderFullBanner.vue'
+import HeaderFullLogo from '../headers/HeaderFullLogo.vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -330,17 +334,42 @@ const emit = defineEmits(['update:modelValue'])
 const toast = useToast()
 const customerStore = useCustomerStore()
 
-const reportLogoUrl = '/ReportLogo.png'
+const settingStore = useSettingStore()
+
+// شعار الشركة المحمّل في الضبط مع الشعار الافتراضي كبديل عند عدم الرفع
+const DEFAULT_REPORT_LOGO = '/ReportLogo.png'
+const reportLogoUrl = computed(() => settingStore.companyLogoUrl || DEFAULT_REPORT_LOGO)
 const companyName = import.meta.env.VITE_COMPANY_NAME || ''
 const STORAGE_KEY_HEADER = 'panda_invoice_header_layout'
+const STORAGE_KEY_LOGO_HEIGHT = 'panda_invoice_logo_height'
+const DEFAULT_LOGO_HEIGHT = 110
+
+const readHeaderPreferences = () => {
+  const savedHeight = Number(localStorage.getItem(STORAGE_KEY_LOGO_HEIGHT))
+  return {
+    layout: localStorage.getItem(STORAGE_KEY_HEADER) || 'side',
+    logoHeight: savedHeight >= 50 && savedHeight <= 240 ? savedHeight : DEFAULT_LOGO_HEIGHT,
+  }
+}
+
+const headerPreferences = ref(readHeaderPreferences())
+
+// إعادة قراءة تفضيلات الترويسة عند كل فتح لأنها تُعدَّل من نافذة الطباعة المستقلة
+watch(
+  () => props.modelValue,
+  (isOpen) => {
+    if (isOpen) headerPreferences.value = readHeaderPreferences()
+  },
+)
 
 const activeHeaderComponent = computed(() => {
-  const savedHeader = localStorage.getItem(STORAGE_KEY_HEADER) || 'side'
-  switch (savedHeader) {
+  switch (headerPreferences.value.layout) {
     case 'centered':
       return HeaderCenteredLogo
     case 'banner':
       return HeaderFullBanner
+    case 'full-logo':
+      return HeaderFullLogo
     case 'side':
     default:
       return HeaderSideLogo
@@ -376,7 +405,9 @@ const normalizedSale = computed(() => {
       props.sale.invoice_number || (props.sale.id ? `#${props.sale.id}` : 'مسودة جديدة'),
     invoice_date: props.sale.invoice_date || new Date().toISOString().substr(0, 10),
     items: props.sale.items || [],
-    installments: Array.isArray(props.sale.installments) ? props.sale.installments : [],
+    installments: Array.isArray(props.sale.installments)
+      ? props.sale.installments.filter((inst) => inst.status !== 'cancelled')
+      : [],
   }
 })
 

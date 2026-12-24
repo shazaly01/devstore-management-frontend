@@ -376,6 +376,92 @@
               </div>
             </div>
           </div>
+
+          <!-- جدول الالتزام بالسداد (يظهر حصراً عند وجود أقساط مجدولة على الفاتورة) -->
+          <div
+            v-if="printableInstallments.length > 0"
+            class="border border-slate-300 rounded-lg overflow-hidden shadow-sm bg-slate-50/50 break-inside-avoid"
+            :class="selectedPaperSize === 'a5' ? 'mt-2' : 'mt-3'"
+          >
+            <div
+              class="bg-slate-800 text-white flex items-center justify-between"
+              :class="selectedPaperSize === 'a5' ? 'px-2.5 py-1 text-[10px]' : 'px-3 py-1.5 text-xs'"
+            >
+              <span class="font-black tracking-wide">جدول الالتزام بالسداد (دفعات الاستحقاق)</span>
+              <span class="font-mono text-orange-300 font-bold">
+                عدد الدفعات: {{ printableInstallments.length }}
+              </span>
+            </div>
+
+            <table
+              class="w-full text-right border-collapse"
+              :class="selectedPaperSize === 'a5' ? 'text-[10px]' : 'text-xs'"
+            >
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 font-black border-b border-slate-300">
+                  <th :class="selectedPaperSize === 'a5' ? 'p-1.5' : 'p-2'" class="text-center">
+                    الدفعة
+                  </th>
+                  <th :class="selectedPaperSize === 'a5' ? 'p-1.5' : 'p-2'" class="text-center">
+                    تاريخ الاستحقاق
+                  </th>
+                  <th :class="selectedPaperSize === 'a5' ? 'p-1.5' : 'p-2'" class="text-center">
+                    المبلغ المستحق
+                  </th>
+                  <th :class="selectedPaperSize === 'a5' ? 'p-1.5' : 'p-2'" class="text-center">
+                    الحالة
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(inst, idx) in printableInstallments"
+                  :key="inst.id || idx"
+                  class="border-b border-slate-200 last:border-b-0 bg-white"
+                >
+                  <td
+                    :class="selectedPaperSize === 'a5' ? 'p-1.5' : 'p-2'"
+                    class="text-center font-mono font-black text-orange-600"
+                  >
+                    {{ inst.label || `Pay ${idx + 1}` }}
+                  </td>
+                  <td
+                    :class="selectedPaperSize === 'a5' ? 'p-1.5' : 'p-2'"
+                    class="text-center font-mono font-bold text-slate-800"
+                  >
+                    {{ String(inst.due_date || '').substring(0, 10) || '-' }}
+                  </td>
+                  <td
+                    :class="selectedPaperSize === 'a5' ? 'p-1.5' : 'p-2'"
+                    class="text-center font-mono font-black text-slate-900"
+                  >
+                    {{ formatNumber(inst.amount) }}
+                    <span class="font-sans font-normal text-[9px] text-slate-500">جنيه</span>
+                  </td>
+                  <td
+                    :class="selectedPaperSize === 'a5' ? 'p-1.5 text-[9px]' : 'p-2 text-[10px]'"
+                    class="text-center font-bold"
+                  >
+                    <span
+                      v-if="inst.status === 'paid'"
+                      class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700"
+                    >
+                      مسدد
+                    </span>
+                    <span
+                      v-else-if="inst.status === 'partial'"
+                      class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-700"
+                    >
+                      مسدد جزئياً
+                    </span>
+                    <span v-else class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                      مجدول
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
@@ -420,6 +506,13 @@ const logoHeight = ref(DEFAULT_LOGO_HEIGHT)
 const isThermalPaper = computed(
   () => selectedPaperSize.value === '80mm' || selectedPaperSize.value === '58mm',
 )
+
+// أقساط الفاتورة القابلة للطباعة (لا تظهر في المرتجع ويُستبعد الملغي منها)
+const printableInstallments = computed(() => {
+  const sale = currentSale.value
+  if (!sale || sale.invoice_type === 'return' || !Array.isArray(sale.installments)) return []
+  return sale.installments.filter((inst) => inst.status !== 'cancelled')
+})
 
 // دالة تنسيق الأرقام بدون كتابة العملة
 const formatNumber = (value) => {
