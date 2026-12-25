@@ -19,6 +19,7 @@ export const useReportStore = defineStore('report', () => {
     grand_total_quantity: 0,
     grand_total_cost_value: 0,
   })
+  let currentStockRequestId = 0
 
   const stockCardList = ref([])
   const stockCardSummary = ref({
@@ -204,11 +205,14 @@ export const useReportStore = defineStore('report', () => {
   // 7. إجراءات تقارير المخازن (Inventory Actions)
   // ==========================================
   async function fetchCurrentStock(filters = {}) {
+    // تجاهل أي استجابة قديمة تصل بعد طلب أحدث (مهم أثناء الكتابة في حقل البحث)
+    const requestId = ++currentStockRequestId
     loading.value = true
     error.value = null
     const cleaned = cleanFilters(filters)
     try {
       const response = await reportsService.getCurrentStock(cleaned)
+      if (requestId !== currentStockRequestId) return
       if (response.data && response.data.success) {
         currentStockList.value = response.data.data || []
         currentStockSummary.value = response.data.summary || response.data.grandSummary || {
@@ -218,11 +222,14 @@ export const useReportStore = defineStore('report', () => {
         }
       }
     } catch (err) {
+      if (requestId !== currentStockRequestId) return
       error.value = 'فشل في جلب تقرير الأرصدة اللحظية.'
       console.error(err)
       currentStockList.value = []
     } finally {
-      loading.value = false
+      if (requestId === currentStockRequestId) {
+        loading.value = false
+      }
     }
   }
 

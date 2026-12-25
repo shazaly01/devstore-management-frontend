@@ -105,16 +105,56 @@
             <th class="p-2 border border-slate-300 w-[12%] text-left">إجمالي التكلفة</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody v-for="section in printSections" :key="section.key">
+          <!-- عنوان التصنيف وإجمالياته (يظهر فقط للتقارير المجمّعة) -->
+          <tr v-if="section.group" class="group-heading bg-orange-50 border-y border-slate-300">
+            <td colspan="8" class="px-2 py-1.5 border border-slate-300 border-r-4 border-r-orange-500">
+              <div class="flex items-center justify-between gap-4">
+                <span class="text-[13px] font-black text-slate-900">
+                  {{ section.group.full_path }}
+                  <span class="text-[10px] font-bold text-orange-700">
+                    ({{ formatNumber(section.group.items_count) }} صنف)
+                  </span>
+                </span>
+                <span class="flex items-center gap-4 text-[10px] text-slate-600 whitespace-nowrap">
+                  <span>
+                    التكلفة:
+                    <b class="text-xs font-mono text-amber-700">{{
+                      formatNumber(section.group.total_cost_value)
+                    }}</b>
+                  </span>
+                  <span>
+                    البيعية:
+                    <b class="text-xs font-mono text-emerald-700">{{
+                      formatNumber(section.group.total_sale_value)
+                    }}</b>
+                  </span>
+                  <span>
+                    الربح المتوقع:
+                    <b
+                      dir="ltr"
+                      class="text-xs font-mono"
+                      :class="
+                        Number(section.group.expected_profit) >= 0
+                          ? 'text-sky-700'
+                          : 'text-rose-700'
+                      "
+                      >{{ formatNumber(section.group.expected_profit) }}</b
+                    >
+                  </span>
+                </span>
+              </div>
+            </td>
+          </tr>
           <tr
-            v-for="(item, index) in items"
+            v-for="(item, index) in section.items"
             :key="item.stock_id || index"
             class="border-b border-slate-200 hover:bg-slate-50/50 break-inside-avoid"
           >
             <td
               class="p-2 border border-slate-200 text-center font-mono font-bold text-slate-500 text-xs"
             >
-              {{ index + 1 }}
+              {{ section.start + index + 1 }}
             </td>
             <td class="p-2 border border-slate-200 text-slate-900">
               <div class="flex flex-col gap-0.5">
@@ -189,7 +229,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 
 const backendUrl = import.meta.env.VITE_API_URL
   ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
@@ -208,6 +248,26 @@ const handleLogoError = () => {
 const reportTitle = ref('تقرير جرد الأرصدة وتقييم المخزون اللحظي')
 const summary = ref(null)
 const items = ref([])
+const groups = ref([])
+
+// التقارير التي لا ترسل مجموعات تُطبع كقائمة واحدة كما هي
+const printSections = computed(() => {
+  if (groups.value.length === 0) {
+    return [{ key: 'all', group: null, items: items.value, start: 0 }]
+  }
+
+  let start = 0
+  return groups.value.map((group) => {
+    const section = {
+      key: group.key,
+      group,
+      items: items.value.filter((item) => item.group_key === group.key),
+      start,
+    }
+    start += section.items.length
+    return section
+  })
+})
 
 const currentDate = new Date().toLocaleDateString('ar-EG')
 const currentTime = new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
@@ -226,6 +286,7 @@ onMounted(() => {
         grand_total_sale_value: parsed.grandSummary?.grand_total_remaining || 0,
       }
       items.value = parsed.items || parsed.companiesSummary || []
+      groups.value = parsed.groups || []
     } catch (e) {
       console.error('فشل قراءة بيانات الطباعة:', e)
     }
@@ -269,6 +330,12 @@ const formatNumber = (value) => {
 tr {
   break-inside: avoid;
   page-break-inside: avoid;
+}
+
+/* منع بقاء عنوان التصنيف وحيداً في آخر الصفحة */
+.group-heading {
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 .break-inside-avoid {
