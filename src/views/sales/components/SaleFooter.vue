@@ -54,6 +54,15 @@
           <span>متبقي:</span>
           <span>{{ formatCurrency(remainingAmount) }}</span>
         </span>
+
+        <!-- توضيح ما سيُخصم من راتب الموظف إذا كان العميل موظفاً -->
+        <span
+          v-if="employeeNotice"
+          class="inline-flex items-center px-2 py-1 rounded-lg border text-[11px] font-bold"
+          :class="employeeNotice.classes"
+        >
+          {{ employeeNotice.text }}
+        </span>
       </div>
 
       <!-- زر توسيع الفوتر -->
@@ -323,6 +332,14 @@
 
           <p v-if="amountsExceedTotal" class="text-danger text-[10px] font-bold leading-relaxed">
             مجموع النقد والبنك أكبر من إجمالي الفاتورة.
+          </p>
+          <!-- العميل موظف: ما سيُخصم من راتبه حسب طريقة الدفع المختارة (للعرض فقط) -->
+          <p
+            v-else-if="employeeNotice"
+            class="px-2.5 py-2 rounded-lg border text-xs font-bold leading-relaxed"
+            :class="employeeNotice.classes"
+          >
+            {{ employeeNotice.text }}
           </p>
           <p v-else class="text-[10px] text-text-muted leading-relaxed">
             المتبقي يُسجَّل تلقائياً على حساب العميل.
@@ -666,6 +683,7 @@ const props = defineProps({
   installmentDefaultIntervalDays: { type: Number, default: 7 },
   validationErrors: { type: Object, default: () => null },
   canApplyDiscount: { type: Boolean, default: false },
+  employeeName: { type: String, default: '' },
   dailySummary: { type: Object, default: () => ({}) },
   dailySummaryLoading: { type: Boolean, default: false },
 })
@@ -792,6 +810,23 @@ const remainingAmount = computed(() => {
 
 const amountsExceedTotal = computed(() => {
   return Math.round((paidAmount.value - toAmount(props.grandTotal)) * 100) > 0
+})
+
+// سطر توضيحي عند البيع لموظف: لا يغيّر طريقة الدفع، بل يبيّن أثرها على راتبه قبل الحفظ
+const employeeNotice = computed(() => {
+  if (!props.employeeName || props.invoiceType !== 'sale' || amountsExceedTotal.value) return null
+  if (toAmount(props.grandTotal) <= 0) return null
+
+  if (remainingAmount.value > 0) {
+    return {
+      text: `${formatCurrency(remainingAmount.value)} ستُخصم من راتب ${props.employeeName}`,
+      classes: 'bg-warning/10 border-warning/35 text-warning',
+    }
+  }
+  return {
+    text: `مدفوعة بالكامل، لن يُخصم شيء من راتب ${props.employeeName}`,
+    classes: 'bg-info/10 border-info/30 text-info',
+  }
 })
 
 const showInstallmentsCard = computed(() => {

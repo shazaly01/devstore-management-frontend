@@ -82,7 +82,9 @@
                 <th class="px-3 py-2.5">الراتب</th>
                 <th class="px-3 py-2.5">عليه من سلف</th>
                 <th v-if="hasPurchases" class="px-3 py-2.5">مشتريات تُخصم</th>
-                <th class="px-3 py-2.5">الصافي له بعد الترحيل</th>
+                <th class="px-3 py-2.5">
+                  {{ preview?.already_posted ? 'رصيده الآن' : 'الصافي له بعد الترحيل' }}
+                </th>
               </tr>
             </thead>
             <tbody class="divide-y divide-surface-border bg-surface-card">
@@ -485,11 +487,14 @@ const runTotal = computed(() =>
 const purchasesTotal = computed(() =>
   runLines.value.reduce((sum, l) => sum + Math.max(0, Number(l.purchases_due) || 0), 0),
 )
-const hasPurchases = computed(() => purchasesTotal.value > 0)
-const netOf = (line) =>
-  Math.round(
-    (Number(line.current_balance || 0) + (Number(line.amount) || 0) - (Number(line.purchases_due) || 0)) * 100,
-  ) / 100
+// في الشهر المرحّل: المشتريات الجديدة تخص الترحيل القادم فلا يُعرض عمودها
+const hasPurchases = computed(() => !preview.value?.already_posted && purchasesTotal.value > 0)
+// الشهر المرحّل: الراتب وخصم المشتريات أصبحا ضمن الرصيد الحالي فلا يُحسبان مرة ثانية
+const netOf = (line) => {
+  const balance = Number(line.current_balance || 0)
+  if (preview.value?.already_posted) return Math.round(balance * 100) / 100
+  return Math.round((balance + (Number(line.amount) || 0) - (Number(line.purchases_due) || 0)) * 100) / 100
+}
 
 const loadPreview = async () => {
   if (!period.value) return

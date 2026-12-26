@@ -38,13 +38,13 @@
             {{ balanceMeta(item).label }}
           </AppBadge>
         </div>
-        <!-- مشتريات الموظف الآجلة بانتظار الخصم من الراتب، والصافي المتوقع بعد خصمها -->
+        <!-- مشتريات الموظف التي ستُخصم من راتبه، والباقي له بعد إضافة الراتب وخصمها -->
         <div v-if="Number(item.pending_purchases) > 0" class="text-[11px] font-bold mt-1 leading-relaxed">
-          <span class="text-warning">مشتريات بانتظار الخصم: {{ formatCurrency(item.pending_purchases) }}</span>
+          <span class="text-warning">اشترى من المحل: {{ formatCurrency(item.pending_purchases) }}</span>
           <span class="text-text-muted">
-            • الصافي المتوقع:
+            • {{ Number(item.expected_balance) >= 0 ? 'الباقي له' : 'الباقي عليه'
+            }}{{ Number(item.salary_due) > 0 ? ' مع الراتب:' : ':' }}
             <span class="font-mono" :class="Number(item.expected_balance) >= 0 ? 'text-success' : 'text-danger'">
-              {{ Number(item.expected_balance) >= 0 ? 'له' : 'عليه' }}
               {{ formatCurrency(Math.abs(Number(item.expected_balance))) }}
             </span>
           </span>

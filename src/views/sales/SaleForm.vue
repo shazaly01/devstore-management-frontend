@@ -93,6 +93,7 @@ const {
   triggerAddNewEmptyLine,
   handleGlobalItemSelect,
   saleStore,
+  lookupStore,
   settingStore,
 } = useSaleFormLogic()
 
@@ -103,6 +104,13 @@ const receiptCompanyName = computed(
 )
 
 const invoiceLinesCount = computed(() => items.value.filter((row) => Boolean(row.item_id)).length)
+
+// اسم الموظف إذا كان العميل المختار مربوطاً بموظف (لتوضيح ما سيُخصم من راتبه)
+const customerEmployeeName = computed(
+  () =>
+    lookupStore.customers?.find((c) => Number(c.id) === Number(form.value.customer_id))
+      ?.employee_name || '',
+)
 
 // تركيز المؤشر التلقائي المباشر على حقل الباركود والبحث السطري
 const focusBarcodeInput = () => {
@@ -484,6 +492,7 @@ onBeforeUnmount(() => {
           :grand-total="headerGrandTotal"
           :validation-errors="saleStore.validationErrors"
           :can-apply-discount="canApplyDiscount"
+          :employee-name="customerEmployeeName"
           :daily-summary="saleStore.dailySummary"
           :daily-summary-loading="saleStore.dailySummaryLoading"
           @refresh-daily-summary="refreshDailySummary"

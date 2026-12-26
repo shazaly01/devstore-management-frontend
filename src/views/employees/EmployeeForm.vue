@@ -131,25 +131,18 @@
 
       <!-- الشراء على حساب الموظف: عميل مرتبط تُخصم مشترياته الآجلة من الراتب عند الترحيل -->
       <div class="p-3 rounded-xl bg-surface-ground border border-surface-border space-y-2">
-        <label class="block text-sm font-medium text-text-secondary">
-          الشراء على حساب الموظف (اختياري)
-        </label>
-        <div class="flex flex-wrap gap-1 p-1 bg-surface-section border border-surface-border rounded-lg w-fit">
-          <button
-            v-for="opt in purchaseModes"
-            :key="opt.value"
-            type="button"
-            @click="form.purchase_mode = opt.value"
-            :class="[
-              'px-3 py-1.5 rounded-md text-xs font-bold transition-all cursor-pointer',
-              form.purchase_mode === opt.value
-                ? 'bg-primary text-white shadow-xs'
-                : 'text-text-secondary hover:text-text-primary',
-            ]"
-          >
-            {{ opt.label }}
-          </button>
+        <div class="flex items-center gap-2">
+          <input
+            id="emp-can-purchase"
+            type="checkbox"
+            v-model="canPurchase"
+            class="w-4 h-4 rounded border-surface-border text-primary accent-primary cursor-pointer"
+          />
+          <label for="emp-can-purchase" class="text-sm font-bold text-text-primary cursor-pointer select-none">
+            يشتري من المحل على حسابه
+          </label>
         </div>
+        <p class="text-[11px] text-text-muted">ما يشتريه بالآجل يُخصم من راتبه تلقائياً آخر الشهر.</p>
 
         <!-- إنشاء عميل تلقائياً -->
         <div v-if="form.purchase_mode === 'create'" class="space-y-1.5">
@@ -165,13 +158,32 @@
             <option v-for="list in priceLists" :key="list.id" :value="list.id">{{ list.name }}</option>
           </select>
           <p class="text-[11px] text-text-muted">
-            سيُنشأ عميل باسم «{{ form.name?.trim() || 'الموظف' }} (موظف)» يُختار في فاتورة البيع الآجل.
+            عند البيع له اختر العميل «{{ form.name?.trim() || 'الموظف' }} (موظف)» في الفاتورة. يُجهَّز تلقائياً عند
+            الحفظ.
           </p>
+          <button
+            type="button"
+            class="text-xs font-bold text-primary hover:underline cursor-pointer"
+            @click="form.purchase_mode = 'link'"
+          >
+            له حساب عميل من قبل؟ اختره
+          </button>
         </div>
 
         <!-- ربط عميل موجود -->
         <div v-if="form.purchase_mode === 'link'" class="space-y-1.5">
+          <label for="emp-customer" class="block text-xs font-medium text-text-secondary">
+            العميل الذي تُسجَّل عليه مشترياته
+          </label>
           <CustomersDropdown id="emp-customer" v-model="form.customer_id" />
+          <button
+            v-if="!linkedCustomer"
+            type="button"
+            class="text-xs font-bold text-primary hover:underline cursor-pointer"
+            @click="form.purchase_mode = 'create'"
+          >
+            ليس له حساب عميل، جهّزه تلقائياً
+          </button>
           <p
             v-if="linkedCustomer && Number(form.customer_id) === Number(linkedCustomer.id)"
             class="text-[11px] text-text-muted"
@@ -192,7 +204,7 @@
           من راتبه تلقائياً.
         </p>
         <p v-if="form.purchase_mode !== 'none'" class="text-[11px] text-text-muted">
-          تُخصم مشتريات الموظف الآجلة من راتبه تلقائياً عند ترحيل الرواتب. لا تستخدم البيع بالأقساط لهذا العميل.
+          لا تستخدم البيع بالأقساط لهذا العميل.
         </p>
       </div>
 
@@ -298,12 +310,18 @@ const priceLists = ref([])
 const linkedCustomer = computed(() => props.initialData?.customer || null)
 const linkedCustomerBalance = computed(() => Number(linkedCustomer.value?.current_balance || 0))
 
-// خيار «إنشاء عميل» يظهر فقط إذا لم يكن للموظف عميل مرتبط بالفعل
-const purchaseModes = computed(() => [
-  { value: 'none', label: 'غير مسموح' },
-  ...(linkedCustomer.value ? [] : [{ value: 'create', label: 'إنشاء عميل تلقائياً' }]),
-  { value: 'link', label: linkedCustomer.value ? 'العميل المرتبط' : 'ربط عميل موجود' },
-])
+// تفعيل الشراء على الحساب: يعود للعميل المرتبط إن وجد، وإلا يُجهَّز عميل جديد تلقائياً عند الحفظ
+const canPurchase = computed({
+  get: () => form.value.purchase_mode !== 'none',
+  set: (enabled) => {
+    if (!enabled) {
+      form.value.purchase_mode = 'none'
+      return
+    }
+    form.value.purchase_mode = linkedCustomer.value ? 'link' : 'create'
+    if (linkedCustomer.value) form.value.customer_id = Number(linkedCustomer.value.id)
+  },
+})
 
 const fieldError = (key) => localErrors.value[key] || props.validationErrors?.[key]?.[0] || ''
 
