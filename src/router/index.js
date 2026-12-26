@@ -466,86 +466,86 @@ const routes = [
         path: 'reports/current-stock',
         name: 'CurrentStockReport',
         component: CurrentStockReport,
-        meta: { permission: 'report.inventory' },
+        meta: { permission: 'report.current_stock' },
       },
       {
         path: 'reports/stock-card',
         name: 'StockCardReport',
         component: StockCardReport,
-        meta: { permission: 'report.inventory' },
+        meta: { permission: 'report.stock_card' },
       },
       {
         path: 'reports/stock-valuation',
         name: 'StockValuationReport',
         component: StockValuationReport,
-        meta: { permission: 'report.inventory' },
+        meta: { permission: 'report.stock_valuation' },
       },
       {
         path: 'reports/adjustments-summary',
         name: 'AdjustmentsSummaryReport',
         component: AdjustmentsSummaryReport,
-        meta: { permission: 'report.inventory' },
+        meta: { permission: 'report.adjustments_summary' },
       },
       {
         path: 'reports/account-ledger',
         name: 'AccountLedgerReport',
         component: AccountLedgerReport,
-        meta: { permission: 'report.financial' },
+        meta: { permission: 'report.account_statement' },
       },
       {
         path: 'reports/sub-ledger',
         name: 'SubLedgerReport',
         component: SubLedgerReport,
-        meta: { permission: 'report.financial' },
+        meta: { permission: 'report.sub_ledger' },
       },
       {
         path: 'reports/sub-ledger-summary',
         name: 'SubLedgerSummaryReport',
         component: SubLedgerSummaryReport,
-        meta: { permission: 'report.financial' },
+        meta: { permission: 'report.sub_ledger_summary' },
       },
       {
         path: 'reports/trial-balance',
         name: 'TrialBalanceReport',
         component: TrialBalanceReport,
-        meta: { permission: 'report.financial' },
+        meta: { permission: 'report.trial_balance' },
       },
       {
         path: 'reports/income-statement',
         name: 'IncomeStatementReport',
         component: IncomeStatementReport,
-        meta: { permission: 'report.financial' },
+        meta: { permission: 'report.income_statement' },
       },
       {
         path: 'reports/profit-and-loss',
         name: 'ProfitAndLossReport',
         component: ProfitAndLossReport,
-        meta: { permission: 'report.financial' },
+        meta: { permission: 'report.profit_and_loss' },
       },
       {
         path: 'reports/balance-sheet',
         name: 'BalanceSheetReport',
         component: BalanceSheetReport,
-        meta: { permission: 'report.financial' },
+        meta: { permission: 'report.balance_sheet' },
       },
       {
         path: 'reports/cash-flow',
         name: 'CashFlowReport',
         component: CashFlowReport,
-        meta: { permission: 'report.financial' },
+        meta: { permission: 'report.cash_flow' },
       },
       {
         path: 'reports/item-sales',
         name: 'ItemSalesReport',
         component: ItemSalesReport,
-        meta: { permission: 'report.financial' },
+        meta: { permission: 'report.item_sales' },
       },
       {
         path: 'reports/sales-representatives',
         name: 'SalesRepresentativesReport',
         component: SalesRepresentativesReport,
         meta: {
-          permission: 'report.financial',
+          permission: 'report.representatives',
           requiresSetting: 'sales_enable_representatives',
         },
       },
@@ -716,6 +716,7 @@ const routes = [
     component: () => import('@/views/reports/financial/SubLedgerPrint.vue'),
     meta: {
       requiresAuth: true,
+      permission: 'report.sub_ledger',
       title: 'طباعة كشف الحساب المساعد',
     },
   },
@@ -729,6 +730,9 @@ const router = createRouter({
   routes,
 })
 
+// تحديث صلاحيات المستخدم من الخادم مرة واحدة عند كل فتح للنظام (الصلاحيات المحفوظة محلياً تعود لوقت تسجيل الدخول)
+let userRefreshPromise = null
+
 // --- حارس التنقل العام والمحمي (Global Navigation Guard) ---
 router.beforeEach(async (to, from, next) => {
   const authStore = useAuthStore()
@@ -739,6 +743,10 @@ router.beforeEach(async (to, from, next) => {
       authStore.returnUrl = to.fullPath
       next({ name: 'Login' })
     } else {
+      if (!userRefreshPromise) {
+        userRefreshPromise = authStore.refreshCurrentUser()
+      }
+
       // المندوب الذي لا يملك لوحة التحكم يُوجَّه دائماً إلى تطبيق الجوال الخاص به
       const isRepOnlyUser =
         typeof authStore.can === 'function' &&
@@ -752,11 +760,17 @@ router.beforeEach(async (to, from, next) => {
       const requiredPermission = to.meta.permission
 
       if (requiredPermission && typeof authStore.can === 'function') {
-        const hasAccess = Array.isArray(requiredPermission)
-          ? requiredPermission.some((perm) => authStore.can(perm))
-          : authStore.can(requiredPermission)
+        const hasAccess = () =>
+          Array.isArray(requiredPermission)
+            ? requiredPermission.some((perm) => authStore.can(perm))
+            : authStore.can(requiredPermission)
 
-        if (!hasAccess) {
+        // قبل رفض الدخول ننتظر الصلاحيات المحدّثة من الخادم، فقد تكون مُنحت بعد آخر تسجيل دخول
+        if (!hasAccess()) {
+          await userRefreshPromise
+        }
+
+        if (!hasAccess()) {
           console.warn(
             `Access denied: route "${String(to.name)}" requires permission "${JSON.stringify(requiredPermission)}"`,
           )

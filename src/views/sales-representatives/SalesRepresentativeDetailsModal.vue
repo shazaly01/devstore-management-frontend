@@ -75,7 +75,7 @@
             </AppButton>
 
             <AppButton
-              v-if="authStore.can('report.financial') && repInfo"
+              v-if="authStore.can('report.sub_ledger') && repInfo"
               size="sm"
               variant="secondary"
               @click="openSubLedgerReport"

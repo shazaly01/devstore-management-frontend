@@ -250,12 +250,12 @@ export const navigationConfig = [
       {
         name: 'مبيعات الأصناف',
         routeName: 'ItemSalesReport',
-        permission: 'report.financial',
+        permission: 'report.item_sales',
       },
       {
         name: 'أداء المناديب والعمولات',
         routeName: 'SalesRepresentativesReport',
-        permission: 'report.financial',
+        permission: 'report.representatives',
         requiresSetting: 'sales_enable_representatives',
       },
       {
@@ -265,22 +265,22 @@ export const navigationConfig = [
       {
         name: 'تقرير المخزون الحالي',
         routeName: 'CurrentStockReport',
-        permission: 'report.inventory',
+        permission: 'report.current_stock',
       },
       {
         name: 'تقرير كارت الصنف',
         routeName: 'StockCardReport',
-        permission: 'report.inventory',
+        permission: 'report.stock_card',
       },
       {
         name: 'تقرير تقييم المخزون',
         routeName: 'StockValuationReport',
-        permission: 'report.inventory',
+        permission: 'report.stock_valuation',
       },
       {
         name: 'ملخص التسويات الجردية',
         routeName: 'AdjustmentsSummaryReport',
-        permission: 'report.inventory',
+        permission: 'report.adjustments_summary',
       },
       {
         type: 'header',
@@ -289,37 +289,37 @@ export const navigationConfig = [
       {
         name: 'دفتر الأستاذ العام',
         routeName: 'AccountLedgerReport',
-        permission: 'report.financial',
+        permission: 'report.account_statement',
       },
       {
         name: 'أرصدة الأستاذ المساعد',
         routeName: 'SubLedgerSummaryReport',
-        permission: 'report.financial',
+        permission: 'report.sub_ledger_summary',
       },
       {
         name: 'ميزان المراجعة بالأرصدة',
         routeName: 'TrialBalanceReport',
-        permission: 'report.financial',
+        permission: 'report.trial_balance',
       },
       {
         name: 'قائمة الدخل المالي',
         routeName: 'IncomeStatementReport',
-        permission: 'report.financial',
+        permission: 'report.income_statement',
       },
       {
         name: 'حساب الأرباح والخسائر',
         routeName: 'ProfitAndLossReport',
-        permission: 'report.financial',
+        permission: 'report.profit_and_loss',
       },
       {
         name: 'قائمة المركز المالي',
         routeName: 'BalanceSheetReport',
-        permission: 'report.financial',
+        permission: 'report.balance_sheet',
       },
       {
         name: 'قائمة التدفقات النقدية',
         routeName: 'CashFlowReport',
-        permission: 'report.financial',
+        permission: 'report.cash_flow',
       },
     ],
   },

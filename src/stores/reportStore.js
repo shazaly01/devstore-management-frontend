@@ -698,15 +698,17 @@ export const useReportStore = defineStore('report', () => {
   }
 
   async function fetchFinancialLookups() {
+    // كل قائمة مستقلة: رفض صلاحية إحداها لا يُفرغ بقية القوائم
+    const emptyOnFailure = () => ({ data: { data: [] } })
     try {
       const [accountsRes, customersRes, suppliersRes, banksRes, storesRes, fiscalYearsRes] =
         await Promise.all([
-          reportsService.getAccounts({ flat: 1 }),
-          reportsService.getCustomers(),
-          reportsService.getSuppliers(),
-          reportsService.getBanks(),
-          reportsService.getStores(),
-          reportsService.getFiscalYears().catch(() => ({ data: { data: [] } })),
+          reportsService.getAccounts({ flat: 1 }).catch(emptyOnFailure),
+          reportsService.getCustomers().catch(emptyOnFailure),
+          reportsService.getSuppliers().catch(emptyOnFailure),
+          reportsService.getBanks().catch(emptyOnFailure),
+          reportsService.getStores().catch(emptyOnFailure),
+          reportsService.getFiscalYears().catch(emptyOnFailure),
         ])
       accountsList.value = accountsRes.data.data || accountsRes.data || []
       lookupsCustomers.value = customersRes.data.data || customersRes.data || []

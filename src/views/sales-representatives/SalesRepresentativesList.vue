@@ -11,7 +11,7 @@
 
       <div class="flex items-center gap-2.5">
         <AppButton
-          v-if="authStore.can('report.financial')"
+          v-if="authStore.can('report.representatives')"
           variant="secondary"
           @click="router.push({ name: 'SalesRepresentativesReport' })"
         >

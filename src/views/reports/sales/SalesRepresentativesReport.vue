@@ -334,6 +334,7 @@
             </button>
 
             <button
+              v-if="authStore.can('report.sub_ledger')"
               type="button"
               @click="openSubLedgerReport(item)"
               class="p-1.5 text-info hover:bg-info/10 rounded-lg transition-colors cursor-pointer"

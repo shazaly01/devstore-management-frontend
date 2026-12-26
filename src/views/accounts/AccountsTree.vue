@@ -225,7 +225,7 @@
             <td class="py-3 pl-4 pr-2 whitespace-nowrap" @click.stop>
               <div class="flex items-center justify-center gap-1">
                 <button
-                  v-if="authStore.can('report.financial')"
+                  v-if="authStore.can('report.account_statement')"
                   @click="$emit('view-ledger', row.node)"
                   type="button"
                   class="p-1.5 rounded-lg text-text-muted hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"

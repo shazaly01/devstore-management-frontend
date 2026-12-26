@@ -130,7 +130,7 @@
                   </span>
                 </h4>
                 <button
-                  v-if="authStore.can('report.financial')"
+                  v-if="authStore.can('report.sub_ledger')"
                   type="button"
                   class="text-xs font-bold text-primary hover:underline cursor-pointer"
                   @click="openAllPurchases"
