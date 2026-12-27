@@ -66,7 +66,6 @@
                       handleDiscountInput(pIdx, e.target.value === '' ? 0 : Number(e.target.value))
                   "
                   type="number"
-                  min="0"
                   max="100"
                   step="0.01"
                   placeholder="0.00"

@@ -36,4 +36,9 @@ export default {
   updateReorderLevel(id, payload) {
     return apiClient.put(`${resource}/${id}/reorder-level`, payload)
   },
+
+  // حفظ الأسعار المتغيرة فقط من نافذة التعديل السريع
+  updatePrices(id, prices) {
+    return apiClient.put(`${resource}/${id}/prices`, { prices })
+  },
 }

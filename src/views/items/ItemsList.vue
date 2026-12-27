@@ -100,6 +100,18 @@
       @switch-mode="handleSwitchModeFromModal"
     />
 
+    <!-- نافذة تعديل الأسعار السريع عند الضغط على سطر الصنف -->
+    <QuickPriceModal
+      v-model="isQuickPriceModalOpen"
+      :item="selectedItemForPrice"
+      :price-lists="priceListStore.priceLists"
+      :has-next-item="hasNextPriceItem"
+      :saving="savingQuickPrice"
+      :server-error="quickPriceError"
+      @save="handleSaveQuickPrice"
+      @full-edit="navigateToEditForm"
+    />
+
     <!-- نافذة مراجعة واعتماد جلسة الجرد السريع -->
     <QuickCountReviewModal
       v-model="isReviewModalOpen"
@@ -193,6 +205,7 @@
 import { ref, computed, onMounted, reactive, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useItemStore } from '@/stores/itemStore'
+import { usePriceListStore } from '@/stores/priceListStore'
 import { useStoreStore } from '@/stores/storeStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useSettingStore } from '@/stores/settingStore'
@@ -212,11 +225,13 @@ import ItemsTable from './ItemsTable.vue'
 import QuickCountBar from './components/QuickCountBar.vue'
 import QuickCountModal from './components/QuickCountModal.vue'
 import QuickCountReviewModal from './components/QuickCountReviewModal.vue'
+import QuickPriceModal from './components/QuickPriceModal.vue'
 import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
 import ExcelImportModal from '@/components/ui/ExcelImportModal.vue'
 
 const router = useRouter()
 const itemStore = useItemStore()
+const priceListStore = usePriceListStore()
 const storeStore = useStoreStore()
 const authStore = useAuthStore()
 const settingStore = useSettingStore()
@@ -596,7 +611,95 @@ const handleRowClicked = async (item) => {
     openQuickCountForItem(item, null)
     return
   }
-  navigateToEditForm(item)
+  await openQuickPriceModal(item)
+}
+
+// --- تعديل الأسعار السريع من القائمة ---
+const isQuickPriceModalOpen = ref(false)
+const selectedItemForPrice = ref(null)
+const savingQuickPrice = ref(false)
+const quickPriceError = ref('')
+
+const nextPriceItem = computed(() => {
+  const index = items.value.findIndex((i) => i.id === selectedItemForPrice.value?.id)
+  return index >= 0 ? items.value[index + 1] || null : null
+})
+const hasNextPriceItem = computed(() => Boolean(nextPriceItem.value))
+
+// الفئات تُجلب مرة واحدة عند أول فتح، وتعذر جلبها لا يمنع تعديل الأسعار المسجلة في الصنف
+let priceListsRequest = null
+const ensurePriceLists = () => {
+  priceListsRequest ??= priceListStore.fetchPriceLists().catch(() => {
+    priceListsRequest = null
+  })
+  return priceListsRequest
+}
+
+const openQuickPriceModal = async (item) => {
+  if (!authStore.can('item.update')) {
+    toast.error('ليست لديك الصلاحيات الإدارية الكافية لتعديل بيانات هذا الصنف ومصفوفته.')
+    return
+  }
+  await ensurePriceLists()
+  quickPriceError.value = ''
+  selectedItemForPrice.value = item
+  isQuickPriceModalOpen.value = true
+}
+
+// تحديث أسعار السطر في مكانه حتى تبقى القائمة على نفس الصفحة والموضع
+const applySavedPrices = (itemId, savedUnits = []) => {
+  const row = items.value.find((i) => i.id === itemId)
+  if (!row) return
+  row.units = row.units.map((unit) => {
+    const saved = savedUnits.find((u) => u.id === unit.id)
+    return saved ? { ...unit, price: saved.price, prices: saved.prices } : unit
+  })
+}
+
+const handleSaveQuickPrice = async ({ item, prices, goNext }) => {
+  const nextItem = goNext ? nextPriceItem.value : null
+  quickPriceError.value = ''
+
+  if (prices.length > 0) {
+    savingQuickPrice.value = true
+    try {
+      const response = await itemService.updatePrices(item.id, prices)
+      applySavedPrices(item.id, response.data?.data?.units)
+      toast.success(`تم تحديث أسعار "${item.name}".`)
+    } catch (err) {
+      await handleQuickPriceError(err, item)
+      return
+    } finally {
+      savingQuickPrice.value = false
+    }
+  }
+
+  if (nextItem) {
+    selectedItemForPrice.value = nextItem
+    return
+  }
+  isQuickPriceModalOpen.value = false
+  if (searchQuery.value) focusSearchBox()
+}
+
+const handleQuickPriceError = async (err, item) => {
+  const errors = err?.response?.data?.errors
+  const message =
+    (errors && Object.values(errors)[0]?.[0]) ||
+    err?.response?.data?.message ||
+    'تعذر حفظ الأسعار، تأكد من الاتصال وحاول مرة أخرى.'
+
+  // تعارض مع مستخدم آخر: تُعرض الأسعار الحالية ليعيد المستخدم تعديله عليها
+  if (errors?.prices) {
+    try {
+      const fresh = await itemService.find(item.id)
+      applySavedPrices(item.id, fresh.data?.data?.units)
+      selectedItemForPrice.value = { ...(items.value.find((i) => i.id === item.id) || item) }
+    } catch {
+      // تبقى الأسعار المعروضة كما هي مع ظهور رسالة التعارض
+    }
+  }
+  quickPriceError.value = message
 }
 
 const findBarcodeMatch = (itemList, rawCode) => {
