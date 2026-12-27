@@ -1,132 +1,58 @@
 <!--src/views/items/components/ItemBaseInfo.vue-->
 <template>
   <AppCard>
-    <!-- بطاقة واحدة مريحة وبسيطة ترتب كل عناصر المسار السريع رأسياً تحت بعضها -->
-    <div class="max-w-2xl mx-auto space-y-4 py-1">
-      <!-- 1. التصنيف الشجري للصنف -->
-      <div>
-        <label
-          for="item-category"
-          class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
-        >
-          التصنيف الشجري للصنف
-        </label>
-        <AppDropdown
-          id="item-category"
-          :model-value="props.formState.category_id"
-          @update:model-value="(val) => updateField('category_id', val)"
-          :options="categoryOptions"
-          placeholder="اختر فئة التصنيف..."
-        />
-        <div v-if="validationErrors && validationErrors.category_id" class="mt-1 space-y-0.5">
-          <p
-            v-for="(err, i) in validationErrors.category_id"
-            :key="i"
-            class="text-danger text-xs font-bold"
-          >
-            {{ err }}
-          </p>
-        </div>
-      </div>
-
-      <!-- 2. الوحدة الأساسية الصغرى (قاعدة الجرد) -->
-      <div>
-        <label
-          for="item-base-unit"
-          class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
-        >
-          الوحدة الأساسية الصغرى (قاعدة الجرد) <span class="text-danger">*</span>
-        </label>
-        <AppDropdown
-          id="item-base-unit"
-          :model-value="props.formState.base_unit_id"
-          @update:model-value="(val) => handleBaseUnitChange(val !== null ? Number(val) : null)"
-          :options="unitStore.units"
-          option-label="name"
-          option-value="id"
-          placeholder="اختر الوحدة الصغرى التي يتم جرد الصنف بها..."
-          :disabled="isEditMode"
-          :show-clear="false"
-        />
-        <div v-if="validationErrors && validationErrors.base_unit_id" class="mt-1 space-y-0.5">
-          <p
-            v-for="(err, i) in validationErrors.base_unit_id"
-            :key="i"
-            class="text-danger text-xs font-bold"
-          >
-            {{ err }}
-          </p>
-        </div>
-      </div>
-
-      <!-- 3. شريط العملة المرجعية وسعر صرف اليوم للصنف -->
-      <div class="p-3 bg-surface-ground/35 rounded-xl border border-surface-border space-y-3">
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <div class="flex-1">
-            <label
-              for="purchase-currency"
-              class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
-            >
-              العملة المرجعية للتكلفة
-            </label>
-            <AppDropdown
-              id="purchase-currency"
-              :model-value="props.formState.purchase_currency_id"
-              @update:model-value="(val) => handleCurrencyChange(val)"
-              :options="currencyOptions"
-              placeholder="العملة المحلية الافتراضية..."
-            />
-          </div>
-
-          <!-- سعر صرف اليوم للصنف (يظهر فور اختيار عملة أجنبية ويظل ثابتاً بين الأصناف) -->
-          <div v-if="isForeignCurrency" class="w-full sm:w-44">
-            <label
-              for="custom-rate"
-              class="block text-xs font-semibold text-primary tracking-wide mb-1.5"
-            >
-              سعر الصرف للصنف
-            </label>
-            <AppInput
-              id="custom-rate"
-              type="number"
-              step="0.01"
-              :model-value="props.pricing.exchangeRate.value"
-              @update:model-value="props.pricing.setExchangeRate"
-              input-class="h-10 font-mono text-center"
-            />
-          </div>
-        </div>
-        <p
-          v-if="props.pricing.isRateMissing.value && !props.pricing.customRate.value"
-          class="text-[11px] text-warning font-semibold"
-        >
-          تنبيه: لا يوجد سعر صرف مسجل لـ ({{ selectedCurrencyInfo?.name }}) بعد — يتم استخدام القيمة
-          1 مؤقتاً. أدخل سعر الصرف يدوياً أو سجّله من شاشة العملة وسياسات التسعير.
-        </p>
-
-        <!-- سياسة التسعير المطبقة للصنف (مرتبطة مباشرة بسعر الصرف) -->
-        <div class="pt-2 border-t border-surface-border/60">
+    <!-- الصنف بوحدة واحدة: عمود واحد تنزل فيه العين. الصنف بأكثر من وحدة: جدول الوحدات أولاً وما عداه خيارات إضافية -->
+    <div ref="root" class="mx-auto space-y-4 py-1" :class="{ 'max-w-2xl': !isMultiUnit }">
+      <div :class="isMultiUnit ? 'grid grid-cols-1 sm:grid-cols-2 gap-3 items-start' : 'space-y-4'">
+        <!-- 1. التصنيف الشجري للصنف -->
+        <div>
           <label
-            for="pricing-policy"
+            for="item-category"
             class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
           >
-            سياسة التسعير المطبقة للصنف
+            التصنيف الشجري للصنف
           </label>
           <AppDropdown
-            id="pricing-policy"
-            :model-value="props.formState.pricing_policy"
-            @update:model-value="(val) => updateField('pricing_policy', val)"
-            :options="pricingPolicies"
-            placeholder="اختر السياسة..."
+            id="item-category"
+            :model-value="props.formState.category_id"
+            @update:model-value="(val) => updateField('category_id', val)"
+            :options="categoryOptions"
+            placeholder="اختر فئة التصنيف..."
+          />
+          <div v-if="validationErrors && validationErrors.category_id" class="mt-1 space-y-0.5">
+            <p
+              v-for="(err, i) in validationErrors.category_id"
+              :key="i"
+              class="text-danger text-xs font-bold"
+            >
+              {{ err }}
+            </p>
+          </div>
+        </div>
+
+        <!-- 2. الوحدة الأساسية الصغرى (قاعدة الجرد) -->
+        <div>
+          <label
+            for="item-base-unit"
+            class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
+          >
+            {{ isMultiUnit ? 'أصغر وحدة (قاعدة الجرد)' : 'الوحدة الأساسية الصغرى (قاعدة الجرد)' }}
+            <span class="text-danger">*</span>
+          </label>
+          <AppDropdown
+            id="item-base-unit"
+            :model-value="props.formState.base_unit_id"
+            @update:model-value="(val) => handleBaseUnitChange(val !== null ? Number(val) : null)"
+            :options="unitStore.units"
+            option-label="name"
+            option-value="id"
+            placeholder="اختر الوحدة الصغرى التي يتم جرد الصنف بها..."
+            :disabled="isEditMode"
             :show-clear="false"
           />
-          <p class="text-[11px] text-text-muted mt-1">
-            (تلقائي مرتبط بسعر الصرف): يتيح تحديث سعر البيع تلقائياً عند اعتماد فاتورة مشتريات،
-            وفلترة هذه الأصناف وحدها في شاشة تحديث أسعار البيع.
-          </p>
-          <div v-if="validationErrors && validationErrors.pricing_policy" class="mt-1 space-y-0.5">
+          <div v-if="validationErrors && validationErrors.base_unit_id" class="mt-1 space-y-0.5">
             <p
-              v-for="(err, i) in validationErrors.pricing_policy"
+              v-for="(err, i) in validationErrors.base_unit_id"
               :key="i"
               class="text-danger text-xs font-bold"
             >
@@ -136,111 +62,252 @@
         </div>
       </div>
 
-      <!-- 4. جدول تسعير كل الوحدات (نفس جدول نافذة التسعير السريع) والحد الأدنى للبيع -->
-      <div
-        v-if="props.formState.base_unit_id"
-        class="pricing-focus-card p-4 rounded-xl space-y-3.5"
+      <!-- الانتقال من شكل الوحدة الواحدة إلى جدول الوحدات -->
+      <button
+        v-if="!isMultiUnit && props.formState.base_unit_id"
+        type="button"
+        class="w-full min-h-10 px-3 rounded-xl border border-dashed border-primary/50 text-primary text-xs font-bold hover:bg-primary/5 transition-colors cursor-pointer"
+        @click="addUnit"
       >
-        <div class="flex items-center justify-between border-b border-primary/20 pb-2.5">
-          <span class="text-xs font-black text-text-primary flex items-center gap-1.5">
-            <span>⚡</span>
-            <span>التكلفة والأسعار</span>
-          </span>
-          <span
-            class="text-[10px] font-bold text-primary bg-primary/15 border border-primary/25 px-2.5 py-0.5 rounded-md select-none"
-          >
-            اكتب في أي وحدة والباقي يُحسب
-          </span>
-        </div>
+        + يتباع بوحدة أكبر؟ (دستة، كيس، كرتونة)
+      </button>
 
-        <!-- أ. التكلفة ونسبة الربح وسعر البيع لكل وحدة -->
+      <!-- جدول الوحدات: سطر لكل وحدة بمعاملها وتكلفتها وسعرها وباركودها -->
+      <div v-if="isMultiUnit" class="pricing-focus-card p-4 rounded-xl space-y-3">
         <UnitPricingTable
           :draft="props.pricing.draft.value"
           id-prefix="item-pricing"
           :currency="foreignCostColumn"
-          :show-rounding="props.formState.rounding_rule === 'none'"
+          :factor-lock="unitLock"
           @change="handlePricingChange"
+          @submit="focusNextField"
+        >
+          <template #unit="{ row, index }">
+            <span
+              v-if="index === 0 || unitLock(row)"
+              class="flex items-center min-h-10 text-sm font-black text-text-primary"
+            >
+              {{ row.name }}
+            </span>
+            <select
+              v-else
+              :id="`unit-name-${index}`"
+              :value="props.formState.units[index]?.unit_id ?? ''"
+              :aria-label="`اسم ${row.name}`"
+              class="h-10 w-full rounded-lg border border-surface-border bg-surface-card text-text-primary px-2 text-xs font-bold focus:outline-none focus:border-primary cursor-pointer"
+              @change="updateUnitName(index, Number($event.target.value))"
+            >
+              <option value="" disabled>اختر الوحدة</option>
+              <option v-for="unit in unitChoices(row, index)" :key="unit.id" :value="unit.id">
+                {{ unit.name }}
+              </option>
+            </select>
+          </template>
+          <template #barcodes="{ row, index }">
+            <ItemUnitBarcodes
+              :model-value="props.formState.units[index]?.barcodes || []"
+              :input-id="`unit-barcode-${index}`"
+              :unit-name="row.name"
+              :taken="itemBarcodes"
+              @update:model-value="(barcodes) => updateUnitBarcodes(index, barcodes)"
+            />
+          </template>
+          <template #remove="{ row, index }">
+            <button
+              v-if="index > 0 && !unitLock(row)"
+              type="button"
+              class="w-8 h-10 rounded-lg flex items-center justify-center text-text-muted hover:text-danger hover:bg-danger/10 transition-colors cursor-pointer"
+              :title="`حذف ${row.name}`"
+              :aria-label="`حذف ${row.name}`"
+              @click="removeUnit(index)"
+            >
+              ✕
+            </button>
+          </template>
+          <template #actions>
+            <button
+              type="button"
+              class="min-h-9 text-xs font-bold text-primary hover:underline cursor-pointer"
+              @click="addUnit"
+            >
+              + إضافة وحدة أكبر
+            </button>
+          </template>
+        </UnitPricingTable>
+        <p v-for="err in pricingErrors" :key="err" class="text-danger text-xs font-bold">
+          {{ err }}
+        </p>
+      </div>
+
+      <button
+        v-if="isMultiUnit"
+        type="button"
+        class="flex items-center gap-1.5 min-h-9 text-xs font-bold text-primary hover:underline cursor-pointer"
+        :aria-expanded="isExtraOpen"
+        @click="isExtraOpen = !isExtraOpen"
+      >
+        <ChevronDownIcon
+          class="w-4 h-4 transition-transform"
+          :class="isExtraOpen ? '' : 'rotate-90'"
+          aria-hidden="true"
         />
-        <div v-if="validationErrors && validationErrors.profit_margin" class="space-y-0.5">
+        خيارات إضافية: العملة، التقريب، أقل سعر بيع، الصلاحية
+      </button>
+
+      <div v-show="!isMultiUnit || isExtraOpen" class="space-y-4">
+        <!-- 3. شريط العملة المرجعية وسعر صرف اليوم للصنف -->
+        <div class="p-3 bg-surface-ground/35 rounded-xl border border-surface-border space-y-3">
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <div class="flex-1">
+              <label
+                for="purchase-currency"
+                class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
+              >
+                العملة المرجعية للتكلفة
+              </label>
+              <AppDropdown
+                id="purchase-currency"
+                :model-value="props.formState.purchase_currency_id"
+                @update:model-value="(val) => handleCurrencyChange(val)"
+                :options="currencyOptions"
+                placeholder="العملة المحلية الافتراضية..."
+              />
+            </div>
+
+            <!-- سعر صرف اليوم للصنف (يظهر فور اختيار عملة أجنبية ويظل ثابتاً بين الأصناف) -->
+            <div v-if="isForeignCurrency" class="w-full sm:w-44">
+              <label
+                for="custom-rate"
+                class="block text-xs font-semibold text-primary tracking-wide mb-1.5"
+              >
+                سعر الصرف للصنف
+              </label>
+              <AppInput
+                id="custom-rate"
+                type="number"
+                step="0.01"
+                :model-value="props.pricing.exchangeRate.value"
+                @update:model-value="props.pricing.setExchangeRate"
+                input-class="h-10 font-mono text-center"
+              />
+            </div>
+          </div>
           <p
-            v-for="(err, i) in validationErrors.profit_margin"
-            :key="i"
-            class="text-danger text-xs font-bold"
+            v-if="props.pricing.isRateMissing.value && !props.pricing.customRate.value"
+            class="text-[11px] text-warning font-semibold"
           >
-            {{ err }}
+            تنبيه: لا يوجد سعر صرف مسجل لـ ({{ selectedCurrencyInfo?.name }}) بعد — يتم استخدام
+            القيمة 1 مؤقتاً. أدخل سعر الصرف يدوياً أو سجّله من شاشة العملة وسياسات التسعير.
           </p>
+
+          <!-- سياسة التسعير المطبقة للصنف (مرتبطة مباشرة بسعر الصرف) -->
+          <div class="pt-2 border-t border-surface-border/60">
+            <label
+              for="pricing-policy"
+              class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
+            >
+              سياسة التسعير المطبقة للصنف
+            </label>
+            <AppDropdown
+              id="pricing-policy"
+              :model-value="props.formState.pricing_policy"
+              @update:model-value="(val) => updateField('pricing_policy', val)"
+              :options="pricingPolicies"
+              placeholder="اختر السياسة..."
+              :show-clear="false"
+            />
+            <div
+              v-if="validationErrors && validationErrors.pricing_policy"
+              class="mt-1 space-y-0.5"
+            >
+              <p
+                v-for="(err, i) in validationErrors.pricing_policy"
+                :key="i"
+                class="text-danger text-xs font-bold"
+              >
+                {{ err }}
+              </p>
+            </div>
+          </div>
         </div>
 
-        <!-- ب. قاعدة التقريب السعري الخاصة بالصنف -->
-        <div>
-          <label
-            for="rounding-rule"
-            class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
-          >
-            قاعدة التقريب الخاصة بالصنف
-          </label>
-          <AppDropdown
-            id="rounding-rule"
-            :model-value="props.formState.rounding_rule"
-            @update:model-value="(val) => updateField('rounding_rule', val || 'none')"
-            :options="roundingRules"
-            placeholder="اختر قاعدة التقريب..."
-            :show-clear="false"
-          />
-          <div v-if="validationErrors && validationErrors.rounding_rule" class="mt-1 space-y-0.5">
-            <p
-              v-for="(err, i) in validationErrors.rounding_rule"
-              :key="i"
-              class="text-danger text-xs font-bold"
-            >
+        <!-- 4. التسعير: التكلفة والربح والسعر في سطر، وتحته التقريب والحد الأدنى للبيع بنفس الأعمدة -->
+        <div
+          v-if="props.formState.base_unit_id"
+          class="space-y-3.5"
+          :class="
+            isMultiUnit
+              ? 'p-3 bg-surface-ground/35 rounded-xl border border-surface-border'
+              : 'pricing-focus-card p-4 rounded-xl'
+          "
+        >
+          <template v-if="!isMultiUnit">
+            <p class="text-xs font-black text-text-primary border-b border-primary/20 pb-2.5">
+              تسعير الوحدة الأساسية [{{ baseUnitName }}]
+            </p>
+            <UnitPricingTable
+              :draft="props.pricing.draft.value"
+              id-prefix="item-pricing"
+              :currency="foreignCostColumn"
+              @change="handlePricingChange"
+              @submit="focusNextField"
+            />
+            <p v-for="err in pricingErrors" :key="err" class="text-danger text-xs font-bold">
               {{ err }}
             </p>
-          </div>
-        </div>
+          </template>
 
-        <!-- ج. الحد الأدنى للبيع (حماية السعر): احتساب تبادلي بين النسبة وأقل سعر بيع -->
-        <div class="pt-3 border-t border-primary/15 space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-bold text-text-primary flex items-center gap-1.5">
-              <span>الحد الأدنى للبيع (حماية السعر)</span>
-            </span>
-            <button
-              v-if="baseUnitCost > 0 && baseUnitPrice > 0"
-              type="button"
-              @click="matchMinPriceToSellingPrice"
-              class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-surface-section text-primary border border-primary/30 hover:bg-primary hover:text-white transition-colors cursor-pointer select-none"
-              title="ضبط أقل سعر بيع مسموح ليساوي سعر بيع الجمهور الحالي"
-            >
-              = نفس سعر البيع
-            </button>
-          </div>
+          <div
+            class="grid grid-cols-2 sm:grid-cols-3 gap-3 items-start"
+            :class="{ 'pt-3 border-t border-primary/15': !isMultiUnit }"
+          >
+            <div class="col-span-2 sm:col-span-1">
+              <label
+                for="rounding-rule"
+                class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
+              >
+                قاعدة التقريب
+              </label>
+              <AppDropdown
+                id="rounding-rule"
+                :model-value="props.formState.rounding_rule"
+                @update:model-value="(val) => updateField('rounding_rule', val || 'none')"
+                :options="roundingRules"
+                placeholder="اختر قاعدة التقريب..."
+                :show-clear="false"
+              />
+              <div
+                v-if="validationErrors && validationErrors.rounding_rule"
+                class="mt-1 space-y-0.5"
+              >
+                <p
+                  v-for="(err, i) in validationErrors.rounding_rule"
+                  :key="i"
+                  class="text-danger text-xs font-bold"
+                >
+                  {{ err }}
+                </p>
+              </div>
+            </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
             <div>
               <label
                 for="min-margin"
                 class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
               >
-                أقل هامش ربح (%)
+                أقل هامش ربح %
               </label>
-              <div class="relative">
-                <AppInput
-                  id="min-margin"
-                  :model-value="props.formState.min_margin_percentage"
-                  @update:model-value="handleMinMarginInput"
-                  type="number"
-                  dir="ltr"
-                  min="0"
-                  step="0.01"
-                  placeholder="0.00"
-                  input-class="h-10 font-mono text-right pr-3 pl-7 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                />
-                <span
-                  class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-text-muted pointer-events-none select-none"
-                >
-                  %
-                </span>
-              </div>
+              <AppInput
+                id="min-margin"
+                :model-value="props.formState.min_margin_percentage"
+                @update:model-value="handleMinMarginInput"
+                type="number"
+                dir="ltr"
+                min="0"
+                step="0.01"
+                placeholder="0.00"
+                input-class="h-10 font-mono text-right px-3 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              />
               <div
                 v-if="validationErrors && validationErrors.min_margin_percentage"
                 class="mt-1 space-y-0.5"
@@ -258,24 +325,28 @@
             <div>
               <AppCurrencyInput
                 id="min-selling-price"
-                label="أقل سعر بيع مسموح"
+                :label="isMultiUnit ? `أقل سعر بيع (${baseUnitName})` : 'أقل سعر بيع مسموح'"
                 :model-value="displayedMinPrice"
                 :precision="2"
                 :disabled="baseUnitCost <= 0"
-                label-class="!text-xs !font-semibold !text-text-muted !mb-1.5"
+                label-class="!text-xs !font-semibold !text-text-muted"
                 input-class="!h-10 !font-mono !text-right"
                 @update:model-value="handleMinPriceInput"
               />
-              <p v-if="baseUnitCost <= 0" class="text-[10px] text-text-muted mt-1">
-                أدخل التكلفة أولاً لتحديد أقل سعر بيع مباشرة.
+              <p v-if="baseUnitCost <= 0" class="text-[11px] text-text-muted mt-1">
+                اكتب التكلفة أولاً.
               </p>
+              <button
+                v-else-if="baseUnitPrice > 0"
+                type="button"
+                class="mt-1 text-[11px] font-bold text-primary underline underline-offset-2 cursor-pointer"
+                title="ضبط أقل سعر بيع مسموح ليساوي سعر بيع الجمهور الحالي"
+                @click="matchMinPriceToSellingPrice"
+              >
+                = نفس سعر البيع
+              </button>
             </div>
           </div>
-
-          <p class="text-[11px] text-text-muted leading-relaxed">
-            اكتب أقل سعر بيع بدون كسور ليحسب النظام النسبة تلقائياً، أو أدخل النسبة لمشاهدة المبلغ
-            المقابل لها فوراً. يُستخدم في فواتير المبيعات والمشتريات ورادار الهوامش.
-          </p>
 
           <!-- تنبيه فوري عند تعارض التقريب أو ارتفاع الحد الأدنى عن سعر البيع المعتمد -->
           <div
@@ -296,186 +367,189 @@
             </button>
           </div>
         </div>
-      </div>
 
-      <!-- 5. الباركود السريع المباشر للوحدة الأساسية -->
-      <div class="p-3.5 bg-surface-ground/30 rounded-xl border border-surface-border space-y-2">
-        <div class="flex items-center justify-between">
-          <label
-            for="quick-barcode-input"
-            class="text-xs font-semibold text-text-muted tracking-wide flex items-center gap-1.5"
-          >
-            <span>🏷️</span>
-            <span>الباركود السريع (يدعم الإسكانر مباشرة)</span>
-          </label>
-          <span
-            v-if="baseUnitBarcodes.length > 0"
-            class="text-[10px] font-mono font-bold text-primary bg-primary/10 px-2 py-0.5 rounded border border-primary/20"
-          >
-            {{ baseUnitBarcodes.length }} مسجل
-          </span>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <div class="relative flex-1">
-            <input
-              id="quick-barcode-input"
-              v-model="quickBarcode"
-              @keydown.enter.prevent="handleQuickBarcodeAdd"
-              type="text"
-              :disabled="!props.formState.base_unit_id"
-              placeholder="امسح الباركود بالإسكانر أو اكتب الرقم واضغط Enter..."
-              class="block w-full h-10 pr-3 pl-16 border border-surface-border/90 rounded-lg bg-surface-ground/75 dark:bg-surface-ground/90 text-text-primary placeholder:text-text-muted/60 placeholder:font-normal text-sm font-mono font-bold shadow-inner outline-none hover:border-primary/50 focus:bg-surface-section focus:ring-2 focus:ring-primary/20 focus:border-primary focus:shadow-sm transition-all disabled:opacity-50 disabled:bg-surface-ground"
-            />
-            <span
-              class="absolute left-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-text-muted bg-surface-section px-1.5 py-0.5 rounded border border-surface-border pointer-events-none select-none"
+        <!-- 5. الباركود السريع المباشر للوحدة الأساسية -->
+        <div
+          v-if="!isMultiUnit"
+          class="p-3.5 bg-surface-ground/30 rounded-xl border border-surface-border space-y-2"
+        >
+          <div class="flex items-center justify-between">
+            <label
+              for="quick-barcode-input"
+              class="text-xs font-semibold text-text-muted tracking-wide flex items-center gap-1.5"
             >
-              Enter ↩
+              <span>🏷️</span>
+              <span>الباركود السريع (يدعم الإسكانر مباشرة)</span>
+            </label>
+            <span
+              v-if="baseUnitBarcodes.length > 0"
+              class="text-[10px] font-mono font-bold text-primary bg-primary/10 px-2 py-0.5 rounded border border-primary/20"
+            >
+              {{ baseUnitBarcodes.length }} مسجل
             </span>
           </div>
 
-          <AppButton
-            type="button"
-            variant="secondary"
-            size="sm"
-            class="h-10 px-3.5 shrink-0"
-            :disabled="!quickBarcode.trim() || !props.formState.base_unit_id"
-            @click="handleQuickBarcodeAdd"
-          >
-            + إضافة
-          </AppButton>
-        </div>
-
-        <!-- وسوم الباركودات المسجلة للوحدة الأساسية -->
-        <div v-if="baseUnitBarcodes.length > 0" class="flex flex-wrap gap-1.5 pt-1">
-          <span
-            v-for="(bc, bIdx) in baseUnitBarcodes"
-            :key="bIdx"
-            class="inline-flex items-center gap-2 px-2.5 py-1 bg-surface-section text-text-primary font-mono text-xs font-bold rounded-md border border-surface-border shadow-2xs"
-          >
-            <span>{{ bc }}</span>
-            <button
-              type="button"
-              @click="removeQuickBarcode(bIdx)"
-              class="text-text-muted hover:text-danger text-xs font-bold cursor-pointer"
-              title="إزالة هذا الباركود"
-            >
-              ✕
-            </button>
-          </span>
-        </div>
-      </div>
-
-      <!-- 6. التحكم في التشغيلات وتاريخ الصلاحية -->
-      <!-- أ. مفتاح تتبع التشغيلات (يظهر فقط عند تفعيل نظام الباتشات وللأصناف المخزنية غير التجميعية) -->
-      <div v-if="canConfigureBatches" class="space-y-2">
-        <div
-          class="flex items-center justify-between gap-3 p-3.5 bg-surface-ground/40 border rounded-xl transition-all"
-          :class="
-            props.formState.track_batches
-              ? 'border-info/40 bg-info/5'
-              : 'border-surface-border hover:border-primary/40'
-          "
-        >
-          <div class="space-y-1 flex-1">
-            <div class="flex items-center gap-2 flex-wrap">
-              <label
-                @click="toggleTrackBatches"
-                class="text-xs font-bold text-text-primary cursor-pointer select-none"
-              >
-                تتبع التشغيلات وتواريخ الصلاحية (Batches)
-              </label>
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1">
+              <input
+                id="quick-barcode-input"
+                v-model="quickBarcode"
+                @keydown.enter.prevent="handleQuickBarcodeAdd"
+                type="text"
+                :disabled="!props.formState.base_unit_id"
+                placeholder="امسح الباركود بالإسكانر أو اكتب الرقم واضغط Enter..."
+                class="block w-full h-10 pr-3 pl-16 border border-surface-border/90 rounded-lg bg-surface-ground/75 dark:bg-surface-ground/90 text-text-primary placeholder:text-text-muted/60 placeholder:font-normal text-sm font-mono font-bold shadow-inner outline-none hover:border-primary/50 focus:bg-surface-section focus:ring-2 focus:ring-primary/20 focus:border-primary focus:shadow-sm transition-all disabled:opacity-50 disabled:bg-surface-ground"
+              />
               <span
-                class="text-[10px] font-bold px-2 py-0.5 rounded-full border transition-colors"
-                :class="
-                  props.formState.track_batches
-                    ? 'bg-info/15 text-info border-info/30'
-                    : 'bg-surface-section text-text-muted border-surface-border'
-                "
+                class="absolute left-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-text-muted bg-surface-section px-1.5 py-0.5 rounded border border-surface-border pointer-events-none select-none"
               >
-                {{
-                  props.formState.track_batches ? 'مفعّل — خاضع للتشغيلات' : 'معطّل — بدون تشغيلة'
-                }}
+                Enter ↩
               </span>
             </div>
-            <p class="text-[11px] text-text-muted leading-relaxed">
-              اتركه مفعّلاً للأدوية والمستلزمات ذات الصلاحية، وعطّله للأجهزة الطبية والأصناف المعمرة
-              التي لا تتطلب رقم تشغيلة.
+
+            <AppButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              class="h-10 px-3.5 shrink-0"
+              :disabled="!quickBarcode.trim() || !props.formState.base_unit_id"
+              @click="handleQuickBarcodeAdd"
+            >
+              + إضافة
+            </AppButton>
+          </div>
+
+          <!-- وسوم الباركودات المسجلة للوحدة الأساسية -->
+          <div v-if="baseUnitBarcodes.length > 0" class="flex flex-wrap gap-1.5 pt-1">
+            <span
+              v-for="(bc, bIdx) in baseUnitBarcodes"
+              :key="bIdx"
+              class="inline-flex items-center gap-2 px-2.5 py-1 bg-surface-section text-text-primary font-mono text-xs font-bold rounded-md border border-surface-border shadow-2xs"
+            >
+              <span>{{ bc }}</span>
+              <button
+                type="button"
+                @click="removeQuickBarcode(bIdx)"
+                class="text-text-muted hover:text-danger text-xs font-bold cursor-pointer"
+                title="إزالة هذا الباركود"
+              >
+                ✕
+              </button>
+            </span>
+          </div>
+        </div>
+
+        <!-- 6. التحكم في التشغيلات وتاريخ الصلاحية -->
+        <!-- أ. مفتاح تتبع التشغيلات (يظهر فقط عند تفعيل نظام الباتشات وللأصناف المخزنية غير التجميعية) -->
+        <div v-if="canConfigureBatches" class="space-y-2">
+          <div
+            class="flex items-center justify-between gap-3 p-3.5 bg-surface-ground/40 border rounded-xl transition-all"
+            :class="
+              props.formState.track_batches
+                ? 'border-info/40 bg-info/5'
+                : 'border-surface-border hover:border-primary/40'
+            "
+          >
+            <div class="space-y-1 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <label
+                  @click="toggleTrackBatches"
+                  class="text-xs font-bold text-text-primary cursor-pointer select-none"
+                >
+                  تتبع التشغيلات وتواريخ الصلاحية (Batches)
+                </label>
+                <span
+                  class="text-[10px] font-bold px-2 py-0.5 rounded-full border transition-colors"
+                  :class="
+                    props.formState.track_batches
+                      ? 'bg-info/15 text-info border-info/30'
+                      : 'bg-surface-section text-text-muted border-surface-border'
+                  "
+                >
+                  {{
+                    props.formState.track_batches ? 'مفعّل — خاضع للتشغيلات' : 'معطّل — بدون تشغيلة'
+                  }}
+                </span>
+              </div>
+              <p class="text-[11px] text-text-muted leading-relaxed">
+                اتركه مفعّلاً للأدوية والمستلزمات ذات الصلاحية، وعطّله للأجهزة الطبية والأصناف
+                المعمرة التي لا تتطلب رقم تشغيلة.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              dir="ltr"
+              role="switch"
+              :aria-checked="!!props.formState.track_batches"
+              @click="toggleTrackBatches"
+              :class="
+                props.formState.track_batches ? 'bg-primary' : 'bg-surface-border dark:bg-slate-700'
+              "
+              class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-2xs"
+            >
+              <span
+                :class="props.formState.track_batches ? 'translate-x-5' : 'translate-x-0'"
+                class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
+              />
+            </button>
+          </div>
+
+          <div v-if="validationErrors && validationErrors.track_batches" class="space-y-0.5 pr-1">
+            <p
+              v-for="(err, i) in validationErrors.track_batches"
+              :key="i"
+              class="text-danger text-xs font-bold"
+            >
+              {{ err }}
             </p>
           </div>
 
-          <button
-            type="button"
-            dir="ltr"
-            role="switch"
-            :aria-checked="!!props.formState.track_batches"
-            @click="toggleTrackBatches"
-            :class="
-              props.formState.track_batches ? 'bg-primary' : 'bg-surface-border dark:bg-slate-700'
-            "
-            class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/20 shadow-2xs"
+          <!-- مؤشر معلوماتي للقراءة فقط بدل الإدخال اليدوي للصلاحية عندما يكون الصنف خاضعاً للتشغيلات -->
+          <div
+            v-if="isBatchTrackedItem"
+            class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-surface-ground/50 border border-dashed border-surface-border text-xs"
           >
+            <span class="text-text-secondary font-medium">
+              {{
+                isEditMode && formattedReadOnlyExpiry
+                  ? 'أقرب تاريخ صلاحية نشط في المخزون (يُحدّث تلقائياً من التشغيلات):'
+                  : 'تُدار أرقام التشغيلات وتواريخ الصلاحية لهذا الصنف تلقائياً عبر فواتير المشتريات وحركات المخزون.'
+              }}
+            </span>
             <span
-              :class="props.formState.track_batches ? 'translate-x-5' : 'translate-x-0'"
-              class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"
-            />
-          </button>
+              v-if="isEditMode && formattedReadOnlyExpiry"
+              class="px-2.5 py-0.5 rounded-md bg-info/10 text-info border border-info/25 font-mono font-bold"
+            >
+              {{ formattedReadOnlyExpiry }}
+            </span>
+          </div>
         </div>
 
-        <div v-if="validationErrors && validationErrors.track_batches" class="space-y-0.5 pr-1">
-          <p
-            v-for="(err, i) in validationErrors.track_batches"
-            :key="i"
-            class="text-danger text-xs font-bold"
+        <!-- ب. تاريخ انتهاء الصلاحية اليدوي (للعملاء القدامى أو للأصناف غير الخاضعة للتشغيلات) -->
+        <div v-if="!isBatchTrackedItem">
+          <label
+            for="expiry-date"
+            class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
           >
-            {{ err }}
-          </p>
-        </div>
-
-        <!-- مؤشر معلوماتي للقراءة فقط بدل الإدخال اليدوي للصلاحية عندما يكون الصنف خاضعاً للتشغيلات -->
-        <div
-          v-if="isBatchTrackedItem"
-          class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-surface-ground/50 border border-dashed border-surface-border text-xs"
-        >
-          <span class="text-text-secondary font-medium">
-            {{
-              isEditMode && formattedReadOnlyExpiry
-                ? 'أقرب تاريخ صلاحية نشط في المخزون (يُحدّث تلقائياً من التشغيلات):'
-                : 'تُدار أرقام التشغيلات وتواريخ الصلاحية لهذا الصنف تلقائياً عبر فواتير المشتريات وحركات المخزون.'
-            }}
-          </span>
-          <span
-            v-if="isEditMode && formattedReadOnlyExpiry"
-            class="px-2.5 py-0.5 rounded-md bg-info/10 text-info border border-info/25 font-mono font-bold"
-          >
-            {{ formattedReadOnlyExpiry }}
-          </span>
-        </div>
-      </div>
-
-      <!-- ب. تاريخ انتهاء الصلاحية اليدوي (للعملاء القدامى أو للأصناف غير الخاضعة للتشغيلات) -->
-      <div v-if="!isBatchTrackedItem">
-        <label
-          for="expiry-date"
-          class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
-        >
-          تاريخ انتهاء الصلاحية (اختياري)
-        </label>
-        <AppInput
-          id="expiry-date"
-          :model-value="props.formState.expiry_date"
-          @update:model-value="(val) => updateField('expiry_date', val)"
-          type="date"
-          input-class="h-10"
-        />
-        <div v-if="validationErrors && validationErrors.expiry_date" class="mt-1 space-y-0.5">
-          <p
-            v-for="(err, i) in validationErrors.expiry_date"
-            :key="i"
-            class="text-danger text-xs font-bold"
-          >
-            {{ err }}
-          </p>
+            تاريخ انتهاء الصلاحية (اختياري)
+          </label>
+          <AppInput
+            id="expiry-date"
+            :model-value="props.formState.expiry_date"
+            @update:model-value="(val) => updateField('expiry_date', val)"
+            type="date"
+            input-class="h-10"
+          />
+          <div v-if="validationErrors && validationErrors.expiry_date" class="mt-1 space-y-0.5">
+            <p
+              v-for="(err, i) in validationErrors.expiry_date"
+              :key="i"
+              class="text-danger text-xs font-bold"
+            >
+              {{ err }}
+            </p>
+          </div>
         </div>
       </div>
     </div>
@@ -483,7 +557,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { useItemStore } from '@/stores/itemStore'
 import { useUnitStore } from '@/stores/unitStore'
@@ -492,12 +566,14 @@ import { useCurrencyStore } from '@/stores/currencyStore'
 import { useSettingStore } from '@/stores/settingStore'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
+import { ChevronDownIcon } from '@heroicons/vue/24/outline'
 
 import AppCard from '@/components/ui/AppCard.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppDropdown from '@/components/ui/AppDropdown.vue'
 import AppCurrencyInput from '@/components/ui/AppCurrencyInput.vue'
+import ItemUnitBarcodes from './ItemUnitBarcodes.vue'
 import UnitPricingTable from './UnitPricingTable.vue'
 import { ITEM_ROUNDING_RULES } from '@/utils/quickPrices'
 
@@ -532,6 +608,10 @@ const formattedReadOnlyExpiry = computed(() =>
   props.formState.expiry_date ? String(props.formState.expiry_date).substring(0, 10) : '',
 )
 
+const root = ref(null)
+const isMultiUnit = computed(() => (props.formState.units?.length || 0) > 1)
+const baseUnitName = computed(() => props.pricing.draft.value.rows[0]?.name || '')
+
 const quickBarcode = ref('')
 const minPriceOverride = ref(null)
 
@@ -546,7 +626,48 @@ const pricingPolicies = computed(() => {
   return options
 })
 
-const roundingRules = [{ id: 'none', name: 'بدون قاعدة خاصة' }, ...ITEM_ROUNDING_RULES]
+// بدون قاعدة خاصة: انظر resolveRounding في محرك التسعير
+const roundingRules = computed(() => [
+  { id: 'none', name: isMultiUnit.value ? 'بدون كسور' : 'بدون تقريب' },
+  ...ITEM_ROUNDING_RULES,
+])
+
+// الخيارات الإضافية تُفتح تلقائياً إن كان فيها ما يهم المستخدم، ويبقى له أن يطويها
+const EXTRA_FIELDS = [
+  'purchase_currency_id',
+  'pricing_policy',
+  'rounding_rule',
+  'min_margin_percentage',
+  'track_batches',
+  'expiry_date',
+]
+const isExtraOpen = ref(false)
+const hasExtraValues = computed(() => {
+  const { formState } = props
+  return Boolean(
+    formState.purchase_currency_id ||
+      (formState.pricing_policy || 'manual') !== 'manual' ||
+      (formState.rounding_rule || 'none') !== 'none' ||
+      Number(formState.min_margin_percentage) > 0 ||
+      formState.expiry_date ||
+      canConfigureBatches.value ||
+      EXTRA_FIELDS.some((field) => validationErrors.value?.[field]),
+  )
+})
+watch(
+  hasExtraValues,
+  (hasValues) => {
+    if (hasValues) isExtraOpen.value = true
+  },
+  { immediate: true },
+)
+
+const pricingErrors = computed(() => {
+  const keys = Object.keys(validationErrors.value || {}).filter(
+    (key) => key === 'profit_margin' || key === 'units' || key.startsWith('units.'),
+  )
+  return [...new Set(keys.flatMap((key) => validationErrors.value[key]))]
+})
 
 // تفريغ حقل الباركود والسعر الأدنى المؤقت تلقائياً عند تصفير اسم الصنف للصنف الجديد
 watch(
@@ -650,7 +771,63 @@ const baseUnitBarcodes = computed(() => {
 
 const handlePricingChange = () => {
   emit('clear-error', 'profit_margin')
+  emit('clear-error', 'units')
   props.pricing.writeBack()
+}
+
+/** Enter في السعر ينقل إلى الخانة التالية في الشاشة */
+const focusNextField = () => {
+  const fields = [
+    ...root.value.querySelectorAll('input:not(:disabled):not([type="checkbox"])'),
+  ].filter((input) => input.offsetParent !== null)
+  const next = fields[fields.indexOf(document.activeElement) + 1]
+  next?.focus()
+}
+
+/**
+ * وحدات الصنف: الاسم والمعامل والباركود والإضافة والحذف من جدول التسعير نفسه
+ */
+// الوحدة المستخدمة في مستندات: تغيير اسمها أو معاملها أو حذفها يفسد كميات الحركات السابقة
+const unitLock = (row) =>
+  row.isUsed ? 'الوحدة مستخدمة في فواتير أو حركات سابقة، فلا يتغير اسمها ولا معاملها' : false
+
+const itemBarcodes = computed(() =>
+  (props.formState.units || []).flatMap((unit) => unit.barcodes || []),
+)
+
+const unitChoices = (row, index) => {
+  const { units } = props.formState
+  const choices = unitStore.units.filter(
+    (unit) => !units.some((u, i) => i !== index && u.unit_id === unit.id),
+  )
+  const current = units[index]?.unit_id
+  // وحدة محفوظة أُوقفت لاحقاً تبقى ظاهرة في سطرها
+  if (current && !choices.some((unit) => unit.id === current)) {
+    choices.unshift({ id: current, name: row.name })
+  }
+  return choices
+}
+
+const updateUnit = (index, changes) => {
+  emit('clear-error', 'units')
+  emit('update:formState', {
+    ...props.formState,
+    units: props.formState.units.map((unit, i) => (i === index ? { ...unit, ...changes } : unit)),
+  })
+}
+
+const updateUnitName = (index, unitId) => updateUnit(index, { unit_id: unitId })
+const updateUnitBarcodes = (index, barcodes) => updateUnit(index, { barcodes })
+
+const addUnit = () => {
+  props.pricing.addUnit()
+  const index = props.formState.units.length - 1
+  nextTick(() => document.getElementById(`unit-name-${index}`)?.focus())
+}
+
+const removeUnit = (index) => {
+  emit('clear-error', 'units')
+  props.pricing.removeUnit(index)
 }
 
 // الحد الأدنى المكتوب كمبلغ يُعاد حسابه من نسبته إذا تغيرت التكلفة
@@ -676,8 +853,7 @@ const handleMinPriceInput = (priceVal) => {
   const cost = Number(baseUnitCost.value) || 0
   if (cost <= 0) return
 
-  const pVal =
-    priceVal !== null && priceVal !== undefined && priceVal !== '' ? Number(priceVal) : 0
+  const pVal = priceVal !== null && priceVal !== undefined && priceVal !== '' ? Number(priceVal) : 0
   if (!Number.isFinite(pVal) || pVal <= 0) {
     minPriceOverride.value = null
     emit('update:formState', {
@@ -715,6 +891,17 @@ const handleCurrencyChange = (currId) => {
  */
 const handleBaseUnitChange = (unitId) => {
   emit('clear-error', 'base_unit_id')
+  // تغيير اسم أصغر وحدة لا يمسح التسعير ولا الوحدات الأكبر منها
+  if (unitId && props.formState.units?.length > 0) {
+    emit('update:formState', {
+      ...props.formState,
+      base_unit_id: unitId,
+      units: props.formState.units.map((unit, i) =>
+        i === 0 ? { ...unit, unit_id: unitId } : unit,
+      ),
+    })
+    return
+  }
   minPriceOverride.value = null
 
   let updatedUnits = []

@@ -4,15 +4,6 @@
 
 export const BASE_PRICE = 'base'
 
-export const ROUNDING_OPTIONS = [
-  { id: 'whole', name: 'بدون كسور' },
-  { id: 'up_5', name: 'لأعلى 5' },
-  { id: 'up_10', name: 'لأعلى 10' },
-  { id: 'up_50', name: 'لأعلى 50' },
-  { id: 'up_100', name: 'لأعلى 100' },
-  { id: 'none', name: 'مع الكسور' },
-]
-
 export const ITEM_ROUNDING_RULES = [
   { id: 'nearest_50', name: 'لأقرب 50 جنيه' },
   { id: 'nearest_100', name: 'لأقرب 100 جنيه' },
@@ -25,7 +16,6 @@ const EPSILON = 0.009
 const COST_EPSILON = 0.00005
 const MAX_MARGIN = 999999.99
 const MAX_ROUND_UP_RATIO = 1.1
-const UP_STEPS = { whole: 1, up_5: 5, up_10: 10, up_50: 50, up_100: 100 }
 
 const roundTo = (value, digits) => Number(Number(value).toFixed(digits))
 const positive = (value) => Number(value) > 0
@@ -34,19 +24,15 @@ const differs = (a, b, epsilon = EPSILON) => Math.abs((Number(a) || 0) - (Number
 
 /**
  * التقريب يُطبق على الأسعار المحسوبة فقط، وما كتبه المستخدم لا يُقرّب.
- * التقريب لأعلى لا يرفع السعر أكثر من 10%، وإلا استُخدمت خطوة أصغر حتى لا يقفز سعر الوحدة الصغيرة
+ * إزالة الكسور (whole) لا ترفع السعر أكثر من 10%، حتى لا يقفز سعر الوحدة الصغيرة
  */
 export function roundByRule(value, rule = 'none') {
   const price = roundTo(value, 2)
   if (!(price > 0)) return 0
 
-  if (UP_STEPS[rule]) {
-    for (const step of [100, 50, 10, 5, 1]) {
-      if (step > UP_STEPS[rule]) continue
-      const rounded = Math.ceil(value / step - 1e-6) * step
-      if (rounded <= value * MAX_ROUND_UP_RATIO) return rounded
-    }
-    return price
+  if (rule === 'whole') {
+    const rounded = Math.ceil(value - 1e-6)
+    return rounded <= value * MAX_ROUND_UP_RATIO ? rounded : price
   }
 
   const endingWith = (base, ending) => {
@@ -107,16 +93,14 @@ export function createRow({
 export function createDraft({
   rows = [],
   lists = [],
-  rounding = 'whole',
+  rounding = 'none',
   savedMargin = 0,
   followsMargin = false,
-  linked = true,
 } = {}) {
   const draft = {
     rows,
     lists,
     rounding,
-    linked,
     savedMargin: Number(savedMargin) || 0,
     followsMargin, // صنف مرتبط بسعر الصرف: سعره يتبع تكلفته بهامشه المحفوظ كما في فواتير الشراء
   }
@@ -204,16 +188,19 @@ export function createItemDraft(item, priceLists = []) {
   return createDraft({
     rows,
     lists,
-    rounding: resolveRounding(item?.rounding_rule),
+    rounding: resolveRounding(item?.rounding_rule, rows.length),
     savedMargin: item?.profit_margin,
     followsMargin: item?.pricing_policy === 'auto_indexed',
   })
 }
 
-/** ترتيب العرض من الأكبر إلى الأصغر، ولا يتبدل أثناء كتابة معامل وحدة محفوظة */
+/**
+ * ترتيب العرض من الأكبر إلى الأصغر، ولا يتبدل أثناء كتابة معامل وحدة محفوظة.
+ * الوحدة المضافة تظهر فوق ما بداخلها من البداية، قبل كتابة عددها
+ */
 export function sortedRows(draft) {
   const weight = (row) => (row.isNew ? row.factor : row.oldFactor)
-  return [...draft.rows].sort((a, b) => weight(b) - weight(a))
+  return [...draft.rows].reverse().sort((a, b) => weight(b) - weight(a))
 }
 
 const isFactorChanged = (row) => differs(row.factor, row.oldFactor, COST_EPSILON)
@@ -222,7 +209,7 @@ const isFactorChanged = (row) => differs(row.factor, row.oldFactor, COST_EPSILON
  * إعادة حساب كل ما لم يكتبه المستخدم بيده. ما كتبه لا يُمس أبداً
  */
 export function recalculate(draft) {
-  const { rows, linked } = draft
+  const { rows } = draft
   const bySize = [...rows].sort((a, b) => b.factor - a.factor)
 
   // الوحدة غير المكتوبة تتبع أقرب وحدة أكبر مكتوبة، ثم أقرب وحدة أصغر
@@ -238,15 +225,15 @@ export function recalculate(draft) {
   const savedBySize = [...rows].sort((a, b) => b.oldFactor - a.oldFactor)
   const anchorOf = (field) => savedBySize.find((row) => !row.isNew && row.old[field] > 0)
   const followsAnchor = (row, anchor) =>
-    linked && anchor && row !== anchor && (isPending(row) || isPending(anchor))
+    anchor && row !== anchor && (isPending(row) || isPending(anchor))
 
   const costSource = rows.find((row) => row.costInput)
   const costAnchor = anchorOf('cost')
   for (const row of rows) {
     if (row === costSource) row.value.cost = row.costInput.value
-    else if (costSource && linked) {
+    else if (costSource) {
       row.value.cost = roundTo((costSource.costInput.value * row.factor) / costSource.factor, 4)
-    } else if (!costSource && followsAnchor(row, costAnchor)) {
+    } else if (followsAnchor(row, costAnchor)) {
       row.value.cost = roundTo((costAnchor.old.cost * row.factor) / costAnchor.factor, 4)
     } else row.value.cost = row.old.cost
   }
@@ -255,7 +242,7 @@ export function recalculate(draft) {
   for (const row of rows) {
     const { cost } = row.value
     const fromMargin = (margin) => (cost > 0 ? cost * (1 + margin / 100) : null)
-    const source = row.sale ? row : linked ? nearest(row, (r) => r.sale) : null
+    const source = row.sale ? row : nearest(row, (r) => r.sale)
     let raw = null
 
     if (source?.sale.kind === 'price') raw = (source.sale.value * row.factor) / source.factor
@@ -285,7 +272,7 @@ export function recalculate(draft) {
     for (const { id } of draft.lists) {
       const typed = nearest(row, (r) => r.listInputs[id] !== undefined)
       if (row.listInputs[id] !== undefined) row.value.lists[id] = row.listInputs[id]
-      else if (linked && typed) {
+      else if (typed) {
         row.value.lists[id] = roundByRule(
           (typed.listInputs[id] * row.factor) / typed.factor,
           draft.rounding,
@@ -317,7 +304,9 @@ export function setCost(draft, row, value, foreign = null) {
   recalculate(draft)
 }
 
+/** نسبة الربح تسري على كل الوحدات، فتلغي الأسعار المكتوبة قبلها، وما يُكتب بعدها يثبت */
 export function setMargin(draft, row, value) {
+  if (!isEmpty(value)) draft.rows.forEach((r) => (r.sale = null))
   row.sale = isEmpty(value) ? null : { kind: 'margin', value: Number(value) }
   recalculate(draft)
 }
@@ -359,11 +348,6 @@ export function setCount(draft, row, value) {
 export function setInner(draft, row, innerId) {
   row.innerId = innerId
   setCount(draft, row, row.count)
-}
-
-export function setLinked(draft, linked) {
-  draft.linked = linked
-  recalculate(draft)
 }
 
 export function setRounding(draft, rounding) {
@@ -440,26 +424,11 @@ export function buildPayload(draft) {
 
 export const hasChanges = (draft) => Object.keys(buildPayload(draft)).length > 0
 
-const ROUNDING_PREFERENCE_KEY = 'devstore_quick_price_rounding'
-
-/** تفضيل التقريب يُحفظ في المتصفح، ويُستخدم للأصناف التي ليست لها قاعدة تقريب خاصة */
-export function readRoundingPreference() {
-  try {
-    const saved = localStorage.getItem(ROUNDING_PREFERENCE_KEY)
-    return ROUNDING_OPTIONS.some((option) => option.id === saved) ? saved : 'whole'
-  } catch {
-    return 'whole'
-  }
+/**
+ * بدون قاعدة خاصة: سعر الوحدة الواحدة يبقى كما حُسب بكسوره، وأسعار الوحدات المتعددة بدون كسور
+ * لأن القسمة بينها تنتج أسعاراً مثل 694.45
+ */
+export const resolveRounding = (itemRule, unitCount) => {
+  if (itemRule && itemRule !== 'none') return itemRule
+  return unitCount > 1 ? 'whole' : 'none'
 }
-
-export function saveRoundingPreference(rule) {
-  if (!ROUNDING_OPTIONS.some((option) => option.id === rule)) return
-  try {
-    localStorage.setItem(ROUNDING_PREFERENCE_KEY, rule)
-  } catch {
-    // تجاهل أخطاء مساحة أو خصوصية المتصفح
-  }
-}
-
-export const resolveRounding = (itemRule) =>
-  itemRule && itemRule !== 'none' ? itemRule : readRoundingPreference()

@@ -10,7 +10,7 @@
   >
     <div
       class="w-full max-h-[92vh] overflow-y-auto bg-surface-section border border-surface-border rounded-2xl shadow-2xl"
-      :class="showLists ? 'max-w-5xl' : 'max-w-2xl'"
+      :class="showLists && draft.rows.length > 1 ? 'max-w-5xl' : 'max-w-2xl'"
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-price-title"

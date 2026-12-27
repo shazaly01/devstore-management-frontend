@@ -167,18 +167,7 @@
         />
       </div>
 
-      <!-- 3. تبويب الوحدات الإضافية ومعاملات التحويل والباركودات -->
-      <div v-show="activeTab === 'units'">
-        <ItemUnitsSplitLayout
-          :form-state="form"
-          :pricing="pricing"
-          @open-pricing="activeTab = 'general'"
-          @update:form-state="handleFormStateUpdate"
-          @clear-error="clearBackendError"
-        />
-      </div>
-
-      <!-- 4. تبويب مكونات الصنف التجميعي (ديناميكي) -->
+      <!-- 3. تبويب مكونات الصنف التجميعي (ديناميكي) -->
       <div v-show="activeTab === 'components' && form.is_composite">
         <ItemComponentsSection
           :form-state="form"
@@ -226,7 +215,6 @@ import AppInput from '@/components/ui/AppInput.vue'
 
 import ItemBaseInfo from './components/ItemBaseInfo.vue'
 import ItemPriceListsTab from './components/ItemPriceListsTab.vue'
-import ItemUnitsSplitLayout from './components/ItemUnitsSplitLayout.vue'
 import ItemComponentsSection from './components/ItemComponentsSection.vue'
 import { useItemFormPricing } from '@/composables/useItemFormPricing'
 import { isUnpricedCategory, withMissingCategories } from '@/utils/priceCategories'
@@ -254,7 +242,6 @@ const visibleTabs = computed(() => {
   const tabs = [
     { id: 'general', label: 'البيانات والتسعير السريع', icon: '⚡' },
     { id: 'price_lists', label: 'فئات الأسعار والخصومات', icon: '📊' },
-    { id: 'units', label: 'الوحدات الإضافية والتحويلات', icon: '📦' },
   ]
 
   if (form.is_composite) {
@@ -278,10 +265,9 @@ const hasTabErrors = (tabId) => {
           errors.min_margin_percentage ||
           errors.rounding_rule ||
           errors.expiry_date ||
-          errors.track_batches,
+          errors.track_batches ||
+          Object.keys(errors).some((key) => key === 'units' || key.startsWith('units.')),
       )
-    case 'units':
-      return Boolean(errors.units)
     case 'components':
       return Object.keys(errors).some((key) => key.startsWith('components'))
     default:
@@ -433,8 +419,11 @@ const handleFormStateUpdate = (updatedState) => {
 }
 
 const clearBackendError = (field) => {
-  if (itemStore.validationErrors && itemStore.validationErrors[field]) {
-    delete itemStore.validationErrors[field]
+  const errors = itemStore.validationErrors
+  if (!errors) return
+  // أخطاء السطور تصل بمفاتيح مثل units.1.unit_id
+  for (const key of Object.keys(errors)) {
+    if (key === field || key.startsWith(`${field}.`)) delete errors[key]
   }
 }
 
@@ -447,13 +436,7 @@ const resetForm = () => {
   const preservedBaseUnitId = form.base_unit_id
   const preservedCurrencyId = form.purchase_currency_id
   const preservedTrackBatches = form.track_batches
-
-  const defaultPrices = itemStore.priceLists.map((pl) => ({
-    price_list_id: pl.id,
-    price_list_name: pl.name,
-    discount_percentage: 0,
-    price: 0,
-  }))
+  const preservedUnits = form.units
 
   const freshState = getInitialFormState()
   freshState.category_id = preservedCategoryId
@@ -462,19 +445,21 @@ const resetForm = () => {
   freshState.purchase_currency_id = preservedCurrencyId
   freshState.track_batches = Boolean(preservedTrackBatches)
 
-  if (preservedBaseUnitId) {
-    freshState.units = [
-      {
-        unit_id: preservedBaseUnitId,
-        conversion_factor: 1,
-        cost: 0,
-        foreign_cost: null,
-        price: 0,
-        barcodes: [],
-        prices: defaultPrices,
-      },
-    ]
-  }
+  // الصنف التالي يبدأ بوحدات الصنف السابق ومعاملاتها، بدون تكلفة ولا أسعار ولا باركود
+  freshState.units = preservedUnits.map((unit) => ({
+    unit_id: unit.unit_id,
+    conversion_factor: unit.conversion_factor,
+    cost: 0,
+    foreign_cost: null,
+    price: 0,
+    barcodes: [],
+    prices: itemStore.priceLists.map((pl) => ({
+      price_list_id: pl.id,
+      price_list_name: pl.name,
+      discount_percentage: 0,
+      price: 0,
+    })),
+  }))
 
   Object.assign(form, freshState)
   pricing.reset()
@@ -551,9 +536,31 @@ const preparePayload = () => {
   }
 }
 
+/** رسالة أول خطأ في جدول الوحدات، أو نص فارغ */
+const findUnitsError = () => {
+  if (form.units.some((unit) => !unit.unit_id)) {
+    return 'اختر اسم كل وحدة في جدول الوحدات، أو احذف سطرها.'
+  }
+  if (new Set(form.units.map((unit) => unit.unit_id)).size !== form.units.length) {
+    return 'في وحدة مكررة في جدول الوحدات، اختر اسماً مختلفاً لكل سطر.'
+  }
+  const incomplete = pricing.draft.value.rows.find((row) => row.isNew && !(row.count > 1))
+  return incomplete ? `اكتب وحدة ${incomplete.name} فيها كم من الوحدة الأصغر منها.` : ''
+}
+
 const submitForm = async () => {
+  // الخانة المفتوحة تعتمد ما كُتب فيها قبل الحفظ (باركود كُتب بدون Enter مثلاً)
+  document.activeElement?.blur()
+
   if (!form.name || !form.base_unit_id || form.units.length === 0) {
     toast.error('يرجى ملء اسم الصنف وتحديد الوحدة الأساسية على الأقل.')
+    activeTab.value = 'general'
+    return
+  }
+
+  const unitsError = findUnitsError()
+  if (unitsError) {
+    toast.error(unitsError)
     activeTab.value = 'general'
     return
   }
@@ -587,13 +594,7 @@ const submitForm = async () => {
         'عفواً، يرجى مراجعة وتصحيح أخطاء التحقق بالبيانات المدخلة.'
       toast.error(errorMessage)
 
-      if (
-        (batchTrackError ||
-          itemStore.validationErrors?.pricing_policy ||
-          itemStore.validationErrors?.min_margin_percentage ||
-          itemStore.validationErrors?.rounding_rule) &&
-        !nameError
-      ) {
+      if (hasTabErrors('general') && !nameError) {
         activeTab.value = 'general'
       }
 

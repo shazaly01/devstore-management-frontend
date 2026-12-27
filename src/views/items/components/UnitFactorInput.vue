@@ -2,9 +2,9 @@
 <!-- كم تحتوي الوحدة من الوحدة الأصغر منها مباشرة (كرتونة فيها 12 دستة)، ويُحفظ معاملها بالوحدة الأساسية -->
 <template>
   <div class="text-[11px] text-text-muted font-bold">
-    <div v-if="!locked" class="flex items-center gap-1.5">
-      <label :for="inputId">فيها</label>
-      <div class="w-16 shrink-0">
+    <div v-if="!locked" class="flex items-center gap-1.5 min-h-10">
+      <label :for="inputId" class="sm:sr-only">فيها</label>
+      <div class="w-14 shrink-0">
         <AppCurrencyInput
           :id="inputId"
           :model-value="isCleared ? null : row.count"
@@ -21,7 +21,7 @@
         :value="row.innerId"
         :disabled="disabled"
         :aria-label="`الوحدة التي بداخل ${row.name}`"
-        class="h-8 max-w-[7rem] rounded-lg border border-surface-border bg-surface-card text-text-primary px-1.5 text-xs font-bold focus:outline-none focus:border-primary cursor-pointer"
+        class="h-10 min-w-0 flex-1 rounded-lg border border-surface-border bg-surface-card text-text-primary px-1.5 text-xs font-bold focus:outline-none focus:border-primary cursor-pointer"
         @change="changeInner(Number($event.target.value))"
       >
         <option v-for="choice in choices" :key="choice.id" :value="choice.id">
@@ -30,13 +30,10 @@
       </select>
       <span v-else>{{ innerName }}</span>
     </div>
-    <span v-else class="inline-flex items-center gap-1" :title="lockReason || undefined">
+    <span v-else class="flex items-center gap-1 min-h-10" :title="lockReason || undefined">
       {{ formatNumber(row.count) }} {{ innerName }}
       <LockClosedIcon v-if="lockReason" class="w-3 h-3" aria-hidden="true" />
     </span>
-    <p v-if="inner && !inner.isBase" class="mt-1 font-normal whitespace-nowrap">
-      = {{ formatNumber(row.factor) }} {{ baseName }}
-    </p>
   </div>
 </template>
 
@@ -68,7 +65,7 @@ const choices = computed(() => (props.row.isNew ? innerChoices(props.draft, prop
 
 const inputClass = computed(
   () =>
-    `!h-8 !px-2 !rounded-lg !text-xs focus:!border-primary ${
+    `!h-10 !px-2 !rounded-lg !text-xs focus:!border-primary ${
       props.row.factor !== props.row.oldFactor
         ? '!border-primary/40 !bg-primary/10'
         : '!border-surface-border !bg-surface-card'

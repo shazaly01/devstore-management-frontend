@@ -97,10 +97,9 @@ export function useItemFormPricing(form) {
     draft.value = createDraft({
       rows: form.units.map((unit, index) => toRow(unit, index)),
       lists: [...lists].map(([id, name]) => ({ id, name })),
-      rounding: resolveRounding(form.rounding_rule),
+      rounding: resolveRounding(form.rounding_rule, form.units.length),
       savedMargin: form.profit_margin,
       followsMargin: form.pricing_policy === 'auto_indexed',
-      linked: draft.value.linked,
     })
     written = snapshot()
   }
@@ -108,7 +107,7 @@ export function useItemFormPricing(form) {
   const foreignCostOf = (row) => {
     if (!currency.value) return null
     const source = draft.value.rows.find((r) => r.costInput)
-    if (source && source.costInput.foreign !== null && (row === source || draft.value.linked)) {
+    if (source && source.costInput.foreign !== null) {
       return roundTo((source.costInput.foreign * row.factor) / source.factor, 4)
     }
     if (!isCostChanged(row) && row.foreignCost !== null) return row.foreignCost
@@ -185,6 +184,7 @@ export function useItemFormPricing(form) {
     }
     form.units = [...form.units, unit]
     draft.value.rows.push(toRow(unit, form.units.length - 1, true))
+    draft.value.rounding = resolveRounding(form.rounding_rule, form.units.length)
     // الأقرب أن الوحدة المضافة أكبر من الموجود، ويغيّر المستخدم ما بداخلها إن أضافها في الوسط
     const row = draft.value.rows.at(-1)
     const [largest] = innerChoices(draft.value, row)
@@ -206,7 +206,7 @@ export function useItemFormPricing(form) {
   watch(
     () => form.rounding_rule,
     (rule) => {
-      setRounding(draft.value, resolveRounding(rule))
+      setRounding(draft.value, resolveRounding(rule, form.units.length))
       if (draft.value.rows.some((row) => row.costInput || row.sale)) writeBack()
     },
   )
