@@ -79,6 +79,46 @@
           </span>
         </div>
       </label>
+
+      <label
+        for="store-thermal-header"
+        class="flex items-start gap-3 p-3.5 rounded-xl border border-surface-border bg-surface-ground/40 hover:border-primary/40 transition-colors cursor-pointer select-none"
+      >
+        <input
+          id="store-thermal-header"
+          type="checkbox"
+          v-model="form.thermal_header_enabled"
+          class="mt-0.5 h-4 w-4 rounded border-surface-border text-primary focus:ring-primary cursor-pointer"
+        />
+        <div class="space-y-0.5">
+          <span class="block text-xs font-black text-text-primary">
+            طباعة الترويسة في الفاتورة الحرارية
+          </span>
+          <span class="block text-[11px] text-text-muted leading-relaxed">
+            عند الإيقاف تطبع فواتير هذا المخزن الحرارية بدون الشعار واسم المنشأة والعنوان والهاتف والرقم الضريبي.
+          </span>
+        </div>
+      </label>
+
+      <label
+        for="store-barcode-invoice"
+        class="flex items-start gap-3 p-3.5 rounded-xl border border-surface-border bg-surface-ground/40 hover:border-primary/40 transition-colors cursor-pointer select-none"
+      >
+        <input
+          id="store-barcode-invoice"
+          type="checkbox"
+          v-model="form.barcode_invoice_enabled"
+          class="mt-0.5 h-4 w-4 rounded border-surface-border text-primary focus:ring-primary cursor-pointer"
+        />
+        <div class="space-y-0.5">
+          <span class="block text-xs font-black text-text-primary">
+            السماح بفاتورة حرارية بالباركود
+          </span>
+          <span class="block text-[11px] text-text-muted leading-relaxed">
+            تظهر في شاشة البيع علامة «فاتورة بالباركود» لطباعة باركود الصنف بدل اسمه للعميل الذي تختاره.
+          </span>
+        </div>
+      </label>
     </div>
 
     <div class="mt-8 flex justify-end space-x-3 space-x-reverse">
@@ -128,6 +168,8 @@ const createFreshForm = () => ({
   cost_center_id: null,
   wholesale_only: false,
   default_to_largest_unit: false,
+  thermal_header_enabled: true,
+  barcode_invoice_enabled: false,
 })
 
 const form = ref(createFreshForm())
@@ -159,6 +201,8 @@ watch(
         cost_center_id: newData.cost_center_id ?? null,
         wholesale_only: Boolean(newData.wholesale_only),
         default_to_largest_unit: Boolean(newData.default_to_largest_unit),
+        thermal_header_enabled: newData.thermal_header_enabled !== false,
+        barcode_invoice_enabled: Boolean(newData.barcode_invoice_enabled),
       }
     } else {
       form.value = createFreshForm()

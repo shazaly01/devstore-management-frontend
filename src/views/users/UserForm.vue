@@ -107,6 +107,19 @@
           </div>
         </div>
 
+        <div class="space-y-1">
+          <PriceListsDropdown
+            id="user-price-list"
+            label="سعر البيع الافتراضي"
+            v-model="form.price_list_id"
+            placeholder="بدون تحديد (حسب العميل ثم السعر الأساسي)"
+          />
+          <p class="text-[11px] text-text-muted leading-relaxed pr-1">
+            عند التحديد ينزل سعر هذه الفئة وحده في فواتير المستخدم، ويمكنه تعديله داخل الفاتورة.
+            والصنف الذي لا سعر له في الفئة يُباع بالسعر الأساسي.
+          </p>
+        </div>
+
         <!-- خيار تفعيل الرقابة المخزنية -->
         <label
           for="user-stock-control"
@@ -187,6 +200,7 @@ import TreasuriesDropdown from '@/components/forms/TreasuriesDropdown.vue'
 import BanksDropdown from '@/components/forms/BanksDropdown.vue'
 import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
 import SalesRepresentativesDropdown from '@/components/forms/SalesRepresentativesDropdown.vue'
+import PriceListsDropdown from '@/components/forms/PriceListsDropdown.vue'
 
 const settingStore = useSettingStore()
 
@@ -223,6 +237,7 @@ const form = ref({
   bank_id: null,
   cost_center_id: null,
   sales_representative_id: null,
+  price_list_id: null,
   stock_control: false,
 })
 
@@ -246,6 +261,7 @@ watch(
         sales_representative_id: newData.sales_representative_id
           ? Number(newData.sales_representative_id)
           : null,
+        price_list_id: newData.price_list_id ? Number(newData.price_list_id) : null,
         stock_control: Boolean(newData.stock_control),
       }
     } else {
@@ -263,6 +279,7 @@ watch(
         bank_id: null,
         cost_center_id: null,
         sales_representative_id: null,
+        price_list_id: null,
         stock_control: false,
       }
     }
@@ -275,6 +292,7 @@ const handleSubmit = () => {
     ...form.value,
     phone: form.value.phone ? String(form.value.phone).trim() : null,
     cost_center_id: form.value.cost_center_id ? Number(form.value.cost_center_id) : null,
+    price_list_id: form.value.price_list_id ? Number(form.value.price_list_id) : null,
   }
 
   if (settingStore.isRepresentativesEnabled) {

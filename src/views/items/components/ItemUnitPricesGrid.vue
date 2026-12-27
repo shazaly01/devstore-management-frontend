@@ -92,6 +92,9 @@
                     handlePriceInput(pIdx, val !== null && val !== undefined ? Number(val) : 0)
                 "
               />
+              <p v-if="isUnpricedCategory(priceRow)" class="text-[10px] text-text-muted mt-1">
+                بدون سعر: يُباع بالسعر الأساسي
+              </p>
             </td>
           </tr>
         </tbody>
@@ -111,6 +114,7 @@
 <script setup>
 import { DEFAULT_CURRENCY } from '@/utils/formatters'
 import AppCurrencyInput from '@/components/ui/AppCurrencyInput.vue'
+import { isUnpricedCategory } from '@/utils/priceCategories'
 
 const props = defineProps({
   prices: { type: Array, required: true, default: () => [] },

@@ -1442,6 +1442,8 @@ watch(
 )
 
 const selectedCustomerPriceListName = computed(() => {
+  // المستخدم المرتبط بفئة سعر يبيع بسعره هو، فلا تُعرض فئة العميل حتى لا يلتبس مصدر السعر
+  if (authStore.user?.price_list_id) return null
   if (!formData.value.customer_id || !lookupStore.customers) return null
   const currentCust = lookupStore.customers.find((c) => c.id === formData.value.customer_id)
   return (

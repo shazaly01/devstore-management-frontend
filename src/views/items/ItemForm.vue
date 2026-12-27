@@ -225,6 +225,7 @@ import ItemBaseInfo from './components/ItemBaseInfo.vue'
 import ItemPriceListsTab from './components/ItemPriceListsTab.vue'
 import ItemUnitsSplitLayout from './components/ItemUnitsSplitLayout.vue'
 import ItemComponentsSection from './components/ItemComponentsSection.vue'
+import { isUnpricedCategory, withMissingCategories } from '@/utils/priceCategories'
 
 const route = useRoute()
 const router = useRouter()
@@ -367,12 +368,15 @@ onMounted(async () => {
               : null,
           price: Number(unit.price),
           barcodes: (unit.barcodes || []).map((b) => (typeof b === 'object' ? b.barcode : b)),
-          prices: (unit.prices || []).map((p) => ({
-            price_list_id: p.price_list_id,
-            price_list_name: p.price_list_name,
-            discount_percentage: Number(p.discount_percentage || 0),
-            price: Number(p.price),
-          })),
+          prices: withMissingCategories(
+            (unit.prices || []).map((p) => ({
+              price_list_id: p.price_list_id,
+              price_list_name: p.price_list_name,
+              discount_percentage: Number(p.discount_percentage || 0),
+              price: Number(p.price),
+            })),
+            itemStore.priceLists,
+          ),
         }
       })
     }
@@ -530,7 +534,7 @@ const preparePayload = () => {
       barcodes: (unit.barcodes || []).map((b) =>
         typeof b === 'object' ? b.barcode : String(b).trim(),
       ),
-      prices: (unit.prices || []).map((p) => ({
+      prices: (unit.prices || []).filter((p) => !isUnpricedCategory(p)).map((p) => ({
         price_list_id: p.price_list_id,
         discount_percentage: Number(p.discount_percentage || 0),
         price: Number(p.price),

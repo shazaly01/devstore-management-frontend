@@ -557,6 +557,7 @@ import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppDropdown from '@/components/ui/AppDropdown.vue'
 import AppCurrencyInput from '@/components/ui/AppCurrencyInput.vue'
+import { isUnpricedCategory } from '@/utils/priceCategories'
 
 const props = defineProps({
   formState: { type: Object, required: true },
@@ -786,6 +787,8 @@ const applyRounding = (price, rule = 'none') => {
 const updatePricesArray = (pricesList, newPrice, roundingRule) => {
   if (!pricesList || pricesList.length === 0) return []
   return pricesList.map((pr) => {
+    // فئة لم يُكتب لها سعر في هذا الصنف تبقى فارغة ولا تُملأ تلقائياً
+    if (isUnpricedCategory(pr)) return pr
     const discount = Number(pr.discount_percentage || 0)
     const discountedPrice = newPrice * (1 - discount / 100)
     return {

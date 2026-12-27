@@ -7,31 +7,34 @@
   >
     <!-- 1. ترويسة المنشأة (الاسم، العنوان، الهاتف، الرقم الضريبي) -->
     <div class="text-center border-b border-dashed border-black pb-2 mb-2 space-y-1">
-      <div v-if="logo" class="flex justify-center mb-1">
-        <img
-          :src="logo"
-          alt="شعار المنشأة"
-          :class="isNarrow ? 'max-h-10 max-w-[36mm]' : 'max-h-14 max-w-[50mm]'"
-          class="w-auto object-contain grayscale contrast-125"
-          onerror="this.style.display='none'"
-        />
-      </div>
+      <!-- تُخفى حسب إعداد مخزن الفاتورة مع بقاء نوع المستند ظاهراً -->
+      <template v-if="showHeader">
+        <div v-if="logo" class="flex justify-center mb-1">
+          <img
+            :src="logo"
+            alt="شعار المنشأة"
+            :class="isNarrow ? 'max-h-10 max-w-[36mm]' : 'max-h-14 max-w-[50mm]'"
+            class="w-auto object-contain grayscale contrast-125"
+            onerror="this.style.display='none'"
+          />
+        </div>
 
-      <h1 v-if="companyName" :class="isNarrow ? 'text-sm' : 'text-base'" class="font-black">
-        {{ companyName }}
-      </h1>
+        <h1 v-if="companyName" :class="isNarrow ? 'text-sm' : 'text-base'" class="font-black">
+          {{ companyName }}
+        </h1>
 
-      <p v-if="companyAddress" class="text-[10px] font-bold">
-        {{ companyAddress }}
-      </p>
+        <p v-if="companyAddress" class="text-[10px] font-bold">
+          {{ companyAddress }}
+        </p>
 
-      <p v-if="showPhone && phonesText" class="text-[10px] font-mono font-bold" dir="ltr">
-        {{ phonesText }}
-      </p>
+        <p v-if="showPhone && phonesText" class="text-[10px] font-mono font-bold" dir="ltr">
+          {{ phonesText }}
+        </p>
 
-      <p v-if="showTaxNumber && companyTaxNumber" class="text-[10px] font-mono font-bold">
-        الرقم الضريبي: {{ companyTaxNumber }}
-      </p>
+        <p v-if="showTaxNumber && companyTaxNumber" class="text-[10px] font-mono font-bold">
+          الرقم الضريبي: {{ companyTaxNumber }}
+        </p>
+      </template>
 
       <div class="pt-0.5">
         <span
@@ -98,7 +101,7 @@
             class="border-b border-dotted border-black/50 last:border-b-0 align-top"
           >
             <td class="py-1 pl-1 font-bold break-words">
-              <div>{{ item.item_name || item.name || '-' }}</div>
+              <div>{{ printedItemName(item) }}</div>
               <div v-if="item.unit_name" class="text-[8.5px] font-semibold">
                 ({{ item.unit_name }})
               </div>
@@ -206,6 +209,14 @@ const isNarrow = computed(() => {
 })
 
 const items = computed(() => (Array.isArray(props.sale?.items) ? props.sale.items : []))
+
+const showHeader = computed(() => props.sale?.store_thermal_header_enabled !== false)
+
+// في الفاتورة بالباركود لا يُطبع اسم الصنف أبداً، حتى لو لم يُسجل له كود
+const printedItemName = (item) =>
+  props.sale?.print_item_codes
+    ? item.print_code || `صنف ${item.item_id}`
+    : item.item_name || item.name || '-'
 
 const phonesText = computed(() => {
   if (!Array.isArray(props.companyPhones) || props.companyPhones.length === 0) return ''

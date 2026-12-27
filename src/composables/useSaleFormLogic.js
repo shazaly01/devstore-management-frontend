@@ -413,6 +413,7 @@ export function useSaleFormLogic() {
     discount_amount: 0,
     tax_amount: 0,
     customer_name_text: null,
+    print_item_codes: false,
     notes: '',
   })
 
@@ -1453,6 +1454,24 @@ export function useSaleFormLogic() {
     )
   }
 
+  // علامة الفاتورة بالباركود: تظهر للمخازن المفعّلة، أو لفاتورة محفوظة بها مسبقاً
+  const showPrintItemCodesOption = computed(() => {
+    if (form.value.print_item_codes) return true
+    const store =
+      resolveStoreById(lookupStore.stores, form.value.store_id) ||
+      (authStore.isStoreLocked ? authStore.userStore : null)
+    return Boolean(store?.barcode_invoice_enabled)
+  })
+
+  // أصناف الفاتورة التي لم يُسجل لها أي باركود، لتنبيه البائع قبل الطباعة
+  const itemsWithoutPrintCode = computed(() => {
+    if (!form.value.print_item_codes) return []
+    const names = items.value
+      .filter((row) => row.item_id && row.available_units?.[0]?.item_has_barcode === false)
+      .map((row) => row.item_name)
+    return [...new Set(names)]
+  })
+
   const getQuickItemPrice = (product) => {
     const matchedUnit = getQuickItemUnit(product)
     if (!matchedUnit) return 0
@@ -1769,6 +1788,7 @@ export function useSaleFormLogic() {
       discount_amount: 0,
       tax_amount: 0,
       customer_name_text: parentSale.customer_name_text || null,
+      print_item_codes: Boolean(parentSale.print_item_codes),
       notes: `مردود مبيعات تلقائي ناتج عن الفاتورة المرجعية رقم: ${parentSale.invoice_number || parentSale.id}`,
     }
     applyUserFinancialLocks()
@@ -1890,6 +1910,7 @@ export function useSaleFormLogic() {
     form.value.discount_amount = 0
     form.value.tax_amount = 0
     form.value.customer_name_text = null
+    form.value.print_item_codes = false
     form.value.notes = ''
     form.value.invoice_date = getTodayDateString()
     applyUserFinancialLocks()
@@ -2135,6 +2156,7 @@ export function useSaleFormLogic() {
           discount_amount: cur.discount_amount || 0,
           tax_amount: cur.tax_amount || 0,
           customer_name_text: cur.customer_name_text || null,
+          print_item_codes: Boolean(cur.print_item_codes),
           notes: cur.notes || '',
         }
         applyUserFinancialLocks()
@@ -2611,6 +2633,7 @@ export function useSaleFormLogic() {
           if (!srv) return snap
           return {
             ...snap,
+            print_code: srv.print_code ?? null,
             item_batch_id: srv.item_batch_id ?? null,
             batch_number: srv.batch_number ?? null,
             expiry_date: srv.expiry_date ?? null,
@@ -2627,6 +2650,7 @@ export function useSaleFormLogic() {
           customer_phone: currentCustomer?.phone || '',
           user_name: savedSaleObj?.user_name || authStore.user?.name || '',
           pdf_url: savedSaleObj?.pdf_url || null,
+          store_thermal_header_enabled: savedSaleObj?.store_thermal_header_enabled,
           created_at: savedSaleObj?.created_at || new Date().toISOString(),
           installments:
             Array.isArray(savedSaleObj?.installments) && savedSaleObj.installments.length > 0
@@ -2754,6 +2778,8 @@ export function useSaleFormLogic() {
     toggleQuickSaleMode,
     toggleQuickSalePinned,
     getQuickItemPrice,
+    showPrintItemCodesOption,
+    itemsWithoutPrintCode,
     quickItemQtyMap,
     addOrIncrementQuickItem,
     decrementQuickItem,

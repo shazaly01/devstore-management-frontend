@@ -140,6 +140,11 @@ export const navigationConfig = [
         permission: 'unit.view',
       },
       {
+        name: 'فئات أسعار البيع',
+        routeName: 'PriceListsList',
+        permission: 'price_list.view',
+      },
+      {
         name: 'المخازن والمستودعات',
         routeName: 'StoresList',
         permission: 'store.view',

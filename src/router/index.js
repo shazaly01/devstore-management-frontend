@@ -13,6 +13,7 @@ import DashboardView from '@/views/dashboard/DashboardView.vue'
 // --- 1. مسارات البيانات الأساسية والتهيئة (Lazy Loading) ---
 const CategoriesList = () => import('@/views/categories/CategoriesList.vue')
 const UnitsList = () => import('@/views/units/UnitsList.vue')
+const PriceListsList = () => import('@/views/price-lists/PriceListsList.vue')
 const StoresList = () => import('@/views/stores/StoresList.vue')
 const ItemsList = () => import('@/views/items/ItemsList.vue')
 const CustomersList = () => import('@/views/customers/CustomersList.vue')
@@ -146,6 +147,12 @@ const routes = [
         name: 'UnitsList',
         component: UnitsList,
         meta: { permission: 'unit.view' },
+      },
+      {
+        path: 'price-lists',
+        name: 'PriceListsList',
+        component: PriceListsList,
+        meta: { permission: 'price_list.view' },
       },
       {
         path: 'stores',

@@ -51,6 +51,8 @@ const {
   toggleQuickSaleMode,
   toggleQuickSalePinned,
   getQuickItemPrice,
+  showPrintItemCodesOption,
+  itemsWithoutPrintCode,
   quickItemQtyMap,
   addOrIncrementQuickItem,
   decrementQuickItem,
@@ -536,8 +538,26 @@ onBeforeUnmount(() => {
           📝 وضع حفظ المسودات: سيتم حفظ الفاتورة كمسودة بانتظار المراجعة والاعتماد.
         </span>
         <span v-else> مستند المبيعات يخضع للمراقبة الجردية والتدقيق اللحظي للأرصدة. </span>
+        <p v-if="itemsWithoutPrintCode.length > 0" class="text-warning font-bold mt-1">
+          أصناف بدون باركود سيُطبع رقمها بدل الاسم: {{ itemsWithoutPrintCode.join('، ') }}
+        </p>
       </div>
       <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <!-- طباعة الباركود بدل اسم الصنف في الفاتورة الحرارية (حسب إعداد المخزن) -->
+        <label
+          v-if="showPrintItemCodesOption"
+          class="flex items-center gap-1.5 cursor-pointer select-none bg-surface-card border border-surface-border px-2.5 py-1.5 rounded-lg text-xs font-bold text-text-secondary hover:text-text-primary hover:border-primary/50 transition-colors shadow-2xs"
+          title="تُطبع الفاتورة الحرارية بباركود الصنف بدل اسمه"
+        >
+          <input
+            type="checkbox"
+            v-model="form.print_item_codes"
+            :disabled="isReadOnly"
+            class="rounded border-surface-border text-primary focus:ring-primary/20 w-3.5 h-3.5 cursor-pointer accent-primary"
+          />
+          <span>فاتورة بالباركود</span>
+        </label>
+
         <!-- زر معاينة الفاتورة قبل الترحيل لأخذ سكرين شوت -->
         <AppButton
           type="button"
