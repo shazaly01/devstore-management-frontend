@@ -12,8 +12,8 @@ export default {
     })
   },
 
-  find(id) {
-    return apiClient.get(`${resource}/${id}`)
+  find(id, params = {}) {
+    return apiClient.get(`${resource}/${id}`, { params })
   },
 
   create(payload) {
@@ -37,8 +37,8 @@ export default {
     return apiClient.put(`${resource}/${id}/reorder-level`, payload)
   },
 
-  // حفظ الأسعار المتغيرة فقط من نافذة التعديل السريع
-  updatePrices(id, prices) {
-    return apiClient.put(`${resource}/${id}/prices`, { prices })
+  // حفظ التغييرات فقط من نافذة التسعير السريع: { prices?, units?, profit_margin? }
+  updatePrices(id, payload) {
+    return apiClient.put(`${resource}/${id}/prices`, payload)
   },
 }

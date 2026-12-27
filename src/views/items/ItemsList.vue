@@ -105,6 +105,7 @@
       v-model="isQuickPriceModalOpen"
       :item="selectedItemForPrice"
       :price-lists="priceListStore.priceLists"
+      :used-unit-ids="usedPriceUnitIds"
       :has-next-item="hasNextPriceItem"
       :saving="savingQuickPrice"
       :server-error="quickPriceError"
@@ -589,7 +590,7 @@ const handlePageChange = (page = 1) => {
     }
   }
 
-  itemStore.fetchItems(page, filters).catch(() => {
+  return itemStore.fetchItems(page, filters).catch(() => {
     toast.error(itemStore.error || 'حدث خطأ غير متوقع أثناء جلب دليل الأصناف.')
   })
 }
@@ -620,11 +621,35 @@ const selectedItemForPrice = ref(null)
 const savingQuickPrice = ref(false)
 const quickPriceError = ref('')
 
+const usedPriceUnitIds = ref(null) // null = لم يصل الرد بعد، فلا يُفتح معامل التحويل للتعديل
+
 const nextPriceItem = computed(() => {
   const index = items.value.findIndex((i) => i.id === selectedItemForPrice.value?.id)
   return index >= 0 ? items.value[index + 1] || null : null
 })
-const hasNextPriceItem = computed(() => Boolean(nextPriceItem.value))
+const hasNextPricePage = computed(
+  () => Number(pagination.value?.current_page) < Number(pagination.value?.last_page),
+)
+const hasNextPriceItem = computed(() => Boolean(nextPriceItem.value) || hasNextPricePage.value)
+
+// معامل الوحدة المستخدمة في مستندات ثابت، والرد المتأخر لصنف سابق يُهمل
+const loadUsedPriceUnits = async (itemId) => {
+  usedPriceUnitIds.value = null
+  try {
+    const response = await itemService.find(itemId, { with_unit_usage: 1 })
+    if (selectedItemForPrice.value?.id !== itemId) return
+    usedPriceUnitIds.value = (response.data?.data?.units || [])
+      .filter((unit) => unit.is_used)
+      .map((unit) => unit.id)
+  } catch {
+    // يبقى المعامل للقراءة فقط، ولا يتأثر تعديل الأسعار
+  }
+}
+
+const selectItemForPrice = (item) => {
+  selectedItemForPrice.value = item
+  loadUsedPriceUnits(item.id)
+}
 
 // الفئات تُجلب مرة واحدة عند أول فتح، وتعذر جلبها لا يمنع تعديل الأسعار المسجلة في الصنف
 let priceListsRequest = null
@@ -642,42 +667,54 @@ const openQuickPriceModal = async (item) => {
   }
   await ensurePriceLists()
   quickPriceError.value = ''
-  selectedItemForPrice.value = item
+  selectItemForPrice(item)
   isQuickPriceModalOpen.value = true
 }
 
 // تحديث أسعار السطر في مكانه حتى تبقى القائمة على نفس الصفحة والموضع
-const applySavedPrices = (itemId, savedUnits = []) => {
-  const row = items.value.find((i) => i.id === itemId)
+const applySavedPrices = (savedItem) => {
+  const row = items.value.find((i) => i.id === savedItem?.id)
   if (!row) return
+  row.profit_margin = savedItem.profit_margin
   row.units = row.units.map((unit) => {
-    const saved = savedUnits.find((u) => u.id === unit.id)
-    return saved ? { ...unit, price: saved.price, prices: saved.prices } : unit
+    const saved = (savedItem.units || []).find((u) => u.id === unit.id)
+    if (!saved) return unit
+    const { price, prices, cost, foreign_cost, conversion_factor, min_allowed_price } = saved
+    return { ...unit, price, prices, cost, foreign_cost, conversion_factor, min_allowed_price }
   })
 }
 
-const handleSaveQuickPrice = async ({ item, prices, goNext }) => {
-  const nextItem = goNext ? nextPriceItem.value : null
-  quickPriceError.value = ''
-
-  if (prices.length > 0) {
-    savingQuickPrice.value = true
-    try {
-      const response = await itemService.updatePrices(item.id, prices)
-      applySavedPrices(item.id, response.data?.data?.units)
-      toast.success(`تم تحديث أسعار "${item.name}".`)
-    } catch (err) {
-      await handleQuickPriceError(err, item)
-      return
-    } finally {
-      savingQuickPrice.value = false
-    }
+// "حفظ والتالي" عند آخر صنف في الصفحة يكمل من أول صنف في الصفحة التالية
+const goToNextPriceItem = async () => {
+  if (nextPriceItem.value) {
+    selectItemForPrice(nextPriceItem.value)
+    return true
   }
+  if (!hasNextPricePage.value) return false
+  await handlePageChange(Number(pagination.value.current_page) + 1)
+  if (!items.value[0]) return false
+  selectItemForPrice(items.value[0])
+  return true
+}
 
-  if (nextItem) {
-    selectedItemForPrice.value = nextItem
+const handleSaveQuickPrice = async ({ item, payload, goNext }) => {
+  quickPriceError.value = ''
+  savingQuickPrice.value = true
+  try {
+    if (Object.keys(payload).length > 0) {
+      const response = await itemService.updatePrices(item.id, payload)
+      applySavedPrices(response.data?.data)
+      toast.success(`تم تحديث أسعار "${item.name}".`)
+    }
+  } catch (err) {
+    await handleQuickPriceError(err, item)
+    savingQuickPrice.value = false
     return
   }
+
+  const movedToNext = goNext && (await goToNextPriceItem())
+  savingQuickPrice.value = false
+  if (movedToNext) return
   isQuickPriceModalOpen.value = false
   if (searchQuery.value) focusSearchBox()
 }
@@ -690,10 +727,12 @@ const handleQuickPriceError = async (err, item) => {
     'تعذر حفظ الأسعار، تأكد من الاتصال وحاول مرة أخرى.'
 
   // تعارض مع مستخدم آخر: تُعرض الأسعار الحالية ليعيد المستخدم تعديله عليها
-  if (errors?.prices) {
+  if (errors?.prices || errors?.units) {
     try {
-      const fresh = await itemService.find(item.id)
-      applySavedPrices(item.id, fresh.data?.data?.units)
+      const fresh = await itemService.find(item.id, { with_unit_usage: 1 })
+      const freshItem = fresh.data?.data
+      applySavedPrices(freshItem)
+      usedPriceUnitIds.value = (freshItem?.units || []).filter((u) => u.is_used).map((u) => u.id)
       selectedItemForPrice.value = { ...(items.value.find((i) => i.id === item.id) || item) }
     } catch {
       // تبقى الأسعار المعروضة كما هي مع ظهور رسالة التعارض

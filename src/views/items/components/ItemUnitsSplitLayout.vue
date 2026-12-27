@@ -4,11 +4,13 @@
     <!-- 1. جدول وحدات القياس الإضافية ومعاملات التحويل -->
     <ItemUnitsMasterTable
       :form-state="props.formState"
+      :pricing="props.pricing"
       :active-index="activeUnitIndex"
       :is-details-open="isDetailsOpen"
       @toggle-details="handleToggleDetails"
       @update:active-index="handleSelectUnit"
       @update:form-state="(payload) => emit('update:formState', payload)"
+      @open-pricing="emit('open-pricing')"
       @clear-error="(field) => emit('clear-error', field)"
     />
 
@@ -69,9 +71,10 @@ import ItemUnitBarcodes from './ItemUnitBarcodes.vue'
 
 const props = defineProps({
   formState: { type: Object, required: true },
+  pricing: { type: Object, required: true },
 })
 
-const emit = defineEmits(['update:formState', 'clear-error'])
+const emit = defineEmits(['update:formState', 'clear-error', 'open-pricing'])
 
 const unitStore = useUnitStore()
 const activeUnitIndex = ref(0)

@@ -90,14 +90,14 @@
               id="custom-rate"
               type="number"
               step="0.01"
-              :model-value="activeExchangeRate"
-              @update:model-value="handleRateAdjustment"
+              :model-value="props.pricing.exchangeRate.value"
+              @update:model-value="props.pricing.setExchangeRate"
               input-class="h-10 font-mono text-center"
             />
           </div>
         </div>
         <p
-          v-if="isForeignCurrency && selectedCurrencyMissingRate && !customExchangeRate"
+          v-if="props.pricing.isRateMissing.value && !props.pricing.customRate.value"
           class="text-[11px] text-warning font-semibold"
         >
           تنبيه: لا يوجد سعر صرف مسجل لـ ({{ selectedCurrencyInfo?.name }}) بعد — يتم استخدام القيمة
@@ -136,7 +136,7 @@
         </div>
       </div>
 
-      <!-- 4. كبسولة التسعير التبادلي المزدوج (أجنبي ⇄ محلي) وهامش وسعر البيع -->
+      <!-- 4. جدول تسعير كل الوحدات (نفس جدول نافذة التسعير السريع) والحد الأدنى للبيع -->
       <div
         v-if="props.formState.base_unit_id"
         class="pricing-focus-card p-4 rounded-xl space-y-3.5"
@@ -144,120 +144,61 @@
         <div class="flex items-center justify-between border-b border-primary/20 pb-2.5">
           <span class="text-xs font-black text-text-primary flex items-center gap-1.5">
             <span>⚡</span>
-            <span>تسعير الوحدة الأساسية [{{ baseUnitName }}]</span>
+            <span>التكلفة والأسعار</span>
           </span>
           <span
             class="text-[10px] font-bold text-primary bg-primary/15 border border-primary/25 px-2.5 py-0.5 rounded-md select-none"
           >
-            احتساب تبادلي فوري
+            اكتب في أي وحدة والباقي يُحسب
           </span>
         </div>
 
-        <!-- أ. التكلفة بالعملة الأجنبية (مكتوبة باسم العملة الصريح وليس الرمز) -->
-        <div v-if="isForeignCurrency">
-          <AppCurrencyInput
-            id="base-foreign-cost"
-            :label="`تكلفة الشراء بـ (${selectedCurrencyInfo?.name || 'العملة المرجعية'})`"
-            :model-value="baseUnitForeignCost"
-            :precision="4"
-            label-class="!text-xs !font-semibold !text-primary !mb-1.5"
-            input-class="!h-10 !font-mono !text-right"
-            @update:model-value="handleForeignCostInput"
-          />
+        <!-- أ. التكلفة ونسبة الربح وسعر البيع لكل وحدة -->
+        <UnitPricingTable
+          :draft="props.pricing.draft.value"
+          id-prefix="item-pricing"
+          :currency="foreignCostColumn"
+          :show-rounding="props.formState.rounding_rule === 'none'"
+          @change="handlePricingChange"
+        />
+        <div v-if="validationErrors && validationErrors.profit_margin" class="space-y-0.5">
+          <p
+            v-for="(err, i) in validationErrors.profit_margin"
+            :key="i"
+            class="text-danger text-xs font-bold"
+          >
+            {{ err }}
+          </p>
         </div>
 
-        <!-- ب. تكلفة الشراء بالعملة المحلية -->
+        <!-- ب. قاعدة التقريب السعري الخاصة بالصنف -->
         <div>
-          <AppCurrencyInput
-            id="base-local-cost"
-            label="تكلفة الشراء بالعملة المحلية"
-            :model-value="baseUnitCost"
-            :precision="2"
-            label-class="!text-xs !font-semibold !text-text-muted !mb-1.5"
-            input-class="!h-10 !font-mono !text-right"
-            @update:model-value="handleLocalCostInput"
+          <label
+            for="rounding-rule"
+            class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
+          >
+            قاعدة التقريب الخاصة بالصنف
+          </label>
+          <AppDropdown
+            id="rounding-rule"
+            :model-value="props.formState.rounding_rule"
+            @update:model-value="(val) => updateField('rounding_rule', val || 'none')"
+            :options="roundingRules"
+            placeholder="اختر قاعدة التقريب..."
+            :show-clear="false"
           />
-        </div>
-
-        <!-- ج. هامش الربح المستهدف (%) وقاعدة التقريب السعري -->
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
-          <div class="sm:col-span-4">
-            <label
-              for="direct-profit-margin"
-              class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
+          <div v-if="validationErrors && validationErrors.rounding_rule" class="mt-1 space-y-0.5">
+            <p
+              v-for="(err, i) in validationErrors.rounding_rule"
+              :key="i"
+              class="text-danger text-xs font-bold"
             >
-              هامش الربح المستهدف (%)
-            </label>
-            <div class="relative">
-              <AppInput
-                id="direct-profit-margin"
-                :model-value="props.formState.profit_margin"
-                @update:model-value="(val) => updateProfitMargin(val ? Number(val) : 0)"
-                type="number"
-                dir="ltr"
-                min="0"
-                step="0.01"
-                placeholder="0.00"
-                input-class="h-10 font-mono text-right pr-3 pl-7 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-              />
-              <span
-                class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-text-muted pointer-events-none select-none"
-              >
-                %
-              </span>
-            </div>
-            <div v-if="validationErrors && validationErrors.profit_margin" class="mt-1 space-y-0.5">
-              <p
-                v-for="(err, i) in validationErrors.profit_margin"
-                :key="i"
-                class="text-danger text-xs font-bold"
-              >
-                {{ err }}
-              </p>
-            </div>
-          </div>
-
-          <div class="sm:col-span-8">
-            <label
-              for="rounding-rule"
-              class="block text-xs font-semibold text-text-muted tracking-wide mb-1.5"
-            >
-              قاعدة التقريب السعري
-            </label>
-            <AppDropdown
-              id="rounding-rule"
-              :model-value="props.formState.rounding_rule"
-              @update:model-value="(val) => handleRoundingRuleChange(val)"
-              :options="roundingRules"
-              placeholder="اختر قاعدة التقريب..."
-              :show-clear="false"
-            />
-            <div v-if="validationErrors && validationErrors.rounding_rule" class="mt-1 space-y-0.5">
-              <p
-                v-for="(err, i) in validationErrors.rounding_rule"
-                :key="i"
-                class="text-danger text-xs font-bold"
-              >
-                {{ err }}
-              </p>
-            </div>
+              {{ err }}
+            </p>
           </div>
         </div>
 
-        <!-- د. سعر بيع الجمهور المعتمد للوحدة الأساسية -->
-        <div>
-          <AppCurrencyInput
-            id="base-unit-price"
-            label="سعر بيع الجمهور المعتمد"
-            :model-value="baseUnitPrice"
-            :precision="2"
-            label-class="!text-xs !font-semibold !text-primary !mb-1.5"
-            input-class="!h-10 !font-mono !text-right !border-primary/50 focus:!border-primary ring-1 ring-primary/20"
-            @update:model-value="handleDirectPriceInput"
-          />
-        </div>
-
-        <!-- هـ. الحد الأدنى للبيع (حماية السعر): احتساب تبادلي بين النسبة وأقل سعر بيع -->
+        <!-- ج. الحد الأدنى للبيع (حماية السعر): احتساب تبادلي بين النسبة وأقل سعر بيع -->
         <div class="pt-3 border-t border-primary/15 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-xs font-bold text-text-primary flex items-center gap-1.5">
@@ -557,10 +498,12 @@ import AppButton from '@/components/ui/AppButton.vue'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppDropdown from '@/components/ui/AppDropdown.vue'
 import AppCurrencyInput from '@/components/ui/AppCurrencyInput.vue'
-import { isUnpricedCategory } from '@/utils/priceCategories'
+import UnitPricingTable from './UnitPricingTable.vue'
+import { ITEM_ROUNDING_RULES } from '@/utils/quickPrices'
 
 const props = defineProps({
   formState: { type: Object, required: true },
+  pricing: { type: Object, required: true },
 })
 
 const emit = defineEmits(['update:formState', 'clear-error'])
@@ -590,7 +533,6 @@ const formattedReadOnlyExpiry = computed(() =>
 )
 
 const quickBarcode = ref('')
-const customExchangeRate = ref(null)
 const minPriceOverride = ref(null)
 
 const pricingPolicies = computed(() => {
@@ -604,14 +546,7 @@ const pricingPolicies = computed(() => {
   return options
 })
 
-const roundingRules = [
-  { id: 'none', name: 'بدون تقريب (الكسور المباشرة)' },
-  { id: 'nearest_50', name: 'لأقرب 50 جنيه' },
-  { id: 'nearest_100', name: 'لأقرب 100 جنيه' },
-  { id: 'nearest_500', name: 'لأقرب 500 جنيه' },
-  { id: 'psychological_90', name: 'تقريب نفسي (ينتهي بـ 90)' },
-  { id: 'psychological_900', name: 'تقريب نفسي (ينتهي بـ 900)' },
-]
+const roundingRules = [{ id: 'none', name: 'بدون قاعدة خاصة' }, ...ITEM_ROUNDING_RULES]
 
 // تفريغ حقل الباركود والسعر الأدنى المؤقت تلقائياً عند تصفير اسم الصنف للصنف الجديد
 watch(
@@ -650,61 +585,21 @@ const currencyOptions = computed(() => {
   }))
 })
 
-const selectedCurrencyInfo = computed(() => {
-  if (!props.formState.purchase_currency_id) return null
-  const curr = currencyStore.currencies.find((c) => c.id === props.formState.purchase_currency_id)
-  if (!curr) return null
+const selectedCurrencyInfo = computed(() => props.pricing.currency.value)
+const isForeignCurrency = computed(() => Boolean(selectedCurrencyInfo.value))
 
-  const defaultRate =
-    curr.latest_exchange_rate?.rate ||
-    curr.latestExchangeRate?.rate ||
-    curr.exchange_rate ||
-    curr.rate ||
-    1
-
-  return {
-    id: curr.id,
-    name: curr.name,
-    code: curr.code,
-    default_rate: Number(defaultRate),
-  }
-})
-
-const isForeignCurrency = computed(() => {
-  return !!selectedCurrencyInfo.value
-})
-
-const selectedCurrencyMissingRate = computed(() => {
-  if (!props.formState.purchase_currency_id) return false
-  const curr = currencyStore.currencies.find((c) => c.id === props.formState.purchase_currency_id)
-  if (!curr) return false
-  return !(
-    curr.latest_exchange_rate?.rate ||
-    curr.latestExchangeRate?.rate ||
-    curr.exchange_rate ||
-    curr.rate
-  )
-})
-
-const activeExchangeRate = computed(() => {
-  if (customExchangeRate.value !== null && customExchangeRate.value > 0) {
-    return customExchangeRate.value
-  }
-  return selectedCurrencyInfo.value?.default_rate || 1
-})
-
-const baseUnitName = computed(() => {
-  if (!props.formState.base_unit_id) return ''
-  const u = unitStore.units.find((x) => x.id === props.formState.base_unit_id)
-  return u ? u.name : 'قاعدة الجرد'
-})
+const foreignCostColumn = computed(() =>
+  selectedCurrencyInfo.value
+    ? {
+        name: selectedCurrencyInfo.value.name,
+        costOf: props.pricing.foreignCostOf,
+        setCost: props.pricing.setForeignCost,
+      }
+    : null,
+)
 
 const baseUnitCost = computed(() => {
   return props.formState.units?.[0]?.cost ?? 0
-})
-
-const baseUnitForeignCost = computed(() => {
-  return props.formState.units?.[0]?.foreign_cost ?? 0
 })
 
 const baseUnitPrice = computed(() => {
@@ -753,228 +648,19 @@ const baseUnitBarcodes = computed(() => {
   return props.formState.units?.[0]?.barcodes || []
 })
 
-const applyRounding = (price, rule = 'none') => {
-  if (!price || price <= 0) return 0
-
-  switch (rule) {
-    case 'nearest_50':
-      return Math.round(price / 50) * 50
-    case 'nearest_100':
-      return Math.round(price / 100) * 100
-    case 'nearest_500':
-      return Math.round(price / 500) * 500
-    case 'psychological_90': {
-      const base = 100
-      const ending = 90
-      if (price <= ending) return ending
-      const remainder = price % base
-      const baseFloor = Math.floor(price / base) * base
-      return remainder <= ending ? baseFloor + ending : baseFloor + base + ending
-    }
-    case 'psychological_900': {
-      const base = 1000
-      const ending = 900
-      if (price <= ending) return ending
-      const remainder = price % base
-      const baseFloor = Math.floor(price / base) * base
-      return remainder <= ending ? baseFloor + ending : baseFloor + base + ending
-    }
-    default:
-      return Number(price.toFixed(2))
-  }
-}
-
-const updatePricesArray = (pricesList, newPrice, roundingRule) => {
-  if (!pricesList || pricesList.length === 0) return []
-  return pricesList.map((pr) => {
-    // فئة لم يُكتب لها سعر في هذا الصنف تبقى فارغة ولا تُملأ تلقائياً
-    if (isUnpricedCategory(pr)) return pr
-    const discount = Number(pr.discount_percentage || 0)
-    const discountedPrice = newPrice * (1 - discount / 100)
-    return {
-      ...pr,
-      price: applyRounding(discountedPrice, roundingRule),
-    }
-  })
-}
-
-/**
- * 1. إدخال التكلفة بالعملة الأجنبية -> احتساب التكلفة المحلية وسعر البيع آلياً
- */
-const handleForeignCostInput = (foreignVal) => {
-  if (!props.formState.units || props.formState.units.length === 0) return
-  minPriceOverride.value = null
-
-  const fCost = foreignVal !== null && foreignVal !== undefined ? Number(foreignVal) : 0
-  const rate = activeExchangeRate.value
-  const localCost = Number((fCost * rate).toFixed(2))
-  const margin = Number(props.formState.profit_margin || 0)
-  const rule = props.formState.rounding_rule || 'none'
-  const rawPrice = localCost * (1 + margin / 100)
-  const basePrice = applyRounding(rawPrice, rule)
-
-  let clonedUnits = JSON.parse(JSON.stringify(props.formState.units))
-  clonedUnits[0].foreign_cost = fCost
-  clonedUnits[0].cost = localCost
-  clonedUnits[0].price = basePrice
-  clonedUnits[0].prices = updatePricesArray(clonedUnits[0].prices, basePrice, rule)
-
-  for (let i = 1; i < clonedUnits.length; i++) {
-    const factor = Number(clonedUnits[i].conversion_factor || 1)
-    const unitForeign = Number((fCost * factor).toFixed(4))
-    const unitCost = Number((localCost * factor).toFixed(2))
-    const unitPrice = applyRounding(basePrice * factor, rule)
-
-    clonedUnits[i].foreign_cost = unitForeign
-    clonedUnits[i].cost = unitCost
-    clonedUnits[i].price = unitPrice
-    clonedUnits[i].prices = updatePricesArray(clonedUnits[i].prices, unitPrice, rule)
-  }
-
-  emit('update:formState', {
-    ...props.formState,
-    units: clonedUnits,
-  })
-}
-
-/**
- * 2. إدخال التكلفة المحلية -> احتساب التكلفة الأجنبية وسعر البيع آلياً
- */
-const handleLocalCostInput = (localVal) => {
-  if (!props.formState.units || props.formState.units.length === 0) return
-  minPriceOverride.value = null
-
-  const lCost = localVal !== null && localVal !== undefined ? Number(localVal) : 0
-  const rate = activeExchangeRate.value
-  const fCost = isForeignCurrency.value && rate > 0 ? Number((lCost / rate).toFixed(4)) : null
-  const margin = Number(props.formState.profit_margin || 0)
-  const rule = props.formState.rounding_rule || 'none'
-  const rawPrice = lCost * (1 + margin / 100)
-  const basePrice = applyRounding(rawPrice, rule)
-
-  let clonedUnits = JSON.parse(JSON.stringify(props.formState.units))
-  clonedUnits[0].cost = lCost
-  clonedUnits[0].foreign_cost = fCost
-  clonedUnits[0].price = basePrice
-  clonedUnits[0].prices = updatePricesArray(clonedUnits[0].prices, basePrice, rule)
-
-  for (let i = 1; i < clonedUnits.length; i++) {
-    const factor = Number(clonedUnits[i].conversion_factor || 1)
-    const unitCost = Number((lCost * factor).toFixed(2))
-    const unitForeign = fCost !== null ? Number((fCost * factor).toFixed(4)) : null
-    const unitPrice = applyRounding(basePrice * factor, rule)
-
-    clonedUnits[i].cost = unitCost
-    clonedUnits[i].foreign_cost = unitForeign
-    clonedUnits[i].price = unitPrice
-    clonedUnits[i].prices = updatePricesArray(clonedUnits[i].prices, unitPrice, rule)
-  }
-
-  emit('update:formState', {
-    ...props.formState,
-    units: clonedUnits,
-  })
-}
-
-/**
- * 3. تحديث هامش الربح -> إعادة احتساب أسعار البيع
- */
-const updateProfitMargin = (marginVal) => {
+const handlePricingChange = () => {
   emit('clear-error', 'profit_margin')
-  const margin = Number(marginVal || 0)
-  const rule = props.formState.rounding_rule || 'none'
-
-  let clonedUnits = JSON.parse(JSON.stringify(props.formState.units || []))
-  if (clonedUnits.length > 0) {
-    const baseCost = Number(clonedUnits[0].cost || 0)
-    const rawPrice = baseCost * (1 + margin / 100)
-    const basePrice = applyRounding(rawPrice, rule)
-
-    clonedUnits[0].price = basePrice
-    clonedUnits[0].prices = updatePricesArray(clonedUnits[0].prices, basePrice, rule)
-
-    for (let i = 1; i < clonedUnits.length; i++) {
-      const factor = Number(clonedUnits[i].conversion_factor || 1)
-      const unitPrice = applyRounding(basePrice * factor, rule)
-      clonedUnits[i].price = unitPrice
-      clonedUnits[i].prices = updatePricesArray(clonedUnits[i].prices, unitPrice, rule)
-    }
-  }
-
-  emit('update:formState', {
-    ...props.formState,
-    profit_margin: margin,
-    units: clonedUnits,
-  })
+  props.pricing.writeBack()
 }
+
+// الحد الأدنى المكتوب كمبلغ يُعاد حسابه من نسبته إذا تغيرت التكلفة
+watch(baseUnitCost, () => {
+  minPriceOverride.value = null
+})
 
 /**
- * 4. تعديل سعر بيع الجمهور المباشر -> احتساب هامش الربح تلقائياً
+ * إدارة الحد الأدنى التبادلي (أقل هامش % ⇄ أقل سعر بيع)
  */
-const handleDirectPriceInput = (priceVal) => {
-  if (!props.formState.units || props.formState.units.length === 0) return
-
-  const pVal = priceVal !== null && priceVal !== undefined ? Number(priceVal) : 0
-  const rule = props.formState.rounding_rule || 'none'
-  const currentCost = Number(props.formState.units[0].cost || 0)
-
-  let calculatedMargin = Number(props.formState.profit_margin || 0)
-  if (currentCost > 0) {
-    calculatedMargin = Number((((pVal - currentCost) / currentCost) * 100).toFixed(2))
-  }
-
-  let clonedUnits = JSON.parse(JSON.stringify(props.formState.units))
-  clonedUnits[0].price = pVal
-  clonedUnits[0].prices = updatePricesArray(clonedUnits[0].prices, pVal, rule)
-
-  for (let i = 1; i < clonedUnits.length; i++) {
-    const factor = Number(clonedUnits[i].conversion_factor || 1)
-    const unitPrice = applyRounding(pVal * factor, rule)
-    clonedUnits[i].price = unitPrice
-    clonedUnits[i].prices = updatePricesArray(clonedUnits[i].prices, unitPrice, rule)
-  }
-
-  emit('update:formState', {
-    ...props.formState,
-    profit_margin: calculatedMargin,
-    units: clonedUnits,
-  })
-}
-
-/**
- * 4.5. إدارة قاعدة التقريب السعري والحد الأدنى التبادلي (أقل هامش % ⇄ أقل سعر بيع)
- */
-const handleRoundingRuleChange = (ruleValue) => {
-  emit('clear-error', 'rounding_rule')
-
-  const rule = ruleValue || 'none'
-  const margin = Number(props.formState.profit_margin || 0)
-
-  let clonedUnits = JSON.parse(JSON.stringify(props.formState.units || []))
-
-  if (clonedUnits.length > 0) {
-    const baseCost = Number(clonedUnits[0].cost || 0)
-    const rawBasePrice = baseCost * (1 + margin / 100)
-    const basePrice = applyRounding(rawBasePrice, rule)
-
-    clonedUnits[0].price = basePrice
-    clonedUnits[0].prices = updatePricesArray(clonedUnits[0].prices, basePrice, rule)
-
-    for (let i = 1; i < clonedUnits.length; i++) {
-      const factor = Number(clonedUnits[i].conversion_factor || 1)
-      const unitPrice = applyRounding(basePrice * factor, rule)
-      clonedUnits[i].price = unitPrice
-      clonedUnits[i].prices = updatePricesArray(clonedUnits[i].prices, unitPrice, rule)
-    }
-  }
-
-  emit('update:formState', {
-    ...props.formState,
-    rounding_rule: rule,
-    units: clonedUnits,
-  })
-}
-
 const handleMinMarginInput = (val) => {
   emit('clear-error', 'min_margin_percentage')
   minPriceOverride.value = null
@@ -1017,46 +703,11 @@ const matchMinPriceToSellingPrice = () => {
 }
 
 /**
- * 5. ضبط سعر الصرف المخصص للصنف (يبقى ثابتاً في الذاكرة لتسهيل إدخال الأصناف التالية)
- */
-const handleRateAdjustment = (newRate) => {
-  const rate = Number(newRate > 0 ? newRate : 1)
-  customExchangeRate.value = rate
-
-  if (baseUnitForeignCost.value > 0) {
-    handleForeignCostInput(baseUnitForeignCost.value)
-  }
-}
-
-/**
- * 6. تغيير العملة المرجعية
+ * تغيير العملة المرجعية
  */
 const handleCurrencyChange = (currId) => {
   emit('clear-error', 'purchase_currency_id')
-  customExchangeRate.value = null
-
-  const newCurr = currencyStore.currencies.find((c) => c.id === currId)
-  const rate = Number(
-    newCurr?.latest_exchange_rate?.rate ||
-      newCurr?.latestExchangeRate?.rate ||
-      newCurr?.exchange_rate ||
-      newCurr?.rate ||
-      1,
-  )
-
-  let clonedUnits = JSON.parse(JSON.stringify(props.formState.units || []))
-  if (clonedUnits.length > 0) {
-    for (let unit of clonedUnits) {
-      unit.foreign_cost =
-        currId && rate > 0 ? Number((Number(unit.cost || 0) / rate).toFixed(4)) : null
-    }
-  }
-
-  emit('update:formState', {
-    ...props.formState,
-    purchase_currency_id: currId,
-    units: clonedUnits,
-  })
+  props.pricing.setCurrency(currId)
 }
 
 /**
@@ -1093,6 +744,7 @@ const handleBaseUnitChange = (unitId) => {
     base_unit_id: unitId,
     units: updatedUnits,
   })
+  props.pricing.reset()
 }
 
 /**

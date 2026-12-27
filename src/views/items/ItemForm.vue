@@ -152,6 +152,7 @@
       <div v-show="activeTab === 'general'">
         <ItemBaseInfo
           :form-state="form"
+          :pricing="pricing"
           @update:form-state="handleFormStateUpdate"
           @clear-error="clearBackendError"
         />
@@ -170,6 +171,8 @@
       <div v-show="activeTab === 'units'">
         <ItemUnitsSplitLayout
           :form-state="form"
+          :pricing="pricing"
+          @open-pricing="activeTab = 'general'"
           @update:form-state="handleFormStateUpdate"
           @clear-error="clearBackendError"
         />
@@ -225,6 +228,7 @@ import ItemBaseInfo from './components/ItemBaseInfo.vue'
 import ItemPriceListsTab from './components/ItemPriceListsTab.vue'
 import ItemUnitsSplitLayout from './components/ItemUnitsSplitLayout.vue'
 import ItemComponentsSection from './components/ItemComponentsSection.vue'
+import { useItemFormPricing } from '@/composables/useItemFormPricing'
 import { isUnpricedCategory, withMissingCategories } from '@/utils/priceCategories'
 
 const route = useRoute()
@@ -305,6 +309,7 @@ const getInitialFormState = () => ({
 })
 
 const form = reactive(getInitialFormState())
+const pricing = useItemFormPricing(form)
 
 onMounted(async () => {
   itemStore.validationErrors = null
@@ -379,6 +384,7 @@ onMounted(async () => {
           ),
         }
       })
+      pricing.reset()
     }
   }
 })
@@ -470,6 +476,7 @@ const resetForm = () => {
   }
 
   Object.assign(form, freshState)
+  pricing.reset()
   itemStore.validationErrors = null
   activeTab.value = 'general'
   isReadyForNextItem.value = true
