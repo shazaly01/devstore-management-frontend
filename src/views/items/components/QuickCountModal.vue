@@ -176,12 +176,23 @@
           >
             <div class="col-span-4 sm:col-span-4">
               <div class="text-xs font-black text-text-primary">{{ row.unit_name }}</div>
-              <div class="text-[10px] text-text-muted font-mono">
-                المعامل: {{ row.conversion_factor }}
+              <div
+                v-if="row.conversion_factor !== 1"
+                class="text-[10px] font-mono"
+                :class="Number(row.quantity) > 0 ? 'text-primary font-bold' : 'text-text-muted'"
+              >
+                <template v-if="Number(row.quantity) > 0">
+                  {{ formatQty(row.quantity) }} × {{ formatQty(row.conversion_factor) }} =
+                  {{ formatQty(Number(row.quantity) * row.conversion_factor) }}
+                  {{ item.base_unit_name }}
+                </template>
+                <template v-else>
+                  = {{ formatQty(row.conversion_factor) }} {{ item.base_unit_name }}
+                </template>
               </div>
             </div>
 
-            <div :class="mode === 'opening_stock' ? 'col-span-4' : 'col-span-8'">
+            <div class="col-span-8">
               <label class="block text-[10px] font-bold text-text-muted mb-1">
                 {{ mode === 'opening_stock' ? 'الكمية' : 'الكمية الفعلية' }}
               </label>
@@ -192,35 +203,50 @@
                 step="any"
                 min="0"
                 placeholder="0"
-                @keydown="handleKeydown"
+                @keydown="handleStandardKeydown($event, idx)"
                 class="w-full h-10 px-3 rounded-lg bg-surface-card border border-surface-border text-text-primary font-mono font-bold text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
               />
             </div>
+          </div>
 
-            <div v-if="mode === 'opening_stock'" class="col-span-4">
-              <label class="block text-[10px] font-bold text-text-muted mb-1">
-                تكلفة الوحدة
-                <span
-                  v-if="Number(row.quantity) > 0 && Number(row.unit_cost) <= 0"
-                  class="text-warning"
-                >
-                  (تنبيه: صفر!)
-                </span>
+          <!-- تكلفة واحدة للصنف بأكبر وحدة، وتُشتق منها تكلفة بقية الوحدات بمعامل التحويل -->
+          <div
+            v-if="mode === 'opening_stock' && costUnit"
+            class="grid grid-cols-12 gap-2.5 items-center p-3 rounded-xl border"
+            :class="
+              isCostMissing
+                ? 'bg-warning/10 border-warning/40'
+                : 'bg-surface-ground border-surface-border'
+            "
+          >
+            <div class="col-span-4">
+              <label for="quick-count-cost" class="block text-xs font-black text-text-primary">
+                سعر شراء 1 {{ costUnit.unit_name }}
               </label>
-              <input
-                v-model="row.unit_cost"
-                type="number"
-                step="any"
-                min="0"
-                placeholder="0.00"
+              <div
+                v-for="hint in derivedCostHints"
+                :key="hint.key"
+                class="text-[10px] text-text-muted font-mono"
+              >
+                {{ hint.unit_name }} = {{ formatQty(hint.cost) }}
+              </div>
+            </div>
+            <div class="col-span-8">
+              <AppCurrencyInput
+                id="quick-count-cost"
+                ref="costInputRef"
+                v-model="costInput"
+                show-symbol
                 @keydown="handleKeydown"
-                class="w-full h-10 px-3 rounded-lg bg-surface-card border text-text-primary font-mono font-bold text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25"
-                :class="
-                  Number(row.quantity) > 0 && Number(row.unit_cost) <= 0
-                    ? 'border-warning'
-                    : 'border-surface-border'
-                "
+                :input-class="`!h-10 !rounded-lg !bg-surface-card focus:!border-primary ${isCostMissing ? '!border-warning' : '!border-surface-border'}`"
               />
+              <p v-if="isCostMissing" class="text-[10px] font-bold text-warning mt-1">
+                التكلفة صفر؛ أدخل تكلفة {{ costUnit.unit_name }} حتى تظهر قيمة البضاعة والأرباح صحيحة.
+              </p>
+              <p v-else-if="isCostDifferentFromCard" class="text-[10px] font-bold text-warning mt-1">
+                تختلف عن تكلفة كرت الصنف ({{ formatQty(cardCost) }})؛ عدّل الكرت أيضاً حتى يتطابق القيد
+                مع تقرير المخزون.
+              </p>
             </div>
           </div>
         </div>
@@ -372,14 +398,11 @@
                 :class="!row.item_batch_id ? 'col-span-4 sm:col-span-2' : 'col-span-4'"
               >
                 <label class="block text-[10px] font-bold text-text-muted mb-1">التكلفة</label>
-                <input
+                <AppCurrencyInput
+                  :id="`quick-count-batch-cost-${row._key}`"
                   v-model="row.unit_cost"
-                  type="number"
-                  step="any"
-                  min="0"
-                  placeholder="0.00"
                   @keydown="handleKeydown"
-                  class="w-full h-9 px-2.5 rounded-lg bg-surface-card border border-surface-border text-text-primary font-mono font-bold text-xs focus:outline-none focus:border-primary"
+                  input-class="!h-9 !px-2.5 !rounded-lg !text-xs !bg-surface-card !border-surface-border focus:!border-primary"
                 />
               </div>
             </div>
@@ -391,7 +414,10 @@
           class="p-3 rounded-xl bg-surface-ground border border-surface-border flex flex-wrap items-center justify-between gap-2 text-xs"
         >
           <div>
-            <span class="text-text-muted">الإجمالي بالوحدة الصغرى:</span>
+            <span class="text-text-muted">الإجمالي:</span>
+            <span v-if="enteredBreakdownLabel" class="font-bold text-text-secondary mr-1">
+              {{ enteredBreakdownLabel }} =
+            </span>
             <span class="font-mono font-black text-text-primary mr-1">
               {{ formatQty(totalEnteredBaseQty) }} {{ item.base_unit_name }}
             </span>
@@ -438,7 +464,11 @@
           <kbd class="px-1.5 py-0.5 rounded bg-surface-section border border-surface-border font-mono">
             Enter
           </kbd>
-          حفظ وإغلاق
+          {{
+            !usesBatchTracking && standardRows.length > 1
+              ? 'الخانة التالية، والأخيرة تحفظ'
+              : 'حفظ وإغلاق'
+          }}
           <span class="mx-1.5">•</span>
           <kbd class="px-1.5 py-0.5 rounded bg-surface-section border border-surface-border font-mono">
             Ctrl+Enter
@@ -478,8 +508,9 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import AppCurrencyInput from '@/components/ui/AppCurrencyInput.vue'
 import { formatCurrency } from '@/utils/formatters'
-import { getAllowedUnitsForStore } from '@/utils/storeUnits'
+import { getAllowedUnitsForStore, isExactWholesaleMultiple } from '@/utils/storeUnits'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -500,6 +531,12 @@ const entryMode = ref('replace')
 const standardRows = ref([])
 const batchRows = ref([])
 const localError = ref('')
+const costInput = ref('')
+const costInputRef = ref(null)
+const QTY_EPSILON = 0.0001
+const MAX_COUNT_QTY = 9999999
+const BARCODE_IN_QTY_ERROR =
+  'الرقم المدخل في خانة الكمية طويل جداً ويبدو أنه باركود. احفظ الصنف الحالي أولاً ثم امسح الصنف التالي.'
 const standardInputRefs = new Map()
 const batchInputRefs = new Map()
 let batchKeyCounter = 0
@@ -538,6 +575,85 @@ const baseUnit = computed(() => {
     [...units].sort((a, b) => Number(a.conversion_factor) - Number(b.conversion_factor))[0] ||
     units[0]
   )
+})
+
+const toFactor = (unit) => {
+  const factor = Number(unit?.conversion_factor)
+  return factor > 0 ? factor : 1
+}
+
+const getUnitFactor = (unitId) => {
+  const unit = (props.item?.units || []).find((u) => Number(u.id) === Number(unitId))
+  return Number(unit?.conversion_factor || 1)
+}
+
+const roundTo = (val, decimals) => Number(Number(val || 0).toFixed(decimals))
+
+// العدّ الطبيعي يبدأ من الوحدة الأكبر (كرتونة) ثم الأصغر فالأصغر
+const countingUnits = computed(() =>
+  [...(effectiveUnits.value || [])].sort((a, b) => toFactor(b) - toFactor(a)),
+)
+
+const costUnit = computed(() => standardRows.value[0] || null)
+
+// تكلفة الوحدة الصغرى من كرت الصنف، وهي المرجع الفعلي لتقرير المخزون وتكلفة المبيعات
+const cardBaseCost = computed(() => {
+  const units = props.item?.units || []
+  const base = units.find((u) => Number(u.unit_id) === Number(props.item?.base_unit_id))
+  if (Number(base?.cost) > 0) return Number(base.cost) / toFactor(base)
+  const priced = [...units]
+    .sort((a, b) => toFactor(b) - toFactor(a))
+    .find((u) => Number(u.cost) > 0)
+  return priced ? Number(priced.cost) / toFactor(priced) : 0
+})
+
+const cardCost = computed(() =>
+  costUnit.value ? roundTo(cardBaseCost.value * costUnit.value.conversion_factor, 2) : 0,
+)
+
+const enteredBaseCost = computed(() => {
+  const cost = Number(costInput.value)
+  if (!costUnit.value || !Number.isFinite(cost) || cost <= 0) return 0
+  return cost / costUnit.value.conversion_factor
+})
+
+const getRowCost = (row) => roundTo(enteredBaseCost.value * row.conversion_factor, 2)
+
+const hasEnteredQty = computed(() => standardRows.value.some((r) => Number(r.quantity) > 0))
+
+const isCostMissing = computed(() => hasEnteredQty.value && enteredBaseCost.value <= 0)
+
+const isCostDifferentFromCard = computed(
+  () =>
+    cardCost.value > 0 &&
+    enteredBaseCost.value > 0 &&
+    Math.abs(Number(costInput.value) - cardCost.value) > 0.01,
+)
+
+const derivedCostHints = computed(() => {
+  if (enteredBaseCost.value <= 0) return []
+  const hints = standardRows.value.slice(1).map((r) => ({
+    key: r.item_unit_id,
+    unit_name: r.unit_name,
+    cost: getRowCost(r),
+  }))
+  // الوحدة الصغرى لا تظهر ضمن خانات مخزن الجملة، فتُعرض تكلفتها للمراجعة فقط
+  if (!standardRows.value.some((r) => r.conversion_factor === 1)) {
+    hints.push({
+      key: 'base',
+      unit_name: props.item?.base_unit_name || '',
+      cost: enteredBaseCost.value,
+    })
+  }
+  return hints
+})
+
+const enteredBreakdownLabel = computed(() => {
+  if (usesBatchTracking.value || standardRows.value.length < 2) return ''
+  return standardRows.value
+    .filter((r) => Number(r.quantity) > 0)
+    .map((r) => `${formatQty(r.quantity)} ${r.unit_name}`)
+    .join(' + ')
 })
 
 const existingSummaryLabel = computed(() => {
@@ -590,6 +706,65 @@ const normalizeExpiryField = (row) => {
   }
 }
 
+// توزيع كمية بالوحدة الصغرى على خانات الوحدات من الأكبر للأصغر
+const splitBaseQty = (baseQty, units) => {
+  const result = new Map()
+  if (units.length === 0) return result
+  if (baseQty <= QTY_EPSILON) {
+    result.set(Number(units[0].id), 0)
+    return result
+  }
+
+  const smallest = units[units.length - 1]
+  let remaining = baseQty
+  for (const unit of units.slice(0, -1)) {
+    const factor = toFactor(unit)
+    const whole = Math.floor((remaining + QTY_EPSILON) / factor)
+    if (whole > 0) {
+      result.set(Number(unit.id), whole)
+      remaining = Math.max(0, roundTo(remaining - whole * factor, 4))
+    }
+  }
+
+  if (remaining > QTY_EPSILON) {
+    const smallestFactor = toFactor(smallest)
+    // وحدات غير متداخلة: الكمية مضاعف تام لأصغر وحدة لكن الباقي بعد الأكبر ليس كذلك
+    if (
+      !isExactWholesaleMultiple(remaining, smallestFactor) &&
+      isExactWholesaleMultiple(baseQty, smallestFactor)
+    ) {
+      return new Map([[Number(smallest.id), roundTo(baseQty / smallestFactor, 4)]])
+    }
+    result.set(Number(smallest.id), roundTo(remaining / smallestFactor, 4))
+  }
+  return result
+}
+
+// استرجاع الكمية بالوحدة الصغرى من سطر محفوظ مع إزالة أثر التقريب لأربع خانات عشرية
+const getLineBaseQty = (line) => {
+  const factor = getUnitFactor(line.item_unit_id)
+  const raw = Number(line.physical_quantity || 0) * factor
+  const nearest = Math.round(raw)
+  return Math.abs(raw - nearest) <= factor * 0.00005 + 0.000001 ? nearest : roundTo(raw, 4)
+}
+
+// تكلفة أكبر وحدة: من المسودة إن سبق إدخالها، وإلا من كرت الصنف
+const resolveInitialCost = (costFactor) => {
+  const fromCard = roundTo(cardBaseCost.value * costFactor, 2)
+  if (props.mode !== 'opening_stock') return fromCard
+
+  const savedLine = [...props.existingLines]
+    .filter((l) => Number(l.unit_cost) > 0)
+    .sort((a, b) => getUnitFactor(b.item_unit_id) - getUnitFactor(a.item_unit_id))[0]
+  if (!savedLine) return fromCard
+
+  const savedFactor = getUnitFactor(savedLine.item_unit_id)
+  const savedCost = Number(savedLine.unit_cost)
+  // تكلفة محفوظة مطابقة للكرت بعد التقريب تُعرض بقيمة الكرت الدقيقة
+  if (Math.abs(savedCost - roundTo(cardBaseCost.value * savedFactor, 2)) < 0.005) return fromCard
+  return roundTo((savedCost / savedFactor) * costFactor, 2)
+}
+
 const buildRows = () => {
   localError.value = ''
   standardInputRefs.clear()
@@ -597,27 +772,29 @@ const buildRows = () => {
   const units = effectiveUnits.value || []
 
   if (!usesBatchTracking.value) {
-    standardRows.value = units.map((u) => {
-      let prefillQty = ''
-      let prefillCost = Number(u.cost || 0)
+    const orderedUnits = countingUnits.value
+    const canPrefill = entryMode.value === 'replace' && props.existingLines.length > 0
+    let prefillQtys = new Map()
 
-      if (entryMode.value === 'replace' && props.existingLines.length > 0) {
-        const match = props.existingLines.find((l) => Number(l.item_unit_id) === Number(u.id))
-        if (match) {
-          prefillQty =
-            props.mode === 'opening_stock' ? Number(match.quantity) : Number(match.physical_quantity)
-          prefillCost = Number(match.unit_cost ?? u.cost ?? 0)
-        }
-      }
+    if (canPrefill && props.mode === 'opening_stock') {
+      prefillQtys = new Map(
+        props.existingLines.map((l) => [Number(l.item_unit_id), Number(l.quantity || 0)]),
+      )
+    } else if (canPrefill) {
+      const savedBaseQty = props.existingLines.reduce((sum, l) => sum + getLineBaseQty(l), 0)
+      prefillQtys = splitBaseQty(savedBaseQty, orderedUnits)
+    }
 
-      return {
-        item_unit_id: u.id,
-        unit_name: u.unit_name,
-        conversion_factor: Number(u.conversion_factor || 1),
-        quantity: prefillQty,
-        unit_cost: prefillCost,
-      }
-    })
+    standardRows.value = orderedUnits.map((u) => ({
+      item_unit_id: u.id,
+      unit_name: u.unit_name,
+      conversion_factor: toFactor(u),
+      quantity: prefillQtys.get(Number(u.id)) ?? '',
+      unit_cost: Number(u.cost || 0),
+    }))
+
+    const initialCost = resolveInitialCost(toFactor(orderedUnits[0]))
+    costInput.value = initialCost > 0 ? initialCost : ''
   } else {
     const rows = []
     const defaultUnitId = Number(props.preferredUnitId || baseUnit.value?.id || units[0]?.id || 0)
@@ -767,22 +944,33 @@ const matchBatchRow = (row) => {
 }
 
 const matchBookQtyStandard = () => {
+  localError.value = ''
   const stockBase = Number(props.item?.current_stock || 0)
-  const bId = baseUnit.value?.id
+  if (stockBase < -QTY_EPSILON) {
+    localError.value = 'الرصيد الدفتري سالب ولا يمكن مطابقته؛ أدخل الكمية الفعلية الموجودة.'
+    return
+  }
+
+  const units = countingUnits.value
+  if (
+    isWholesaleItem.value &&
+    !isExactWholesaleMultiple(stockBase, toFactor(units[units.length - 1]))
+  ) {
+    localError.value = `الرصيد الدفتري (${displayStockLabel.value}) فيه كسر لا يقبله مخزن الجملة؛ أدخل الكمية الفعلية يدوياً.`
+    return
+  }
+
+  const matched = splitBaseQty(stockBase, units)
   standardRows.value.forEach((r) => {
-    r.quantity = Number(r.item_unit_id) === Number(bId) ? formatQty(stockBase) : 0
+    r.quantity = matched.get(Number(r.item_unit_id)) ?? ''
   })
 }
 
 const zeroAllStandard = () => {
+  localError.value = ''
   standardRows.value.forEach((r, idx) => {
     r.quantity = idx === 0 ? 0 : ''
   })
-}
-
-const getUnitFactor = (unitId) => {
-  const unit = (props.item?.units || []).find((u) => Number(u.id) === Number(unitId))
-  return Number(unit?.conversion_factor || 1)
 }
 
 const totalEnteredBaseQty = computed(() => {
@@ -802,8 +990,7 @@ const totalOpeningValue = computed(() => {
   if (!usesBatchTracking.value) {
     return standardRows.value.reduce((sum, r) => {
       const q = Number(r.quantity)
-      const c = Number(r.unit_cost)
-      return sum + (Number.isFinite(q) && q > 0 && Number.isFinite(c) ? q * c : 0)
+      return sum + (Number.isFinite(q) && q > 0 ? q * getRowCost(r) : 0)
     }, 0)
   }
   return batchRows.value.reduce((sum, r) => {
@@ -816,6 +1003,39 @@ const totalOpeningValue = computed(() => {
 const previewDiff = computed(() => {
   return totalEnteredBaseQty.value - Number(props.item?.current_stock || 0)
 })
+
+const focusField = (el) => {
+  el?.focus()
+  el?.select()
+}
+
+// Enter ينقل بين خانات الكميات، والأخيرة تحفظ؛ و Ctrl+Enter يحفظ وينتقل للصنف التالي من أي خانة
+const handleStandardKeydown = (e, idx) => {
+  if (e.key !== 'Enter') return
+  e.preventDefault()
+  localError.value = ''
+
+  const row = standardRows.value[idx]
+  if (/^\d{8,}$/.test(String(e.target.value || ''))) {
+    row.quantity = ''
+    localError.value = BARCODE_IN_QTY_ERROR
+    return
+  }
+
+  const saveAndNext = e.ctrlKey || e.metaKey
+  const nextRow = standardRows.value[idx + 1]
+  if (!saveAndNext && nextRow) {
+    focusField(standardInputRefs.get(Number(nextRow.item_unit_id)))
+    return
+  }
+
+  if (props.mode === 'opening_stock' && isCostMissing.value) {
+    focusField(costInputRef.value)
+    return
+  }
+
+  submit(saveAndNext)
+}
 
 const handleKeydown = (e) => {
   if (e.key === 'Enter') {
@@ -833,8 +1053,15 @@ const closeModal = () => {
 }
 
 const submit = (goNext = false) => {
+  if (props.saving) return
   localError.value = ''
   const lines = []
+
+  const activeRows = usesBatchTracking.value ? batchRows.value : standardRows.value
+  if (activeRows.some((r) => Number(r.quantity) > MAX_COUNT_QTY)) {
+    localError.value = BARCODE_IN_QTY_ERROR
+    return
+  }
 
   if (!usesBatchTracking.value) {
     for (const r of standardRows.value) {
@@ -851,7 +1078,7 @@ const submit = (goNext = false) => {
       }
       if (props.mode === 'opening_stock') {
         line.quantity = qty
-        line.unit_cost = Math.max(0, Number(r.unit_cost || 0))
+        line.unit_cost = getRowCost(r)
       } else {
         line.physical_quantity = qty
         line.unit_cost = Math.max(0, Number(r.unit_cost || 0))
@@ -860,20 +1087,12 @@ const submit = (goNext = false) => {
     }
 
     if (lines.length === 0) {
-      if (props.mode === 'stock_adjustment') {
-        // السماح بتأكيد الصفر الصريح في التسوية الجردية
-        const fallback = baseUnit.value || props.item?.units?.[0]
-        if (fallback) {
-          lines.push({
-            item_unit_id: Number(fallback.id),
-            physical_quantity: 0,
-            unit_cost: Number(fallback.cost || 0),
-          })
-        }
-      } else {
-        localError.value = 'يرجى إدخال كمية أكبر من الصفر لوحدة واحدة على الأقل.'
-        return
-      }
+      // الصفر في التسوية الجردية يُقبل فقط إذا كُتب صراحة أو بزر التصفير
+      localError.value =
+        props.mode === 'stock_adjustment'
+          ? 'أدخل الكمية الفعلية، أو اضغط "تصفير (0)" إذا كان الصنف غير موجود في المخزن.'
+          : 'يرجى إدخال كمية أكبر من الصفر لوحدة واحدة على الأقل.'
+      return
     }
   } else {
     for (const r of batchRows.value) {

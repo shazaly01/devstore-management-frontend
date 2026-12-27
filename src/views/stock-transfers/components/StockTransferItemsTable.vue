@@ -306,6 +306,7 @@ import {
   getWholesaleUnit,
   isExactWholesaleMultiple,
   resolveStoreById,
+  storePrefersLargestUnit,
 } from '@/utils/storeUnits'
 
 const props = defineProps({
@@ -338,14 +339,21 @@ const toast = useToast()
 const storeStore = useStoreStore()
 const lookupStore = useLookupStore()
 
-const isFromStoreWholesale = computed(() => {
-  const fromStore =
+const fromStore = computed(
+  () =>
     resolveStoreById(storeStore.stores, props.form?.from_store_id) ||
     resolveStoreById(lookupStore.stores, props.form?.from_store_id) ||
-    resolveStoreById(lookupStore.transferSourceStores, props.form?.from_store_id)
-  if (fromStore) return Boolean(fromStore.wholesale_only)
+    resolveStoreById(lookupStore.transferSourceStores, props.form?.from_store_id),
+)
+
+const isFromStoreWholesale = computed(() => {
+  if (fromStore.value) return Boolean(fromStore.value.wholesale_only)
   return Boolean(props.catalogItems?.[0]?.store_wholesale_only)
 })
+
+const prefersLargestUnit = computed(() =>
+  storePrefersLargestUnit(fromStore.value, props.catalogItems?.[0]),
+)
 
 const isToStoreWholesale = computed(() => {
   const toStore =
@@ -356,8 +364,8 @@ const isToStoreWholesale = computed(() => {
 })
 
 const formatStockBadge = (product) => {
-  if (!isFromStoreWholesale.value) return formatSmart(product.current_stock)
-  return getDisplayStockInfo(product, true, 'current_stock').label
+  if (!prefersLargestUnit.value) return formatSmart(product.current_stock)
+  return getDisplayStockInfo(product, isFromStoreWholesale.value, 'current_stock').label
 }
 
 const isRowDestinationFractional = (row) => {
@@ -530,7 +538,8 @@ const selectProduct = (product, index, qty = 1) => {
     return
   }
 
-  const defaultUnitId = getDefaultUnitForStore(product, isFromStoreWholesale.value)?.id || ''
+  const defaultUnitId =
+    getDefaultUnitForStore(product, isFromStoreWholesale.value, prefersLargestUnit.value)?.id || ''
   const itemUsesBatches = props.isBatchesEnabled && product.uses_batch_tracking
 
   // دمج تلقائي عند تكرار نفس الصنف والوحدة للأصناف بدون باتشات

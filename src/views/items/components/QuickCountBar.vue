@@ -125,7 +125,8 @@
           type="button"
           size="sm"
           :variant="mode === 'opening_stock' ? 'primary' : 'primary'"
-          :disabled="loadingDraft"
+          :disabled="loadingDraft || countedItemsCount === 0"
+          :title="countedItemsCount === 0 ? 'احفظ صنفاً واحداً على الأقل أولاً' : ''"
           @click="$emit('open-review')"
         >
           مراجعة واعتماد ({{ countedItemsCount }})

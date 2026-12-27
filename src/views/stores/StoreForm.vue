@@ -57,6 +57,28 @@
           </span>
         </div>
       </label>
+
+      <!-- مخازن الجملة تعمل بأكبر وحدة تلقائياً، فلا داعي لعرض الخيار معها -->
+      <label
+        v-if="!form.wholesale_only"
+        for="store-default-largest-unit"
+        class="flex items-start gap-3 p-3.5 rounded-xl border border-surface-border bg-surface-ground/40 hover:border-primary/40 transition-colors cursor-pointer select-none"
+      >
+        <input
+          id="store-default-largest-unit"
+          type="checkbox"
+          v-model="form.default_to_largest_unit"
+          class="mt-0.5 h-4 w-4 rounded border-surface-border text-primary focus:ring-primary cursor-pointer"
+        />
+        <div class="space-y-0.5">
+          <span class="block text-xs font-black text-text-primary">
+            الوحدة الافتراضية هي الأكبر (مثل الكرتونة)
+          </span>
+          <span class="block text-[11px] text-text-muted leading-relaxed">
+            عند اختيار صنف في الشراء أو التحويل أو البيع أو الجرد تُختار أكبر وحدة تلقائياً، وتبقى بقية الوحدات متاحة بما فيها الحبة. مناسب للمخزن الرئيسي.
+          </span>
+        </div>
+      </label>
     </div>
 
     <div class="mt-8 flex justify-end space-x-3 space-x-reverse">
@@ -105,6 +127,7 @@ const createFreshForm = () => ({
   location: '',
   cost_center_id: null,
   wholesale_only: false,
+  default_to_largest_unit: false,
 })
 
 const form = ref(createFreshForm())
@@ -135,6 +158,7 @@ watch(
         location: newData.location || '',
         cost_center_id: newData.cost_center_id ?? null,
         wholesale_only: Boolean(newData.wholesale_only),
+        default_to_largest_unit: Boolean(newData.default_to_largest_unit),
       }
     } else {
       form.value = createFreshForm()

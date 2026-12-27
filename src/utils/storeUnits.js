@@ -60,19 +60,20 @@ export function getAllowedUnitsForStore(productOrUnits, isWholesale, itemType = 
   })
 }
 
-export function getDefaultUnitForStore(product, isWholesale, matchedBarcode = null) {
+// مخازن الجملة تعمل بأكبر وحدة تلقائياً، وغيرها حسب خيار المخزن. يُقرأ من بيانات الصنف عند غياب بيانات المخزن
+export function storePrefersLargestUnit(store, fallbackItem = null) {
+  if (store) return Boolean(store.wholesale_only || store.default_to_largest_unit)
+  return Boolean(fallbackItem?.store_wholesale_only || fallbackItem?.store_default_to_largest_unit)
+}
+
+// الوحدة المقترحة عند اختيار الصنف: وحدة الباركود الممسوح أولاً، ثم أكبر وحدة مسموحة في المخزن
+export function getDefaultUnitForStore(product, isWholesale, prefersLargest = isWholesale) {
   const units = Array.isArray(product?.units) ? product.units : []
   if (units.length === 0) return null
-  if (isWholesale && product?.item_type !== 'service') {
-    const allowed = getAllowedUnitsForStore(product, true)
-    const barcode = matchedBarcode ?? product?.matched_barcode
-    if (barcode) {
-      const matchedAllowed = findMatchedBarcodeUnit(allowed, barcode)
-      if (matchedAllowed) return matchedAllowed
-    }
-    return allowed[0] || units[0]
-  }
-  return units[0]
+  if (!prefersLargest || product?.item_type === 'service') return units[0]
+
+  const allowed = getAllowedUnitsForStore(product, isWholesale)
+  return findMatchedBarcodeUnit(allowed, product?.matched_barcode) || getWholesaleUnit(allowed)
 }
 
 export function findBarcodeUnitConversionNotice(product, matchedBarcode, selectedUnit, isWholesale) {

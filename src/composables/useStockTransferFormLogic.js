@@ -13,6 +13,7 @@ import {
   getDefaultUnitForStore,
   findBarcodeUnitConversionNotice,
   resolveStoreById,
+  storePrefersLargestUnit,
 } from '@/utils/storeUnits'
 
 function getLocalTodayDate() {
@@ -545,7 +546,11 @@ export function useStockTransferFormLogic() {
     const fromStoreObj = resolveStoreById(fromStores.value, form.value.from_store_id)
     const isFromWholesale = Boolean(fromStoreObj?.wholesale_only ?? product?.store_wholesale_only)
     const allowedUnits = getAllowedUnitsForStore(product, isFromWholesale)
-    const defaultUnit = getDefaultUnitForStore(product, isFromWholesale)
+    const defaultUnit = getDefaultUnitForStore(
+      product,
+      isFromWholesale,
+      storePrefersLargestUnit(fromStoreObj, product),
+    )
     const notice = findBarcodeUnitConversionNotice(
       product,
       product.matched_barcode,

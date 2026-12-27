@@ -10,6 +10,7 @@ import {
   getDefaultUnitForStore,
   findBarcodeUnitConversionNotice,
   resolveStoreById,
+  storePrefersLargestUnit,
 } from '@/utils/storeUnits'
 
 const props = defineProps({
@@ -49,6 +50,16 @@ const isWholesaleStore = computed(() => {
   return Boolean(itemStore.items?.[0]?.store_wholesale_only)
 })
 
+const prefersLargestUnit = computed(() =>
+  storePrefersLargestUnit(
+    resolveStoreById(storeStore.stores, props.form?.store_id),
+    itemStore.items?.[0],
+  ),
+)
+
+const getDefaultUnit = (product) =>
+  getDefaultUnitForStore(product, isWholesaleStore.value, prefersLargestUnit.value)
+
 const cellRefs = ref({})
 const dropdownItemRefs = ref([])
 const activeTargetInput = ref(null)
@@ -83,7 +94,7 @@ const searchableItems = computed(() => {
 
     const allBarcodes = [...new Set([...directBarcodes, ...unitBarcodes])].filter(Boolean)
 
-    const defaultUnit = getDefaultUnitForStore(item, isWholesaleStore.value)
+    const defaultUnit = getDefaultUnit(item)
 
     return {
       ...item,
@@ -304,7 +315,7 @@ const onSelectProduct = async (row, product, index, initialQty = 1, isBarcode = 
   }
 
   const allowedUnits = getAllowedUnitsForStore(product, isWholesaleStore.value)
-  const defaultUnit = getDefaultUnitForStore(product, isWholesaleStore.value)
+  const defaultUnit = getDefaultUnit(product)
   const defaultUnitId = defaultUnit?.id || ''
   const addQty = Number(initialQty) > 0 ? Number(initialQty) : 1
   const itemUsesBatch = props.isBatchesEnabled && props.resolveItemUsesBatchTracking(product)

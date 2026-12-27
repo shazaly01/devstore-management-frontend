@@ -17,6 +17,9 @@
             <AppBadge v-if="item.wholesale_only" variant="warning" size="xs" pill>
               جملة فقط
             </AppBadge>
+            <AppBadge v-else-if="item.default_to_largest_unit" variant="info" size="xs" pill>
+              الافتراضي أكبر وحدة
+            </AppBadge>
           </div>
           <div v-if="item.location" class="flex items-center gap-1 text-xs text-text-muted mt-0.5">
             <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">

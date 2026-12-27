@@ -10,6 +10,7 @@ import {
   findBarcodeUnitConversionNotice,
   getDisplayStockInfo,
   resolveStoreById,
+  storePrefersLargestUnit,
 } from '@/utils/storeUnits'
 
 const props = defineProps({
@@ -72,6 +73,20 @@ const isWholesaleStore = computed(() => {
   return Boolean(itemStore.items?.[0]?.store_wholesale_only)
 })
 
+const prefersLargestUnit = computed(() =>
+  storePrefersLargestUnit(
+    resolveStoreById(storeStore.stores, props.form?.store_id),
+    itemStore.items?.[0],
+  ),
+)
+
+const getDefaultUnit = (product) =>
+  getDefaultUnitForStore(product, isWholesaleStore.value, prefersLargestUnit.value)
+
+// الرصيد بجانب وحدة أكبر من الأساسية يُعرض باسم وحدته حتى لا يُقرأ عدد الحبات على أنه كراتين
+const formatDropdownStock = (product, field = 'current_stock') =>
+  getDisplayStockInfo(product, isWholesaleStore.value, field).label
+
 const tableWrapperRef = ref(null)
 
 // ----------------------------------------------------
@@ -104,7 +119,7 @@ const searchableItems = computed(() => {
     const expiredStock = usesBatch ? Number(item.expired_stock ?? 0) : 0
 
     const displayStock = getDisplayStockInfo(item, isWholesaleStore.value, 'current_stock')
-    const defaultUnit = getDefaultUnitForStore(item, isWholesaleStore.value)
+    const defaultUnit = getDefaultUnit(item)
 
     return {
       ...item,
@@ -802,7 +817,7 @@ const onSelectModernProduct = async (
   }
 
   const allowedUnits = getAllowedUnitsForStore(product, isWholesaleStore.value)
-  const defaultUnit = getDefaultUnitForStore(product, isWholesaleStore.value)
+  const defaultUnit = getDefaultUnit(product)
   const defaultUnitId = defaultUnit?.id || ''
   const addQty = Number(initialQty) > 0 ? Number(initialQty) : 1
   const itemUsesBatch = props.isBatchesEnabled && props.resolveItemUsesBatchTracking(product)
@@ -2015,26 +2030,30 @@ onBeforeUnmount(() => {
             <div class="flex items-center gap-3 text-[10px] text-text-muted font-mono">
               <span>كود: PRD-{{ product.id }}</span>
               <span
-                v-if="product.units?.[0]?.unit_name || product.units?.[0]?.unit?.name"
+                v-if="getDefaultUnit(product)?.unit_name || getDefaultUnit(product)?.unit?.name"
                 class="font-sans text-text-secondary"
               >
                 الوحدة:
-                {{ product.units[0].unit_name || product.units[0].unit?.name }}
+                {{ getDefaultUnit(product).unit_name || getDefaultUnit(product).unit?.name }}
               </span>
               <span class="font-sans font-bold text-info">
                 الرصيد الدفتري:
-                {{ formatSmartNumber(product.current_stock ?? product.stock ?? 0) }}
+                {{
+                  prefersLargestUnit
+                    ? formatDropdownStock(product)
+                    : formatSmartNumber(product.current_stock ?? product.stock ?? 0)
+                }}
               </span>
             </div>
           </div>
 
           <div class="flex items-center gap-3 pl-1">
             <span
-              v-if="product.units?.[0]?.cost"
+              v-if="getDefaultUnit(product)?.cost"
               class="text-xs font-mono font-bold text-primary whitespace-nowrap"
               title="تكلفة الوحدة"
             >
-              ت: {{ formatSmartNumber(product.units[0].cost) }}
+              ت: {{ formatSmartNumber(getDefaultUnit(product).cost) }}
             </span>
             <span
               class="text-[11px] font-bold px-2.5 py-1 rounded-lg transition-all whitespace-nowrap shadow-sm"

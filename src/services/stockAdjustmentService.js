@@ -28,8 +28,12 @@ export default {
     return apiClient.delete(`${resource}/${id}`)
   },
 
-  getOrCreateActiveDraft(storeId) {
-    return apiClient.post(`${resource}/active-draft`, { store_id: Number(storeId) })
+  getActiveDraft(storeId) {
+    return apiClient.get(`${resource}/active-draft`, { params: { store_id: Number(storeId) } })
+  },
+
+  saveItemToActiveDraft(storeId, payload) {
+    return apiClient.post(`${resource}/draft-items`, { ...payload, store_id: Number(storeId) })
   },
 
   upsertDraftItem(adjustmentId, payload) {

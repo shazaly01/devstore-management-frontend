@@ -11,6 +11,7 @@ import {
   getAllowedUnitsForStore,
   getDefaultUnitForStore,
   resolveStoreById,
+  storePrefersLargestUnit,
 } from '@/utils/storeUnits'
 
 const EPSILON = 0.0001
@@ -1440,8 +1441,20 @@ export function useSaleFormLogic() {
     return false
   }
 
+  // وحدة البيع السريع الافتراضية بنفس قاعدة جدول الفاتورة
+  const getQuickItemUnit = (product) => {
+    const store =
+      resolveStoreById(lookupStore.stores, form.value.store_id) ||
+      (authStore.isStoreLocked ? authStore.userStore : null)
+    return getDefaultUnitForStore(
+      product,
+      isCurrentSaleStoreWholesale(),
+      storePrefersLargestUnit(store),
+    )
+  }
+
   const getQuickItemPrice = (product) => {
-    const matchedUnit = getDefaultUnitForStore(product, isCurrentSaleStoreWholesale())
+    const matchedUnit = getQuickItemUnit(product)
     if (!matchedUnit) return 0
 
     const currentCustomer = lookupStore.customers?.find(
@@ -1503,7 +1516,7 @@ export function useSaleFormLogic() {
 
     const isWholesale = isCurrentSaleStoreWholesale()
     const allowedUnits = getAllowedUnitsForStore(product, isWholesale)
-    const defaultUnit = getDefaultUnitForStore(product, isWholesale)
+    const defaultUnit = getQuickItemUnit(product)
     const defaultUnitId = defaultUnit?.id || ''
     const itemUsesBatch = isBatchesEnabled.value && resolveItemUsesBatchTracking(product)
 
@@ -1584,7 +1597,7 @@ export function useSaleFormLogic() {
   const decrementQuickItem = (product) => {
     if (!product || form.value.invoice_type === 'return') return
 
-    const defaultUnit = getDefaultUnitForStore(product, isCurrentSaleStoreWholesale())
+    const defaultUnit = getQuickItemUnit(product)
     const defaultUnitId = defaultUnit?.id || ''
     let targetIndex = items.value.findIndex((it) => {
       if (!it.item_id) return false

@@ -107,13 +107,34 @@ export const useStockAdjustmentStore = defineStore('stockAdjustment', () => {
     }
   }
 
-  async function getOrCreateActiveDraft(storeId) {
+  // المسودة الجارية للمخزن، أو null إذا لم يبدأ العدّ بعد
+  async function fetchActiveDraft(storeId) {
     error.value = null
     try {
-      const response = await stockAdjustmentService.getOrCreateActiveDraft(storeId)
+      const response = await stockAdjustmentService.getActiveDraft(storeId)
       return response.data.data
     } catch (err) {
       error.value = err.response?.data?.message || 'فشل في فتح جلسة الجرد السريع.'
+      console.error(err)
+      throw err
+    }
+  }
+
+  // حفظ أول صنف في الجلسة: الخادم يفتح المسودة ويحفظ الصنف داخلها في عملية واحدة
+  async function saveItemToActiveDraft(storeId, payload) {
+    error.value = null
+    validationErrors.value = null
+    try {
+      const response = await stockAdjustmentService.saveItemToActiveDraft(storeId, payload)
+      return {
+        draft: response.data.data,
+        message: response.data.message,
+      }
+    } catch (err) {
+      if (err.response?.status === 422) {
+        validationErrors.value = err.response.data.errors
+      }
+      error.value = err.response?.data?.message || 'فشل في حفظ عدّ الصنف في مسودة الجرد.'
       console.error(err)
       throw err
     }
@@ -189,7 +210,8 @@ export const useStockAdjustmentStore = defineStore('stockAdjustment', () => {
     createStockAdjustment,
     updateStockAdjustment,
     deleteStockAdjustment,
-    getOrCreateActiveDraft,
+    fetchActiveDraft,
+    saveItemToActiveDraft,
     upsertDraftItem,
     removeDraftItem,
     fetchDraftReview,

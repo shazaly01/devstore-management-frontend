@@ -7,6 +7,7 @@ import {
   getDefaultUnitForStore,
   getDisplayStockInfo,
   resolveStoreById,
+  storePrefersLargestUnit,
 } from '@/utils/storeUnits'
 
 const props = defineProps({
@@ -63,6 +64,13 @@ const isWholesaleStore = computed(() => {
   if (authStore.isStoreLocked) return Boolean(authStore.userStore?.wholesale_only)
   return false
 })
+
+const prefersLargestUnit = computed(() =>
+  storePrefersLargestUnit(
+    resolveStoreById(lookupStore.stores, props.storeId) ||
+      (authStore.isStoreLocked ? authStore.userStore : null),
+  ),
+)
 
 const selectedCategoryId = ref('all')
 const isDrawerOpen = ref(false)
@@ -206,7 +214,7 @@ const visibleItems = computed(() => {
 })
 
 const getDefaultUnitLabel = (item) => {
-  const u = getDefaultUnitForStore(item, isWholesaleStore.value)
+  const u = getDefaultUnitForStore(item, isWholesaleStore.value, prefersLargestUnit.value)
   return u?.unit_name || u?.name || ''
 }
 

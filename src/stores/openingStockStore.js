@@ -107,13 +107,35 @@ export const useOpeningStockStore = defineStore('openingStock', () => {
     }
   }
 
-  async function getOrCreateActiveDraft(storeId) {
+  // المسودة الجارية للمخزن، أو null إذا لم يبدأ العدّ بعد
+  async function fetchActiveDraft(storeId) {
     error.value = null
     try {
-      const response = await openingStockService.getOrCreateActiveDraft(storeId)
+      const response = await openingStockService.getActiveDraft(storeId)
       return response.data.data
     } catch (err) {
       error.value = err.response?.data?.message || 'فشل في فتح جلسة بضاعة أول المدة.'
+      console.error(err)
+      throw err
+    }
+  }
+
+  // حفظ أول صنف في الجلسة: الخادم يفتح المسودة ويحفظ الصنف داخلها في عملية واحدة
+  async function saveItemToActiveDraft(storeId, payload) {
+    error.value = null
+    validationErrors.value = null
+    try {
+      const response = await openingStockService.saveItemToActiveDraft(storeId, payload)
+      return {
+        draft: response.data.data,
+        warnings: response.data.warnings || [],
+        message: response.data.message,
+      }
+    } catch (err) {
+      if (err.response?.status === 422) {
+        validationErrors.value = err.response.data.errors
+      }
+      error.value = err.response?.data?.message || 'فشل في حفظ الصنف في المسودة.'
       console.error(err)
       throw err
     }
@@ -178,7 +200,8 @@ export const useOpeningStockStore = defineStore('openingStock', () => {
     createOpeningStock,
     updateOpeningStock,
     deleteOpeningStock,
-    getOrCreateActiveDraft,
+    fetchActiveDraft,
+    saveItemToActiveDraft,
     upsertDraftItem,
     removeDraftItem,
     confirmOpeningStock,

@@ -179,4 +179,10 @@ const onInput = (event) => {
     }
   })
 }
+
+// إتاحة نقل المؤشر إلى الحقل برمجياً من الشاشات التي تتنقل بين خاناتها بزر Enter
+defineExpose({
+  focus: () => inputRef.value?.focus(),
+  select: () => inputRef.value?.select(),
+})
 </script>

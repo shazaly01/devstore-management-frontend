@@ -241,8 +241,10 @@ const getQuickCountStorageKey = () => `devstore_quick_count_prefs_${authStore.us
 
 const quickCountActive = ref(false)
 const quickCountMode = ref('stock_adjustment') // 'opening_stock' | 'stock_adjustment'
-const activeDraft = ref(null)
+const activeDraft = ref(null) // null = لم يُحفظ أي صنف بعد؛ المسودة تُفتح مع أول صنف
+const draftReady = ref(false) // تأكدنا من الخادم من وجود جرد جارٍ للمخزن أو عدمه
 const loadingDraft = ref(false)
+let draftSession = 0 // يتغير مع كل تبديل مخزن أو وضع لتجاهل الردود المتأخرة
 const scanAutoAdd = ref(false)
 const uncountedOnly = ref(false)
 const quickCountPrefsLoaded = ref(false)
@@ -388,26 +390,85 @@ const focusSearchBox = () => {
   })
 }
 
+const getDraftStore = () =>
+  quickCountMode.value === 'opening_stock' ? openingStockStore : stockAdjustmentStore
+
+const resetDraftSession = () => {
+  draftSession += 1
+  activeDraft.value = null
+  draftReady.value = false
+  loadingDraft.value = false
+}
+
+// قراءة الجرد الجاري للمخزن فقط، دون إنشاء أي مسودة
 const loadActiveDraft = async () => {
+  resetDraftSession()
   if (!storeId.value || !quickCountActive.value) return
+  const session = draftSession
   loadingDraft.value = true
   try {
-    if (quickCountMode.value === 'opening_stock') {
-      activeDraft.value = await openingStockStore.getOrCreateActiveDraft(storeId.value)
-    } else {
-      activeDraft.value = await stockAdjustmentStore.getOrCreateActiveDraft(storeId.value)
-    }
+    const draft = await getDraftStore().fetchActiveDraft(storeId.value)
+    if (session !== draftSession) return
+    activeDraft.value = draft
+    draftReady.value = true
   } catch {
-    activeDraft.value = null
+    if (session !== draftSession) return
     toast.error('تعذر تحميل جلسة الجرد السريع للمخزن المحدد.')
   } finally {
-    loadingDraft.value = false
+    if (session === draftSession) loadingDraft.value = false
   }
+}
+
+// لا يبدأ العدّ قبل معرفة ما إذا كان للمخزن جرد جارٍ، مع إعادة المحاولة إن فشل التحميل سابقاً
+const ensureDraftReady = async () => {
+  if (loadingDraft.value) {
+    toast.info('جاري تحميل جلسة الجرد، حاول بعد لحظة.')
+    return false
+  }
+  if (!draftReady.value) await loadActiveDraft()
+  return draftReady.value
+}
+
+// حفظ صنف في المسودة الجارية، أو فتح المسودة مع أول صنف
+const saveItemToDraft = async (payload) => {
+  const session = draftSession
+  const draftStore = getDraftStore()
+  const resp = activeDraft.value?.id
+    ? await draftStore.upsertDraftItem(activeDraft.value.id, payload)
+    : await draftStore.saveItemToActiveDraft(storeId.value, payload)
+  if (session === draftSession) activeDraft.value = resp.draft
+  return resp
+}
+
+// إذا اعتمد مستخدم آخر المسودة أو حذفها أثناء العدّ: حدّث الجلسة بدل تكرار الحفظ في مستند جديد
+const recoverFromStaleDraft = async (err) => {
+  const staleId = activeDraft.value?.id
+  if (!staleId || ![403, 404, 422].includes(err?.response?.status)) return false
+
+  const session = draftSession
+  try {
+    const draft = await getDraftStore().fetchActiveDraft(storeId.value)
+    if (session !== draftSession || Number(draft?.id) === Number(staleId)) return false
+    activeDraft.value = draft
+  } catch {
+    return false
+  }
+
+  isQuickCountModalOpen.value = false
+  selectedItemForCount.value = null
+  preferredScanUnitId.value = null
+  isReviewModalOpen.value = false
+  reviewData.value = null
+  toast.warning(
+    'اعتمد مستخدم آخر مسودة الجرد أو حذفها، ولم يُحفظ آخر إجراء. راجع رصيد الصنف قبل عدّه من جديد.',
+  )
+  handlePageChange(1)
+  return true
 }
 
 const exitQuickCountMode = () => {
   quickCountActive.value = false
-  activeDraft.value = null
+  resetDraftSession()
   uncountedOnly.value = false
   persistQuickCountPrefs()
   handlePageChange(1)
@@ -448,7 +509,7 @@ const toggleUncountedOnly = (val) => {
 const handleSwitchModeFromModal = async (newMode) => {
   isQuickCountModalOpen.value = false
   await switchQuickCountMode(newMode)
-  if (selectedItemForCount.value) {
+  if (selectedItemForCount.value && draftReady.value) {
     isQuickCountModalOpen.value = true
   }
 }
@@ -529,8 +590,9 @@ const openQuickCountForItem = (item, unitId = null) => {
   isQuickCountModalOpen.value = true
 }
 
-const handleRowClicked = (item) => {
+const handleRowClicked = async (item) => {
   if (quickCountActive.value) {
+    if (!(await ensureDraftReady())) return
     openQuickCountForItem(item, null)
     return
   }
@@ -552,9 +614,10 @@ const findBarcodeMatch = (itemList, rawCode) => {
 }
 
 const handleSearchEnter = async (rawValue) => {
-  if (!quickCountActive.value || !storeId.value || !activeDraft.value?.id) return
+  if (!quickCountActive.value || !storeId.value) return
   const query = String(rawValue || '').trim()
   if (!query) return
+  if (!(await ensureDraftReady())) return
   clearTimeout(searchTimeout)
 
   try {
@@ -592,28 +655,19 @@ const handleSearchEnter = async (rawValue) => {
 
         savingQuickCountItem.value = true
         try {
-          if (quickCountMode.value === 'opening_stock') {
-            const resp = await openingStockStore.upsertDraftItem(activeDraft.value.id, {
-              item_id: Number(item.id),
-              mode: 'add',
-              lines: [line],
-            })
-            activeDraft.value = resp.draft
-            if (resp.warnings?.length) toast.warning(resp.warnings[0])
-          } else {
-            const resp = await stockAdjustmentStore.upsertDraftItem(activeDraft.value.id, {
-              item_id: Number(item.id),
-              mode: 'add',
-              lines: [line],
-            })
-            activeDraft.value = resp.draft
-          }
+          const resp = await saveItemToDraft({
+            item_id: Number(item.id),
+            mode: 'add',
+            lines: [line],
+          })
+          if (resp.warnings?.length) toast.warning(resp.warnings[0])
           playScanBeep()
           toast.success(`+1 ${unit.unit_name} من "${item.name}"`)
           searchQuery.value = ''
           focusSearchBox()
           if (uncountedOnly.value) handlePageChange(1)
-        } catch {
+        } catch (err) {
+          if (await recoverFromStaleDraft(err)) return
           toast.error('تعذر تنفيذ العدّ التلقائي لهذا الصنف.')
         } finally {
           savingQuickCountItem.value = false
@@ -634,21 +688,18 @@ const handleSearchEnter = async (rawValue) => {
 }
 
 const handleSaveQuickCountItem = async ({ payload, goNext }) => {
-  if (!activeDraft.value?.id) return
+  if (!draftReady.value) return
   savingQuickCountItem.value = true
   try {
-    if (quickCountMode.value === 'opening_stock') {
-      const resp = await openingStockStore.upsertDraftItem(activeDraft.value.id, payload)
-      activeDraft.value = resp.draft
-      if (resp.warnings?.length) {
-        toast.warning(resp.warnings[0])
-      } else {
-        toast.success('تم حفظ رصيد أول المدة في المسودة.')
-      }
+    const resp = await saveItemToDraft(payload)
+    if (resp.warnings?.length) {
+      toast.warning(resp.warnings[0])
     } else {
-      const resp = await stockAdjustmentStore.upsertDraftItem(activeDraft.value.id, payload)
-      activeDraft.value = resp.draft
-      toast.success('تم حفظ عدّ الصنف في مسودة الجرد.')
+      toast.success(
+        quickCountMode.value === 'opening_stock'
+          ? 'تم حفظ رصيد أول المدة في المسودة.'
+          : 'تم حفظ عدّ الصنف في مسودة الجرد.',
+      )
     }
 
     if (goNext) {
@@ -670,6 +721,7 @@ const handleSaveQuickCountItem = async ({ payload, goNext }) => {
     searchQuery.value = ''
     focusSearchBox()
   } catch (err) {
+    if (await recoverFromStaleDraft(err)) return
     const msg =
       err?.response?.data?.message ||
       (quickCountMode.value === 'opening_stock'
@@ -693,7 +745,8 @@ const openReviewModal = async () => {
       const data = await stockAdjustmentStore.fetchDraftReview(activeDraft.value.id)
       activeDraft.value = data.adjustment
       reviewData.value = data
-    } catch {
+    } catch (err) {
+      if (await recoverFromStaleDraft(err)) return
       toast.error('تعذر تحميل تقرير مراجعة المسودة.')
     } finally {
       loadingReview.value = false
@@ -704,16 +757,21 @@ const openReviewModal = async () => {
 const handleRemoveDraftLine = async (lineId) => {
   if (!activeDraft.value?.id) return
   try {
-    if (quickCountMode.value === 'opening_stock') {
-      activeDraft.value = await openingStockStore.removeDraftItem(activeDraft.value.id, lineId)
+    activeDraft.value = await getDraftStore().removeDraftItem(activeDraft.value.id, lineId)
+    if (!activeDraft.value) {
+      // حُذف آخر صنف فأُلغيت المسودة معه
+      isReviewModalOpen.value = false
+      reviewData.value = null
+      toast.success('تم حذف آخر صنف وإلغاء المسودة الفارغة.')
     } else {
-      activeDraft.value = await stockAdjustmentStore.removeDraftItem(activeDraft.value.id, lineId)
-      const data = await stockAdjustmentStore.fetchDraftReview(activeDraft.value.id)
-      reviewData.value = data
+      if (quickCountMode.value === 'stock_adjustment') {
+        reviewData.value = await stockAdjustmentStore.fetchDraftReview(activeDraft.value.id)
+      }
+      toast.success('تم حذف السطر من المسودة.')
     }
-    toast.success('تم حذف السطر من المسودة.')
     if (uncountedOnly.value) handlePageChange(pagination.value?.current_page || 1)
-  } catch {
+  } catch (err) {
+    if (await recoverFromStaleDraft(err)) return
     toast.error('تعذر حذف السطر من المسودة.')
   }
 }
@@ -742,11 +800,11 @@ const handleConfirmDraft = async (options) => {
 
     isReviewModalOpen.value = false
     reviewData.value = null
-    activeDraft.value = null
     uncountedOnly.value = false
     await loadActiveDraft()
     handlePageChange(1)
   } catch (err) {
+    if (await recoverFromStaleDraft(err)) return
     const msg =
       err?.response?.data?.message ||
       (quickCountMode.value === 'opening_stock'

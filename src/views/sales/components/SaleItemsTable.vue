@@ -10,6 +10,7 @@ import {
   findBarcodeUnitConversionNotice,
   getDisplayStockInfo,
   resolveStoreById,
+  storePrefersLargestUnit,
 } from '@/utils/storeUnits'
 
 const props = defineProps({
@@ -63,6 +64,20 @@ const isWholesaleStore = computed(() => {
   if (authStore.isStoreLocked) return Boolean(authStore.userStore?.wholesale_only)
   return false
 })
+
+const prefersLargestUnit = computed(() =>
+  storePrefersLargestUnit(
+    resolveStoreById(lookupStore.stores, props.form?.store_id) ||
+      (authStore.isStoreLocked ? authStore.userStore : null),
+  ),
+)
+
+const getDefaultUnit = (product) =>
+  getDefaultUnitForStore(product, isWholesaleStore.value, prefersLargestUnit.value)
+
+// الرصيد بجانب وحدة أكبر من الأساسية يُعرض باسم وحدته حتى لا يُقرأ عدد الحبات على أنه كراتين
+const formatDropdownStock = (product, field = 'current_stock') =>
+  getDisplayStockInfo(product, isWholesaleStore.value, field).label
 
 const tableWrapperRef = ref(null)
 
@@ -118,7 +133,7 @@ const searchableItems = computed(() => {
       isWholesaleStore.value,
       usesBatch ? 'sellable_stock' : 'current_stock',
     )
-    const defaultUnit = getDefaultUnitForStore(item, isWholesaleStore.value)
+    const defaultUnit = getDefaultUnit(item)
 
     return {
       ...item,
@@ -897,7 +912,7 @@ const onSelectModernProduct = async (row, product, index, initialQty = 1, isBarc
   if (!row || props.items[index] !== row) return
 
   const allowedUnits = getAllowedUnitsForStore(product, isWholesaleStore.value)
-  const defaultUnit = getDefaultUnitForStore(product, isWholesaleStore.value)
+  const defaultUnit = getDefaultUnit(product)
   const defaultUnitId = defaultUnit?.id || ''
   const addQty = Number(initialQty) > 0 ? Number(initialQty) : 1
   const itemUsesBatch = props.isBatchesEnabled && props.resolveItemUsesBatchTracking(product)
@@ -2094,11 +2109,11 @@ onBeforeUnmount(() => {
             <div class="flex items-center gap-3 text-[10px] text-text-muted font-mono">
               <span>كود: PRD-{{ product.id }}</span>
               <span
-                v-if="product.units?.[0]?.unit_name || product.units?.[0]?.unit?.name"
+                v-if="getDefaultUnit(product)?.unit_name || getDefaultUnit(product)?.unit?.name"
                 class="font-sans text-text-secondary"
               >
                 الوحدة:
-                {{ product.units[0].unit_name || product.units[0].unit?.name }}
+                {{ getDefaultUnit(product).unit_name || getDefaultUnit(product).unit?.name }}
               </span>
               <span
                 class="font-sans font-bold"
@@ -2110,11 +2125,16 @@ onBeforeUnmount(() => {
               >
                 {{ isBatchesEnabled && product._uses_batch ? 'المتاح الصالح:' : 'الرصيد:' }}
                 {{
-                  formatSmartNumber(
-                    isBatchesEnabled && product._uses_batch
-                      ? product._sellable_stock
-                      : (product.current_stock ?? product.stock ?? 0),
-                  )
+                  prefersLargestUnit
+                    ? formatDropdownStock(
+                        product,
+                        isBatchesEnabled && product._uses_batch ? 'sellable_stock' : 'current_stock',
+                      )
+                    : formatSmartNumber(
+                        isBatchesEnabled && product._uses_batch
+                          ? product._sellable_stock
+                          : (product.current_stock ?? product.stock ?? 0),
+                      )
                 }}
               </span>
             </div>
@@ -2122,10 +2142,10 @@ onBeforeUnmount(() => {
 
           <div class="flex items-center gap-3 pl-1">
             <span
-              v-if="product.units?.[0]?.price"
+              v-if="getDefaultUnit(product)?.price"
               class="text-xs font-mono font-bold text-success whitespace-nowrap"
             >
-              {{ formatSmartNumber(product.units[0].price) }}
+              {{ formatSmartNumber(getDefaultUnit(product).price) }}
             </span>
             <span
               class="text-[11px] font-bold px-2.5 py-1 rounded-lg transition-all whitespace-nowrap shadow-sm"
