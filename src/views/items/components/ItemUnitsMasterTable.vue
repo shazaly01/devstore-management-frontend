@@ -48,7 +48,7 @@
             >
               <th class="py-2.5 px-3 rounded-r-lg">النوع</th>
               <th class="py-2.5 px-3 min-w-[150px]">اسم الوحدة</th>
-              <th class="py-2.5 px-3 text-center min-w-[110px]">معامل التحويل</th>
+              <th class="py-2.5 px-3 text-right min-w-[190px]">معامل التحويل</th>
               <th class="py-2.5 px-3 text-right min-w-[130px]">سعر الجمهور</th>
               <th class="py-2.5 px-3 text-center min-w-[130px]">الباركودات</th>
               <th class="py-2.5 px-3 text-center rounded-l-lg w-16">إجراء</th>
@@ -98,17 +98,16 @@
                 />
               </td>
 
-              <!-- 3. معامل التحويل (كم وحدة صغرى تحتوي هذه الوحدة) -->
+              <!-- 3. معامل التحويل (كم تحتوي من الوحدة الأصغر منها مباشرة) -->
               <td class="py-3 px-3" @click.stop>
-                <AppInput
-                  :id="'unit-factor-' + index"
-                  type="number"
-                  step="0.0001"
-                  :model-value="row.conversion_factor"
-                  :disabled="index === 0"
-                  input-class="!h-9 text-center font-bold font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                  @update:model-value="(val) => updateFactor(index, Number(val))"
+                <UnitFactorInput
+                  v-if="index > 0 && props.pricing.draft.value.rows[index]"
+                  :draft="props.pricing.draft.value"
+                  :row="props.pricing.draft.value.rows[index]"
+                  :input-id="'unit-factor-' + index"
+                  @change="handleFactorChange"
                 />
+                <span v-else class="text-[11px] font-bold text-text-muted">أصغر وحدة</span>
               </td>
 
               <!-- 4. سعر بيع الجمهور (يُعدَّل من جدول التسعير الموحد) -->
@@ -183,8 +182,8 @@ import { useItemStore } from '@/stores/itemStore'
 import { useUnitStore } from '@/stores/unitStore'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppButton from '@/components/ui/AppButton.vue'
-import AppInput from '@/components/ui/AppInput.vue'
 import AppDropdown from '@/components/ui/AppDropdown.vue'
+import UnitFactorInput from './UnitFactorInput.vue'
 
 const props = defineProps({
   formState: { type: Object, required: true },
@@ -219,9 +218,9 @@ const updateUnitId = (index, unitId) => {
   emit('update:formState', { ...props.formState, units })
 }
 
-const updateFactor = (index, value) => {
+const handleFactorChange = () => {
   emit('clear-error', 'units')
-  props.pricing.setFactor(index, value)
+  props.pricing.writeBack()
 }
 
 const addUnitRow = () => {

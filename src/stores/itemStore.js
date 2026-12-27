@@ -61,12 +61,12 @@ export const useItemStore = defineStore('item', () => {
   }
 
   // جلب تفاصيل صنف محدد شجرياً للتعديل أو العرض
-  async function fetchItem(id) {
+  async function fetchItem(id, params = {}) {
     loading.value = true
     error.value = null
     currentItem.value = null
     try {
-      const response = await itemService.find(id)
+      const response = await itemService.find(id, params)
       currentItem.value = response.data.data
     } catch (err) {
       error.value = 'فشل في جلب بيانات الصنف المالي.'

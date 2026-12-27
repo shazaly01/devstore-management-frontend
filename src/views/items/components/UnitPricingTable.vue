@@ -20,32 +20,19 @@
           <tr v-for="row in orderedRows" :key="row.id">
             <td class="unit-cell">
               <span class="block text-sm font-black text-text-primary">{{ row.name }}</span>
-              <div
+              <UnitFactorInput
                 v-if="!row.isBase"
-                class="flex items-center gap-1.5 text-[11px] text-text-muted font-bold"
-              >
-                <template v-if="canEditFactor(row)">
-                  <label :for="cellId(row, 'factor')">فيها</label>
-                  <div class="w-16 shrink-0">
-                    <AppCurrencyInput
-                      :id="cellId(row, 'factor')"
-                      :model-value="cleared === cellId(row, 'factor') ? null : row.factor"
-                      :precision="4"
-                      :disabled="disabled"
-                      :input-class="inputClass(false, row.factor !== row.oldFactor, '!h-8 !px-2')"
-                      @focus="frozenOrder = orderedRows.map((r) => r.id)"
-                      @blur="finishEditing"
-                      @update:model-value="(value) => updateCell(row, 'factor', value)"
-                      @keydown="(event) => handleKeydown(event, row, 'factor')"
-                    />
-                  </div>
-                  <span>{{ baseName }}</span>
-                </template>
-                <span v-else class="inline-flex items-center gap-1" :title="factorHint(row)">
-                  {{ formatNumber(row.factor, 4) }} {{ baseName }}
-                  <LockClosedIcon v-if="factorHint(row)" class="w-3 h-3" aria-hidden="true" />
-                </span>
-              </div>
+                :draft="draft"
+                :row="row"
+                :input-id="cellId(row, 'factor')"
+                :disabled="disabled"
+                :locked="Boolean(factorLock(row))"
+                :lock-reason="factorHint(row)"
+                @focus="frozenOrder = orderedRows.map((r) => r.id)"
+                @blur="frozenOrder = null"
+                @change="emit('change')"
+                @keydown="(event) => handleKeydown(event, row, 'factor')"
+              />
             </td>
 
             <td v-for="column in columns" :key="column.key" :class="`cell-${column.kind}`">
@@ -121,8 +108,8 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { LockClosedIcon } from '@heroicons/vue/24/outline'
 import AppCurrencyInput from '@/components/ui/AppCurrencyInput.vue'
+import UnitFactorInput from './UnitFactorInput.vue'
 import {
   BASE_PRICE,
   ITEM_ROUNDING_RULES,
@@ -134,7 +121,6 @@ import {
   priceOf,
   saveRoundingPreference,
   setCost,
-  setFactor,
   setLinked,
   setMargin,
   setPrice,
@@ -165,7 +151,6 @@ const orderedRows = computed(() => {
   if (!frozenOrder.value) return rows
   return rows.sort((a, b) => frozenOrder.value.indexOf(a.id) - frozenOrder.value.indexOf(b.id))
 })
-const baseName = computed(() => props.draft.rows.find((row) => row.isBase)?.name || 'وحدة أساسية')
 
 const columns = computed(() => [
   ...(props.currency
@@ -188,8 +173,8 @@ const roundingOptions = computed(() => [
 const cellId = (row, key) => `${props.idPrefix}-${row.id}-${key}`
 const isPriceKind = (column) => column.kind === 'price' || column.kind === 'list'
 
-const formatNumber = (value, digits = 2) =>
-  new Intl.NumberFormat('en-US', { maximumFractionDigits: digits }).format(Number(value) || 0)
+const formatNumber = (value) =>
+  new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(Number(value) || 0)
 
 const isTyped = (row, column) => {
   if (column.kind === 'foreign') return Boolean(row.costInput) && row.costInput.foreign !== null
@@ -226,25 +211,23 @@ const isBelowCost = (row, column) => {
   return price > 0 && row.value.cost > 0 && price + 0.009 < row.value.cost
 }
 
-const canEditFactor = (row) => !props.factorLock(row)
 const factorHint = (row) => {
   const reason = props.factorLock(row)
-  return typeof reason === 'string' ? reason : undefined
+  return typeof reason === 'string' ? reason : ''
 }
 
-const inputClass = (typed, changed, size = '!h-10 !px-2.5') => {
+const inputClass = (typed, changed) => {
   const state = typed
     ? '!border-primary !bg-surface-card'
     : changed
       ? '!border-primary/40 !bg-primary/10'
       : '!border-surface-border !bg-surface-card'
-  return `${size} !rounded-lg !text-xs focus:!border-primary ${state}`
+  return `!h-10 !px-2.5 !rounded-lg !text-xs focus:!border-primary ${state}`
 }
 
 const updateCell = (row, key, value) => {
   cleared.value = value === null ? cellId(row, key) : null
-  if (key === 'factor') setFactor(props.draft, row, value)
-  else if (key === 'foreign') props.currency.setCost(row, value)
+  if (key === 'foreign') props.currency.setCost(row, value)
   else if (key === 'cost') setCost(props.draft, row, value)
   else if (key === 'margin') setMargin(props.draft, row, value)
   else setPrice(props.draft, row, key, value)
@@ -253,7 +236,6 @@ const updateCell = (row, key, value) => {
 
 const finishEditing = () => {
   cleared.value = null
-  frozenOrder.value = null
 }
 
 const toggleLinked = (linked) => {

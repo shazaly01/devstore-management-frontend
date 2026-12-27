@@ -207,8 +207,14 @@ const focusFirstInput = () => {
   nextTick(() => pricingTable.value?.focusFirst())
 }
 
+// الوحدة المستخدمة في مستندات لا يتغير معاملها، ولو تغيرت الوحدة التي بداخلها
+const markUsedUnits = () => {
+  for (const row of draft.value.rows) row.isUsed = Boolean(props.usedUnitIds?.includes(row.id))
+}
+
 const restoreSaved = () => {
   draft.value = createItemDraft(props.item, props.priceLists)
+  markUsedUnits()
   localError.value = ''
   focusFirstInput()
 }
@@ -225,6 +231,8 @@ watch(
   },
   { immediate: true },
 )
+
+watch(() => props.usedUnitIds, markUsedUnits)
 
 // الخانات معطلة أثناء الحفظ، فيعود المؤشر إليها بعده (صنف تالٍ أو فشل الحفظ) ليكمل المستخدم من لوحة المفاتيح
 watch(

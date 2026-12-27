@@ -9,12 +9,12 @@ import { isUnpricedCategory } from '@/utils/priceCategories'
 import {
   createDraft,
   createRow,
+  innerChoices,
   isCostChanged,
-  recalculate,
   resolveMargin,
   resolveRounding,
   setCost,
-  setFactor as setRowFactor,
+  setInner,
   setRounding,
   syncListPrice,
 } from '@/utils/quickPrices'
@@ -76,6 +76,7 @@ export function useItemFormPricing(form) {
       factor: unit.conversion_factor,
       isBase: index === 0,
       isNew,
+      isUsed: Boolean(unit.is_used),
       cost: unit.cost,
       price: unit.price,
       lists: Object.fromEntries(
@@ -161,16 +162,6 @@ export function useItemFormPricing(form) {
     writeBack()
   }
 
-  const setFactor = (index, value) => {
-    setRowFactor(draft.value, draft.value.rows[index], value)
-    writeBack()
-    // القيمة الناقصة أثناء الكتابة تبقى كما كتبها المستخدم، ويرفضها التحقق عند الحفظ
-    if (!(Number(value) > 0)) {
-      form.units[index].conversion_factor = value
-      written = snapshot()
-    }
-  }
-
   const addUnit = () => {
     const base = form.units[0]
     const unit = {
@@ -194,7 +185,10 @@ export function useItemFormPricing(form) {
     }
     form.units = [...form.units, unit]
     draft.value.rows.push(toRow(unit, form.units.length - 1, true))
-    recalculate(draft.value)
+    // الأقرب أن الوحدة المضافة أكبر من الموجود، ويغيّر المستخدم ما بداخلها إن أضافها في الوسط
+    const row = draft.value.rows.at(-1)
+    const [largest] = innerChoices(draft.value, row)
+    setInner(draft.value, row, largest?.id ?? null)
     writeBack()
   }
 
@@ -254,7 +248,6 @@ export function useItemFormPricing(form) {
     setForeignCost,
     setExchangeRate,
     setCurrency,
-    setFactor,
     addUnit,
     removeUnit,
     writeBack,

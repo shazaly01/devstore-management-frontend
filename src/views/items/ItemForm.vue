@@ -323,7 +323,7 @@ onMounted(async () => {
   ])
 
   if (isEditMode.value) {
-    await itemStore.fetchItem(route.params.id)
+    await itemStore.fetchItem(route.params.id, { with_unit_usage: 1 })
     if (itemStore.currentItem) {
       const rawItem = itemStore.currentItem
 
@@ -364,6 +364,7 @@ onMounted(async () => {
         return {
           unit_id: unit.unit_id,
           conversion_factor: Number(unit.conversion_factor),
+          is_used: Boolean(unit.is_used),
           cost: Number(unit.cost),
           foreign_cost:
             unit.foreign_cost !== null &&

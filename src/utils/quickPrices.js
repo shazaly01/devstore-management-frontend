@@ -72,6 +72,7 @@ export function createRow({
   factor,
   isBase = false,
   isNew = false,
+  isUsed = false,
   cost,
   price,
   lists,
@@ -88,8 +89,11 @@ export function createRow({
     name,
     isBase,
     isNew,
+    isUsed, // مستخدمة في مستندات: معاملها لا يتبع تغيير وحدة أصغر منها
     factor: factorOf(factor),
     oldFactor: factorOf(factor),
+    innerId: null, // الوحدة الأصغر منها مباشرة
+    count: factorOf(factor), // كم تحتوي منها، والمعامل = count × معامل الوحدة الأصغر
     old,
     ratios,
     listBase: {}, // السعر الأساسي وقت كتابة سعر الفئة خارج الجدول
@@ -116,8 +120,56 @@ export function createDraft({
     savedMargin: Number(savedMargin) || 0,
     followsMargin, // صنف مرتبط بسعر الصرف: سعره يتبع تكلفته بهامشه المحفوظ كما في فواتير الشراء
   }
+  linkUnits(draft)
   recalculate(draft)
   return draft
+}
+
+export const innerOf = (draft, row) => draft.rows.find((r) => r.id === row.innerId) || null
+
+const contains = (draft, row, target) => {
+  for (let inner = innerOf(draft, row); inner; inner = innerOf(draft, inner)) {
+    if (inner === target) return true
+  }
+  return false
+}
+
+/** الوحدات التي يصح أن تكون بداخل هذه الوحدة، من الأكبر إلى الأصغر */
+export const innerChoices = (draft, row) =>
+  draft.rows
+    .filter((r) => r !== row && !contains(draft, r, row))
+    .sort((a, b) => b.factor - a.factor)
+
+/**
+ * أكبر وحدة أصغر منها تنقسم عليها بدون كسور (الكرتونة 144 حبة = 12 دستة)، وإلا فالوحدة الأساسية
+ */
+function linkRow(draft, row) {
+  row.innerId = null
+  const isWhole = (value) => Math.abs(value - Math.round(value)) < 0.0001
+  const choices = innerChoices(draft, row)
+  const inner =
+    choices.find((r) => r.factor < row.factor && isWhole(row.factor / r.factor)) ||
+    choices.find((r) => r.isBase)
+  row.innerId = inner?.id ?? null
+  row.count = roundTo(row.factor / (inner?.factor || 1), 4)
+}
+
+/** لا يغيّر أي معامل، بل طريقة عرضه فقط. الوحدة الجديدة تبقى على ما اختاره المستخدم */
+export function linkUnits(draft) {
+  const saved = draft.rows.filter((row) => !row.isBase && !row.isNew)
+  saved.forEach((row) => (row.innerId = null))
+  saved.forEach((row) => linkRow(draft, row))
+}
+
+/** تغيّر معامل وحدة: ما يحتويها يتبعها بنفس العدد، إلا المستخدمة في مستندات فمعاملها ثابت */
+function updateOuterUnits(draft, inner) {
+  for (const row of draft.rows.filter((r) => r.innerId === inner.id)) {
+    if (row.isUsed) linkRow(draft, row)
+    else {
+      row.factor = roundTo(row.count * inner.factor, 4)
+      updateOuterUnits(draft, row)
+    }
+  }
 }
 
 /**
@@ -293,9 +345,20 @@ export function syncListPrice(row, listId, price, discount = 0) {
   row.value.lists[listId] = row.old.lists[listId]
 }
 
-export function setFactor(draft, row, value) {
-  row.factor = positive(value) ? Number(value) : row.oldFactor
+/** كم تحتوي الوحدة من الوحدة الأصغر منها، وتفريغ الخانة يعيد المعامل المحفوظ */
+export function setCount(draft, row, value) {
+  const innerFactor = innerOf(draft, row)?.factor || 1
+  const isTyped = positive(value) && roundTo(value * innerFactor, 4) > 0
+  if (isTyped) row.count = Number(value)
+  else row.count = row.isNew ? 1 : roundTo(row.oldFactor / innerFactor, 4)
+  row.factor = isTyped || row.isNew ? roundTo(row.count * innerFactor, 4) : row.oldFactor
+  updateOuterUnits(draft, row)
   recalculate(draft)
+}
+
+export function setInner(draft, row, innerId) {
+  row.innerId = innerId
+  setCount(draft, row, row.count)
 }
 
 export function setLinked(draft, linked) {
