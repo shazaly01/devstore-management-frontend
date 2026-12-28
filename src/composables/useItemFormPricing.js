@@ -187,7 +187,9 @@ export function useItemFormPricing(form) {
     draft.value.rounding = resolveRounding(form.rounding_rule, form.units.length)
     // الأقرب أن الوحدة المضافة أكبر من الموجود، ويغيّر المستخدم ما بداخلها إن أضافها في الوسط
     const row = draft.value.rows.at(-1)
-    const [largest] = innerChoices(draft.value, row)
+    const choices = innerChoices(draft.value, row)
+    // وحدة أُضيفت قبلها ولم يُكتب عددها بعد تساوي ما بداخلها، فتُقدَّم الأحدث عند التساوي
+    const largest = choices.filter((choice) => choice.factor === choices[0].factor).at(-1)
     setInner(draft.value, row, largest?.id ?? null)
     writeBack()
   }

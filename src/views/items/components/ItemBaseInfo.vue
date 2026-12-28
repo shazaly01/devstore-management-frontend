@@ -62,16 +62,6 @@
         </div>
       </div>
 
-      <!-- الانتقال من شكل الوحدة الواحدة إلى جدول الوحدات -->
-      <button
-        v-if="!isMultiUnit && props.formState.base_unit_id"
-        type="button"
-        class="w-full min-h-10 px-3 rounded-xl border border-dashed border-primary/50 text-primary text-xs font-bold hover:bg-primary/5 transition-colors cursor-pointer"
-        @click="addUnit"
-      >
-        + يتباع بوحدة أكبر؟ (دستة، كيس، كرتونة)
-      </button>
-
       <!-- جدول الوحدات: سطر لكل وحدة بمعاملها وتكلفتها وسعرها وباركودها -->
       <div v-if="isMultiUnit" class="pricing-focus-card p-4 rounded-xl space-y-3">
         <UnitPricingTable
@@ -255,6 +245,14 @@
             <p v-for="err in pricingErrors" :key="err" class="text-danger text-xs font-bold">
               {{ err }}
             </p>
+            <!-- الانتقال من شكل الوحدة الواحدة إلى جدول الوحدات -->
+            <button
+              type="button"
+              class="w-full min-h-10 px-3 rounded-xl border border-dashed border-primary/50 text-primary text-xs font-bold hover:bg-primary/5 transition-colors cursor-pointer"
+              @click="addUnit"
+            >
+              + يتباع بوحدة أكبر؟ (دستة، كيس، كرتونة)
+            </button>
           </template>
 
           <div

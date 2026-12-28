@@ -48,60 +48,36 @@
             </td>
 
             <td v-for="column in columns" :key="column.key" :class="`cell-${column.kind}`">
-              <label
-                v-if="isEditable(row, column)"
-                :for="cellId(row, column.key)"
-                class="cell-label"
-              >
+              <label :for="cellId(row, column.key)" class="cell-label">
                 {{ column.label }}<span class="sr-only"> - {{ row.name }}</span>
               </label>
-              <span v-else class="cell-label">{{ column.label }}</span>
-
-              <template v-if="isEditable(row, column)">
-                <AppCurrencyInput
-                  :id="cellId(row, column.key)"
-                  :model-value="cellValue(row, column)"
-                  :precision="column.kind === 'foreign' ? 4 : 2"
-                  :disabled="disabled"
-                  :placeholder="column.kind === 'list' ? 'بدون سعر' : '0'"
-                  :input-class="inputClass(row, column)"
-                  @blur="finishEditing"
-                  @update:model-value="(value) => updateCell(row, column.key, value)"
-                  @keydown="(event) => handleKeydown(event, row, column.key)"
-                />
-                <p v-if="isBelowCost(row, column)" class="cell-note font-bold text-danger">
-                  أقل من التكلفة
-                </p>
-                <button
-                  v-else-if="canRestore(row, column)"
-                  type="button"
-                  class="cell-note text-text-muted underline underline-offset-2 hover:text-primary cursor-pointer"
-                  title="إرجاع السعر القديم"
-                  :disabled="disabled"
-                  @click="updateCell(row, column.key, oldValue(row, column))"
-                >
-                  كان {{ formatNumber(oldValue(row, column)) }}
-                </button>
-                <p v-else-if="showsOldValue(row, column)" class="cell-note text-text-muted">
-                  كان {{ formatNumber(oldValue(row, column)) }}
-                </p>
-              </template>
-
-              <!-- التكلفة تُكتب في وحدة الشراء وحدها، والضغط على رقم وحدة أخرى يجعلها وحدة الشراء -->
-              <button
-                v-else-if="isCostKind(column)"
-                type="button"
-                class="cell-text cell-cost-text font-mono font-bold text-text-secondary"
-                :title="`كتابة التكلفة لوحدة ${row.name}`"
-                :aria-label="`${column.label} - ${row.name}: ${readOnlyValue(row, column)}، اضغط للتعديل`"
+              <AppCurrencyInput
+                :id="cellId(row, column.key)"
+                :model-value="cellValue(row, column)"
+                :precision="column.kind === 'foreign' ? 4 : 2"
                 :disabled="disabled"
-                @click="editCostIn(row, column.key)"
+                :placeholder="column.kind === 'list' ? 'بدون سعر' : '0'"
+                :input-class="inputClass(row, column)"
+                @blur="finishEditing"
+                @update:model-value="(value) => updateCell(row, column, value)"
+                @keydown="(event) => handleKeydown(event, row, column.key)"
+              />
+              <p v-if="isBelowCost(row, column)" class="cell-note font-bold text-danger">
+                أقل من التكلفة
+              </p>
+              <button
+                v-else-if="canRestore(row, column)"
+                type="button"
+                class="cell-note text-text-muted underline underline-offset-2 hover:text-primary cursor-pointer"
+                title="إرجاع السعر القديم"
+                :disabled="disabled"
+                @click="updateCell(row, column, oldValue(row, column))"
               >
-                {{ readOnlyValue(row, column) }}
+                كان {{ formatNumber(oldValue(row, column)) }}
               </button>
-              <span v-else class="cell-text font-mono font-bold text-text-secondary">{{
-                readOnlyValue(row, column)
-              }}</span>
+              <p v-else-if="showsOldValue(row, column)" class="cell-note text-text-muted">
+                كان {{ formatNumber(oldValue(row, column)) }}
+              </p>
             </td>
 
             <td v-if="$slots.barcodes" class="barcodes-cell">
@@ -117,17 +93,14 @@
     </div>
 
     <div v-if="!isSingle" class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
-      <p class="text-[11px] text-text-muted">
-        <span v-if="packSummary" class="font-bold text-text-secondary">{{ packSummary }}.</span>
-        لو الشراء بوحدة أخرى، اضغط على رقم تكلفتها واكتب.
-      </p>
+      <p class="text-[11px] font-bold text-text-secondary">{{ packSummary }}</p>
       <slot name="actions" />
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, nextTick, useSlots } from 'vue'
+import { ref, computed, useSlots } from 'vue'
 import AppCurrencyInput from '@/components/ui/AppCurrencyInput.vue'
 import UnitFactorInput from './UnitFactorInput.vue'
 import {
@@ -158,7 +131,6 @@ const props = defineProps({
 const emit = defineEmits(['change', 'submit'])
 
 const root = ref(null)
-const costRowId = ref(null) // وحدة الشراء التي اختارها المستخدم لكتابة التكلفة
 const cleared = ref(null) // خانة أفرغها المستخدم وما زال فيها: تبقى فارغة حتى لا تزاحمه القيمة التلقائية
 const frozenOrder = ref(null) // ترتيب السطور لا يتبدل تحت يد المستخدم أثناء كتابة المعامل
 
@@ -169,13 +141,6 @@ const orderedRows = computed(() => {
 })
 
 const isSingle = computed(() => props.draft.rows.length === 1)
-/** وحدة الشراء: ما اختاره المستخدم، وإلا آخر وحدة كُتبت تكلفتها، وإلا أكبر وحدة */
-const costRow = computed(
-  () =>
-    props.draft.rows.find((row) => row.id === costRowId.value) ||
-    props.draft.rows.find((row) => row.costInput) ||
-    orderedRows.value[0],
-)
 
 const columns = computed(() => [
   ...(props.currency
@@ -209,13 +174,6 @@ const packSummary = computed(() => {
 
 const cellId = (row, key) => `${props.idPrefix}-${row.id}-${key}`
 const isPriceKind = (column) => column.kind === 'price' || column.kind === 'list'
-const isCostKind = (column) => column.kind === 'cost' || column.kind === 'foreign'
-
-/** الأسعار تُكتب لكل وحدة، والتكلفة لوحدة الشراء فقط، ونسبة الربح لأكبر وحدة فقط لأنها تسري على الكل */
-const isEditable = (row, column) => {
-  if (isCostKind(column)) return row === costRow.value
-  return column.kind !== 'margin' || row === orderedRows.value[0]
-}
 
 const formatNumber = (value) =>
   new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(Number(value) || 0)
@@ -240,14 +198,6 @@ const cellValue = (row, column) => {
   // الصفر المكتوب يبقى ظاهراً حتى يكمل المستخدم كتابة رقم مثل 0.5
   if (isTyped(row, column)) return value
   return value ? Number(Number(value).toFixed(column.kind === 'foreign' ? 4 : 2)) : null
-}
-
-const readOnlyValue = (row, column) => {
-  if (column.kind === 'margin') {
-    return row.value.margin === null ? '—' : formatNumber(Number(row.value.margin).toFixed(1))
-  }
-  const value = cellValue(row, column)
-  return value ? formatNumber(value) : '—'
 }
 
 const oldValue = (row, column) => (isPriceKind(column) ? oldPriceOf(row, column.key) : row.old.cost)
@@ -278,8 +228,11 @@ const inputClass = (row, column) => {
   return `!h-10 !px-2.5 !rounded-lg ${size} focus:!border-primary ${state}`
 }
 
-const updateCell = (row, key, value) => {
+/** كل خانة تُكتب في أي وحدة وتُحسب منها البقية، وتفريغ خانة محسوبة لا يغيّر شيئاً */
+const updateCell = (row, column, value) => {
+  const { key } = column
   cleared.value = value === null ? cellId(row, key) : null
+  if (value === null && !isTyped(row, column)) return
   if (key === 'foreign') props.currency.setCost(row, value)
   else if (key === 'cost') setCost(props.draft, row, value)
   else if (key === 'margin') setMargin(props.draft, row, value)
@@ -296,11 +249,6 @@ const focusCell = (row, key) => {
   input?.focus()
   input?.select()
   return Boolean(input)
-}
-
-const editCostIn = (row, key) => {
-  costRowId.value = row.id
-  nextTick(() => focusCell(row, key))
 }
 
 const focusNextInput = (current) => {
@@ -331,8 +279,7 @@ const handleKeydown = (event, row, key) => {
 const focusFirst = () => {
   const row = orderedRows.value[0]
   if (!row) return
-  if (row.value.cost > 0) focusCell(row, BASE_PRICE)
-  else focusCell(costRow.value, 'cost')
+  focusCell(row, row.value.cost > 0 ? BASE_PRICE : 'cost')
 }
 
 defineExpose({ focusFirst })
@@ -385,18 +332,6 @@ defineExpose({ focusFirst })
   align-items: center;
   width: 100%;
   min-height: 2.5rem;
-}
-.cell-cost-text {
-  padding-inline: 0.625rem;
-  border: 1px dashed transparent;
-  border-radius: 0.5rem;
-  cursor: pointer;
-}
-.cell-cost-text:hover:not(:disabled),
-.cell-cost-text:focus-visible {
-  border-color: rgb(var(--color-primary) / 0.5);
-  color: rgb(var(--color-primary));
-  outline: none;
 }
 .cell-note {
   display: block;
