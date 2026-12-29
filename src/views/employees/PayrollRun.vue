@@ -95,14 +95,15 @@
                 </td>
                 <td class="px-3 py-2 text-text-secondary">{{ line.cost_center_name || '-' }}</td>
                 <td class="px-3 py-2">
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    v-model.number="line.amount"
-                    :disabled="preview?.already_posted"
-                    class="w-32 h-9 px-2 bg-surface-ground border border-surface-border rounded-lg text-text-primary font-mono font-bold text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none disabled:opacity-60"
-                  />
+                  <div class="w-40">
+                    <AppCurrencyInput
+                      :id="`payroll-run-amount-${line.employee_id}`"
+                      v-model="line.amount"
+                      :precision="2"
+                      :disabled="preview?.already_posted"
+                      input-class="!h-9 !px-2 !rounded-lg !bg-surface-ground !border-surface-border focus:!border-primary"
+                    />
+                  </div>
                 </td>
                 <td class="px-3 py-2 font-mono font-bold text-danger">
                   {{ line.current_balance < 0 ? formatCurrency(Math.abs(line.current_balance)) : '-' }}
@@ -215,14 +216,15 @@
                 المبلغ المستلم للصرف (اختياري)
               </label>
               <div class="flex items-center gap-2">
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  v-model.number="availableAmount"
-                  placeholder="مثال: 15000"
-                  class="w-48 h-10 px-3 bg-surface-card border border-surface-border rounded-lg text-text-primary font-mono text-sm font-bold focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none"
-                />
+                <div class="w-48">
+                  <AppCurrencyInput
+                    id="payroll-available-amount"
+                    v-model="availableAmount"
+                    :precision="2"
+                    placeholder="مثال: 15,000"
+                    input-class="!h-10 !rounded-lg !bg-surface-card !border-surface-border focus:!border-primary"
+                  />
+                </div>
                 <AppButton v-if="isDistributing" size="sm" variant="secondary" @click="availableAmount = ''">
                   مسح
                 </AppButton>
@@ -294,15 +296,16 @@
                 <td class="px-3 py-2 font-mono font-bold text-success">{{ formatCurrency(line.balance) }}</td>
                 <td class="px-3 py-2">
                   <div class="flex items-center gap-1.5">
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      v-model.number="line.amount"
-                      @change="pinLine(line)"
-                      :disabled="!line.selected"
-                      class="w-32 h-9 px-2 bg-surface-ground border border-surface-border rounded-lg text-text-primary font-mono font-bold text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none disabled:opacity-60"
-                    />
+                    <div class="w-40">
+                      <AppCurrencyInput
+                        :id="`payroll-pay-amount-${line.employee_id}`"
+                        v-model="line.amount"
+                        :precision="2"
+                        :disabled="!line.selected"
+                        input-class="!h-9 !px-2 !rounded-lg !bg-surface-ground !border-surface-border focus:!border-primary"
+                        @update:model-value="pinLine(line)"
+                      />
+                    </div>
                     <button
                       v-if="line.pinned"
                       type="button"
@@ -435,6 +438,7 @@ import { distributeByEntitlement } from '@/utils/payrollDistribution'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
+import AppCurrencyInput from '@/components/ui/AppCurrencyInput.vue'
 import TreasuriesDropdown from '@/components/forms/TreasuriesDropdown.vue'
 import BanksDropdown from '@/components/forms/BanksDropdown.vue'
 
@@ -502,7 +506,8 @@ const loadPreview = async () => {
   try {
     const { data } = await payrollService.preview(period.value, runDate.value)
     preview.value = data.data
-    runLines.value = (data.data.employees || []).map((e) => ({ ...e, amount: e.basic_salary }))
+    // الشهر المرحّل يعرض المبلغ المرحّل فعلاً، وغير المرحّل يبدأ بالراتب الأساسي
+    runLines.value = (data.data.employees || []).map((e) => ({ ...e, amount: e.posted_amount ?? e.basic_salary }))
   } catch (err) {
     toast.error(errorMessage(err, 'تعذر تحميل معاينة الرواتب.'))
   } finally {
