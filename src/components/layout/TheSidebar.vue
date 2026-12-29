@@ -323,6 +323,10 @@ const filteredNavLinks = computed(() => {
       if (!isNavItemEnabledBySetting(item)) {
         return null
       }
+      // «حسابي» يظهر بالارتباط بملف موظف وليس بصلاحية
+      if (item.requiresEmployeeLink) {
+        return authStore.isLinkedToEmployee ? item : null
+      }
       if (item.children) {
         if (item.permission && !authStore.can(item.permission)) return null
         const filteredChildren = filterChildren(item.children)

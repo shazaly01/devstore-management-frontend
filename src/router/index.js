@@ -21,6 +21,7 @@ const SalesRepresentativesList = () =>
   import('@/views/sales-representatives/SalesRepresentativesList.vue')
 const EmployeesList = () => import('@/views/employees/EmployeesList.vue')
 const PayrollRun = () => import('@/views/employees/PayrollRun.vue')
+const MyAccountView = () => import('@/views/employees/MyAccountView.vue')
 const SuppliersList = () => import('@/views/suppliers/SuppliersList.vue')
 
 // --- 2. مسارات موديول المحاسبة والمالية ---
@@ -131,6 +132,13 @@ const routes = [
         path: 'dashboard',
         name: 'Dashboard',
         component: DashboardView,
+      },
+
+      // حساب الموظف المرتبط بالمستخدم الحالي (بلا صلاحية: السيرفر لا يعيد إلا حساب صاحب الجلسة)
+      {
+        path: 'my-account',
+        name: 'MyAccount',
+        component: MyAccountView,
       },
 
       // ==========================================

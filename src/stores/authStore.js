@@ -34,6 +34,8 @@ export const useAuthStore = defineStore('auth', {
     isStoreLocked: (state) => Boolean(state.user?.store_id),
     isTreasuryLocked: (state) => Boolean(state.user?.treasury_id),
     isBankLocked: (state) => Boolean(state.user?.bank_id),
+    // هل المستخدم مرتبط بملف موظف؟ (يُظهر شاشة «حسابي»)
+    isLinkedToEmployee: (state) => Boolean(state.user?.employee_id),
     permissions: (state) => {
       if (state.user && state.user.roles) {
         const allPermissions = state.user.roles.flatMap((role) =>

@@ -120,6 +120,20 @@
           </p>
         </div>
 
+        <div v-if="canLinkEmployee" class="space-y-1">
+          <EmployeesDropdown
+            id="user-employee"
+            label="الموظف المرتبط (اختياري)"
+            v-model="form.employee_id"
+            :current-employee="initialData?.employee || null"
+            placeholder="بدون ربط بموظف..."
+          />
+          <p class="text-[11px] text-text-muted leading-relaxed pr-1">
+            عند الربط تظهر للمستخدم شاشة «حسابي» وفيها راتبه وسلفه ومشترياته هو فقط. ولإخفاء حسابات
+            بقية الموظفين عنه تأكد أن دوره لا يملك صلاحية عرض الموظفين.
+          </p>
+        </div>
+
         <!-- خيار تفعيل الرقابة المخزنية -->
         <label
           for="user-stock-control"
@@ -189,8 +203,9 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useSettingStore } from '@/stores/settingStore'
+import { useAuthStore } from '@/stores/authStore'
 import AppInput from '@/components/ui/AppInput.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppDropdown from '@/components/ui/AppDropdown.vue'
@@ -201,8 +216,13 @@ import BanksDropdown from '@/components/forms/BanksDropdown.vue'
 import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
 import SalesRepresentativesDropdown from '@/components/forms/SalesRepresentativesDropdown.vue'
 import PriceListsDropdown from '@/components/forms/PriceListsDropdown.vue'
+import EmployeesDropdown from '@/components/forms/EmployeesDropdown.vue'
 
 const settingStore = useSettingStore()
+const authStore = useAuthStore()
+
+// قائمة الموظفين تتطلب صلاحية عرضهم؛ بدونها يُخفى الحقل ويبقى الربط القائم كما هو
+const canLinkEmployee = computed(() => authStore.can('employee.view'))
 
 const props = defineProps({
   initialData: {
@@ -237,6 +257,7 @@ const form = ref({
   bank_id: null,
   cost_center_id: null,
   sales_representative_id: null,
+  employee_id: null,
   price_list_id: null,
   stock_control: false,
 })
@@ -261,6 +282,7 @@ watch(
         sales_representative_id: newData.sales_representative_id
           ? Number(newData.sales_representative_id)
           : null,
+        employee_id: newData.employee_id ? Number(newData.employee_id) : null,
         price_list_id: newData.price_list_id ? Number(newData.price_list_id) : null,
         stock_control: Boolean(newData.stock_control),
       }
@@ -279,6 +301,7 @@ watch(
         bank_id: null,
         cost_center_id: null,
         sales_representative_id: null,
+        employee_id: null,
         price_list_id: null,
         stock_control: false,
       }
@@ -301,6 +324,12 @@ const handleSubmit = () => {
       : null
   } else {
     delete payload.sales_representative_id
+  }
+
+  if (canLinkEmployee.value) {
+    payload.employee_id = form.value.employee_id ? Number(form.value.employee_id) : null
+  } else {
+    delete payload.employee_id
   }
 
   if (payload.id && !payload.password) {

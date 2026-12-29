@@ -20,6 +20,21 @@ export default {
     return apiClient.get(`${resource}/${id}/statement`, { params })
   },
 
+  // كشف حساب الموظف المرتبط بالمستخدم الحالي (السيرفر يحدد الموظف من جلسة الدخول)
+  getMyStatement() {
+    return apiClient.get('/my-account/statement')
+  },
+
+  // أصناف فاتورة من مشتريات الموظف
+  getPurchaseInvoice(id, saleId) {
+    return apiClient.get(`${resource}/${id}/purchases/${saleId}`)
+  },
+
+  // أصناف فاتورة من مشتريات المستخدم الحالي (السيرفر يرفض أي فاتورة لا تخصه)
+  getMyPurchaseInvoice(saleId) {
+    return apiClient.get(`/my-account/purchases/${saleId}`)
+  },
+
   create(payload) {
     return apiClient.post(resource, payload)
   },

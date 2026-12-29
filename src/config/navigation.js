@@ -8,6 +8,7 @@ import {
   ShoppingCartIcon,
   ReceiptRefundIcon,
   ArchiveBoxIcon,
+  UserCircleIcon,
 } from '@heroicons/vue/24/outline'
 
 /**
@@ -28,6 +29,13 @@ export const navigationConfig = [
     routeName: 'Dashboard',
     icon: HomeIcon,
     permission: 'dashboard.view',
+    theme: 'primary',
+  },
+  {
+    name: 'حسابي',
+    routeName: 'MyAccount',
+    icon: UserCircleIcon,
+    requiresEmployeeLink: true,
     theme: 'primary',
   },
   {
