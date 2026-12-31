@@ -108,6 +108,22 @@
           </button>
 
           <button
+            type="button"
+            @click="$emit('print-transfer', item)"
+            class="p-1.5 text-info hover:bg-info/10 rounded-lg transition-colors cursor-pointer"
+            title="طباعة سند التحويل"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
+              />
+            </svg>
+          </button>
+
+          <button
             @click="$emit('edit-transfer', item)"
             class="p-1.5 text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
             title="عرض / تعديل سند التحويل"
@@ -159,7 +175,14 @@ defineProps({
   loading: { type: Boolean, default: false },
 })
 
-defineEmits(['page-change', 'edit-transfer', 'confirm-transfer', 'delete-transfer', 'row-clicked'])
+defineEmits([
+  'page-change',
+  'edit-transfer',
+  'print-transfer',
+  'confirm-transfer',
+  'delete-transfer',
+  'row-clicked',
+])
 
 const authStore = useAuthStore()
 const isScopedUser = computed(() => authStore.isStoreLocked || authStore.isBranchLocked)

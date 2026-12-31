@@ -727,6 +727,12 @@ const routes = [
     meta: { requiresAuth: true, permission: 'purchase.view' },
   },
   {
+    path: '/print/stock-transfers/:id',
+    name: 'PrintStockTransfer',
+    component: () => import('@/views/stock-transfers/StockTransferPrint.vue'),
+    meta: { requiresAuth: true, permission: 'stock_transfer.view' },
+  },
+  {
     path: '/print/vouchers/:id',
     name: 'PrintVoucher',
     component: () => import('@/views/vouchers/VoucherPrint.vue'),

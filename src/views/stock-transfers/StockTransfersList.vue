@@ -55,6 +55,7 @@
       :loading="loading"
       @page-change="handlePageChange"
       @edit-transfer="goToEditPage"
+      @print-transfer="openPrintPage"
       @confirm-transfer="openConfirmDialog"
       @delete-transfer="openDeleteDialog"
       @row-clicked="goToEditPage"
@@ -180,6 +181,7 @@ onMounted(async () => {
 
 const goToCreatePage = () => router.push('/app/stock-transfers/create')
 const goToEditPage = (transfer) => router.push(`/app/stock-transfers/${transfer.id}/edit`)
+const openPrintPage = (transfer) => window.open(`/print/stock-transfers/${transfer.id}`, '_blank')
 
 // اعتماد سريع للمسودة
 const isConfirmDialogOpen = ref(false)
