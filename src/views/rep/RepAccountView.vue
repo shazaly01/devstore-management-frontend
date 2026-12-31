@@ -23,6 +23,15 @@
       </button>
     </section>
 
+    <button
+      type="button"
+      class="w-full rounded-xl border border-surface-border bg-surface-section px-4 py-3 flex items-center gap-2 text-sm font-bold text-text-primary"
+      @click="showPasswordDialog = true"
+    >
+      <KeyIcon class="h-5 w-5 text-text-muted" />
+      تغيير كلمة المرور
+    </button>
+
     <!-- تثبيت التطبيق على الشاشة الرئيسية (يختفي بعد التثبيت) -->
     <RepInstallCard />
 
@@ -135,6 +144,8 @@
       message="هل تريد تسجيل الخروج من تطبيق المندوب؟"
       @confirmed="authStore.logout()"
     />
+
+    <ChangePasswordDialog v-model="showPasswordDialog" />
   </div>
 </template>
 
@@ -147,7 +158,8 @@ import { formatCurrency } from '@/utils/formatters'
 import SkeletonCard from '@/components/ui/SkeletonCard.vue'
 import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
 import RepInstallCard from '@/components/rep/RepInstallCard.vue'
-import { UserCircleIcon, ArrowRightOnRectangleIcon } from '@heroicons/vue/24/outline'
+import ChangePasswordDialog from '@/components/account/ChangePasswordDialog.vue'
+import { UserCircleIcon, ArrowRightOnRectangleIcon, KeyIcon } from '@heroicons/vue/24/outline'
 
 const authStore = useAuthStore()
 const repStore = useRepPortalStore()
@@ -161,6 +173,7 @@ const periods = [
 ]
 const activePeriod = ref('month')
 const showLogoutDialog = ref(false)
+const showPasswordDialog = ref(false)
 
 const toIsoDate = (date) => {
   const offset = date.getTimezoneOffset() * 60000

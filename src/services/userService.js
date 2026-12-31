@@ -31,6 +31,11 @@ export default {
     return apiClient.put(`${resource}/${id}`, payload)
   },
 
+  // إعادة تعيين كلمة مرور مستخدم نسيها (تُعيد كلمة مؤقتة تظهر مرة واحدة)
+  resetPassword(id) {
+    return apiClient.post(`${resource}/${id}/reset-password`)
+  },
+
   // حذف مستخدم من النظام
   delete(id) {
     return apiClient.delete(`${resource}/${id}`)

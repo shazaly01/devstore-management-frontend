@@ -62,6 +62,11 @@ export const useUserStore = defineStore('users', {
       }
     },
 
+    async resetUserPassword(id) {
+      const response = await userService.resetPassword(id)
+      return response.data.temporary_password
+    },
+
     async deleteUser(id) {
       try {
         await userService.delete(id)

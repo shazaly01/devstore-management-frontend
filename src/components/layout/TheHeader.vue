@@ -108,13 +108,49 @@
 
       <div class="h-6 w-[1px] bg-surface-border hidden sm:block"></div>
 
-      <!-- معلومات المستخدم -->
-      <div class="flex items-center gap-2">
-        <span class="font-medium text-sm text-text-primary hidden sm:inline">
-          {{ authStore.user?.full_name }}
-        </span>
-      </div>
+      <!-- قائمة المستخدم -->
+      <Menu as="div" class="relative">
+        <MenuButton
+          class="flex items-center gap-1.5 p-2 rounded-xl text-text-primary hover:text-primary hover:bg-surface-ground transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+          aria-label="قائمة المستخدم"
+        >
+          <UserCircleIcon class="h-6 w-6 sm:h-5 sm:w-5" />
+          <span class="font-medium text-sm hidden sm:inline">{{ authStore.user?.full_name }}</span>
+          <ChevronDownIcon class="h-4 w-4 text-text-muted hidden sm:block" />
+        </MenuButton>
+        <MenuItems
+          class="absolute left-0 mt-2 w-56 rounded-xl border border-surface-border bg-surface-section shadow-2xl p-1.5 z-50 focus:outline-none"
+        >
+          <p class="px-3 py-2 text-xs text-text-muted truncate sm:hidden">
+            {{ authStore.user?.full_name }}
+          </p>
+          <MenuItem v-slot="{ active }">
+            <button
+              type="button"
+              class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-text-primary cursor-pointer"
+              :class="{ 'bg-surface-ground': active }"
+              @click="showPasswordDialog = true"
+            >
+              <KeyIcon class="h-5 w-5 text-text-muted" />
+              تغيير كلمة المرور
+            </button>
+          </MenuItem>
+          <MenuItem v-slot="{ active }">
+            <button
+              type="button"
+              class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-danger cursor-pointer"
+              :class="{ 'bg-danger/10': active }"
+              @click="authStore.logout()"
+            >
+              <ArrowLeftOnRectangleIcon class="h-5 w-5" />
+              تسجيل الخروج
+            </button>
+          </MenuItem>
+        </MenuItems>
+      </Menu>
     </div>
+
+    <ChangePasswordDialog v-model="showPasswordDialog" />
 
     <!-- نافذة تفعيل الترخيص المنبثقة -->
     <LicenseActivationModal v-model:isOpen="showActivationModal" />
@@ -128,7 +164,9 @@ import { storeToRefs } from 'pinia'
 import { useAuthStore } from '@/stores/authStore'
 import { useThemeStore } from '@/stores/themeStore'
 import { useFiscalYearStore } from '@/stores/fiscalYearStore'
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/vue'
 import LicenseActivationModal from '@/components/ui/LicenseActivationModal.vue'
+import ChangePasswordDialog from '@/components/account/ChangePasswordDialog.vue'
 import {
   Bars3Icon,
   SunIcon,
@@ -137,6 +175,10 @@ import {
   SparklesIcon,
   ExclamationTriangleIcon,
   CalendarDaysIcon,
+  UserCircleIcon,
+  ChevronDownIcon,
+  KeyIcon,
+  ArrowLeftOnRectangleIcon,
 } from '@heroicons/vue/24/outline'
 
 defineEmits(['open-sidebar'])
@@ -151,6 +193,7 @@ const openFiscalYears = computed(() =>
 )
 
 const showActivationModal = ref(false)
+const showPasswordDialog = ref(false)
 
 onMounted(() => {
   if (authStore.can('fiscal_year.view') && fiscalYears.value.length === 0) {

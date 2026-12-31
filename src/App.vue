@@ -1,9 +1,11 @@
 <!--src\App.vue--->
 <template>
   <router-view />
+  <SessionExpiredDialog />
 </template>
 
 <script setup>
+import SessionExpiredDialog from '@/components/account/SessionExpiredDialog.vue'
 // [جديد] استيراد متجر الثيمات الذي أنشأناه
 import { useThemeStore } from '@/stores/themeStore'
 

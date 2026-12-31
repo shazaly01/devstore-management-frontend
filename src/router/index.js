@@ -693,6 +693,14 @@ const routes = [
     ],
   },
 
+  // --- صفحة إلزامية لمن دخل بكلمة مرور مؤقتة ---
+  {
+    path: '/change-password',
+    name: 'ForcePasswordChange',
+    component: () => import('@/views/account/ForcePasswordChangeView.vue'),
+    meta: { requiresAuth: true },
+  },
+
   // --- مسارات نوافذ الطباعة الكاملة المعزولة ---
   {
     path: '/print/companies-summary',
@@ -758,6 +766,24 @@ router.beforeEach(async (to, from, next) => {
       authStore.returnUrl = to.fullPath
       next({ name: 'Login' })
     } else {
+      // الجلسة منتهية وقد اختار المستخدم مغادرة الصفحة: لا فائدة من فتح شاشة أخرى قبل الدخول
+      if (authStore.sessionExpired && to.path !== from.path) {
+        next(false)
+        authStore.endLocalSession()
+        return
+      }
+
+      // قبل أي توجيه آخر (بما فيه تطبيق المندوب) حتى لا يتجاوز أحد تغيير الكلمة المؤقتة
+      const mustChangePassword = Boolean(authStore.user?.must_change_password)
+      if (mustChangePassword) {
+        next(to.name === 'ForcePasswordChange' ? undefined : { name: 'ForcePasswordChange' })
+        return
+      }
+      if (to.name === 'ForcePasswordChange') {
+        next({ name: 'Dashboard' })
+        return
+      }
+
       if (!userRefreshPromise) {
         userRefreshPromise = authStore.refreshCurrentUser()
       }

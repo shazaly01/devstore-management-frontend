@@ -126,6 +126,25 @@
               <span v-else>تسجيل الدخول</span>
             </button>
           </div>
+
+          <!-- نسيان كلمة المرور -->
+          <div class="text-center">
+            <button
+              type="button"
+              class="text-xs font-bold text-text-secondary hover:text-primary transition-colors cursor-pointer"
+              :aria-expanded="showForgotHelp"
+              @click="showForgotHelp = !showForgotHelp"
+            >
+              نسيت كلمة المرور؟
+            </button>
+            <p
+              v-if="showForgotHelp"
+              class="mt-2 p-3 rounded-xl border border-surface-border bg-surface-ground text-xs leading-relaxed text-text-secondary animate-fade-in"
+            >
+              تواصل مع مدير النظام في منشأتك ليعطيك كلمة مرور مؤقتة، ثم ادخل بها واختر كلمتك
+              الجديدة.
+            </p>
+          </div>
         </form>
       </div>
     </div>
@@ -154,6 +173,7 @@ const router = useRouter()
 const credentials = reactive({ username: '', password: '' })
 const isLoading = ref(false)
 const errorMessage = ref('')
+const showForgotHelp = ref(false)
 
 const handleLogin = async () => {
   isLoading.value = true
@@ -164,6 +184,9 @@ const handleLogin = async () => {
   } catch (error) {
     if (error.response && error.response.status === 401) {
       errorMessage.value = 'اسم المستخدم أو كلمة المرور غير صحيحة.'
+    } else if (error.response?.status === 429) {
+      errorMessage.value =
+        error.response.data?.message || 'محاولات دخول كثيرة. انتظر دقيقة ثم حاول مرة أخرى.'
     } else {
       errorMessage.value = 'حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.'
     }

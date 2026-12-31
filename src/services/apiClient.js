@@ -35,6 +35,19 @@ apiClient.interceptors.response.use(
         authStore.setLicense(licenseStatus)
       }
     }
+
+    // انتهاء الجلسة: تنبيه فقط دون مغادرة الصفحة. طلب الدخول والخروج لهما معالجتهما الخاصة
+    if (
+      error.response?.status === 401 &&
+      !['/login', '/logout'].includes(error.config?.url) &&
+      error.config?.headers?.Authorization
+    ) {
+      const authStore = useAuthStore()
+      // رد متأخر لتوكن سابق لا يعني انتهاء الجلسة الحالية
+      if (error.config.headers.Authorization === `Bearer ${authStore.token}`) {
+        authStore.markSessionExpired(error.config.method !== 'get')
+      }
+    }
     return Promise.reject(error)
   },
 )

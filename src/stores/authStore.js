@@ -9,6 +9,8 @@ export const useAuthStore = defineStore('auth', {
     token: localStorage.getItem('token') || null,
     license: JSON.parse(localStorage.getItem('license')) || null,
     returnUrl: null,
+    sessionExpired: false, // رفض الخادم التوكن الحالي
+    sessionExpiredNotice: false, // ظهور نافذة التنبيه
   }),
 
   getters: {
@@ -108,18 +110,46 @@ export const useAuthStore = defineStore('auth', {
       } catch (error) {
         console.error('Logout API call failed, but clearing local state anyway:', error)
       } finally {
-        // --- تنظيف الحالة المحلية ---
-        this.user = null
-        this.token = null
-        this.license = null
-        this.returnUrl = null
+        this.endLocalSession()
+      }
+    },
 
-        localStorage.removeItem('token')
-        localStorage.removeItem('user')
-        localStorage.removeItem('license')
+    /**
+     * إنهاء الجلسة في المتصفح فقط (بعد الخروج، أو عندما ينهيها الخادم)
+     */
+    endLocalSession() {
+      // --- تنظيف الحالة المحلية ---
+      this.user = null
+      this.token = null
+      this.license = null
+      this.returnUrl = null
 
-        // --- التوجيه الإجباري لصفحة الدخول ---
-        window.location.href = '/login'
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+      localStorage.removeItem('license')
+
+      // --- التوجيه الإجباري لصفحة الدخول ---
+      window.location.href = '/login'
+    },
+
+    /**
+     * التنبيه لانتهاء الجلسة مرة واحدة، ثم عند كل محاولة حفظ فقط حتى لا تزعج طلبات الخلفية المستخدم
+     */
+    markSessionExpired(isWriteRequest) {
+      if (!this.sessionExpired || isWriteRequest) {
+        this.sessionExpiredNotice = true
+      }
+      this.sessionExpired = true
+    },
+
+    /**
+     * تغيير المستخدم الحالي لكلمة مروره
+     */
+    async changePassword(payload) {
+      await authService.changePassword(payload)
+      if (this.user) {
+        this.user = { ...this.user, must_change_password: false }
+        localStorage.setItem('user', JSON.stringify(this.user))
       }
     },
 

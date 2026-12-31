@@ -85,6 +85,14 @@
               تعديل
             </button>
             <button
+              v-if="canResetPassword(item)"
+              @click.stop="openResetDialog(item)"
+              class="font-semibold text-primary hover:text-primary-dark whitespace-nowrap cursor-pointer"
+              title="إعطاء كلمة مرور مؤقتة لمن نسي كلمته"
+            >
+              إعادة تعيين كلمة المرور
+            </button>
+            <button
               v-if="!hasSuperAdminRole(item)"
               @click.stop="openDeleteDialog(item)"
               class="font-semibold text-danger hover:text-red-700 cursor-pointer"
@@ -111,12 +119,49 @@
       :message="`هل أنت متأكد من رغبتك في حذف المستخدم '${userToDelete?.full_name}'؟`"
       @confirmed="deleteSelectedUser"
     />
+
+    <AppConfirmDialog
+      v-model="isResetDialogOpen"
+      title="إعادة تعيين كلمة المرور"
+      :message="`ستتوقف كلمة مرور '${userToReset?.full_name}' الحالية ويخرج من أجهزته المفتوحة، وتظهر لك كلمة مؤقتة ترسلها له. هل تريد المتابعة؟`"
+      @confirmed="resetSelectedUserPassword"
+    />
+
+    <AppDialog
+      :model-value="Boolean(temporaryPassword)"
+      title="كلمة المرور المؤقتة"
+      size-class="max-w-sm"
+      dir="rtl"
+      @update:model-value="temporaryPassword = ''"
+    >
+      <div class="space-y-4 text-center">
+        <p class="text-sm text-text-secondary">
+          أرسل هذه الكلمة إلى <strong>{{ userToReset?.full_name }}</strong>
+        </p>
+        <p
+          class="select-all rounded-xl border border-primary/25 bg-primary/10 py-4 text-3xl font-black font-mono tracking-widest text-primary"
+          dir="ltr"
+        >
+          {{ temporaryPassword }}
+        </p>
+        <p class="text-xs text-text-muted leading-relaxed">
+          لن تظهر مرة أخرى بعد إغلاق النافذة. سيختار المستخدم كلمته الخاصة عند الدخول بها.
+        </p>
+        <div class="flex justify-center gap-3">
+          <AppButton type="button" size="sm" @click="copyTemporaryPassword">نسخ</AppButton>
+          <AppButton type="button" size="sm" variant="secondary" @click="temporaryPassword = ''">
+            إغلاق
+          </AppButton>
+        </div>
+      </div>
+    </AppDialog>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useUserStore } from '@/stores/userStore'
+import { useAuthStore } from '@/stores/authStore'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
 
@@ -125,11 +170,13 @@ import AppTable from '@/components/ui/AppTable.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppConfirmDialog from '@/components/ui/AppConfirmDialog.vue'
+import AppDialog from '@/components/ui/AppDialog.vue'
 import AppPagination from '@/components/ui/AppPagination.vue'
 import UserModal from './UserModal.vue'
 
 // إعدادات
 const userStore = useUserStore()
+const authStore = useAuthStore()
 const { users, loading, pagination } = storeToRefs(userStore)
 const toast = useToast()
 
@@ -220,6 +267,38 @@ const deleteSelectedUser = async () => {
     } finally {
       userToDelete.value = null
     }
+  }
+}
+
+// منطق إعادة تعيين كلمة المرور لمن نسيها
+const isResetDialogOpen = ref(false)
+const userToReset = ref(null)
+const temporaryPassword = ref('')
+
+// المدير يغيّر كلمته هو من قائمة حسابه أعلى الشاشة
+const canResetPassword = (user) =>
+  authStore.can('user.update') && !hasSuperAdminRole(user) && user.id !== authStore.user?.id
+
+const openResetDialog = (user) => {
+  userToReset.value = user
+  isResetDialogOpen.value = true
+}
+
+const resetSelectedUserPassword = async () => {
+  try {
+    temporaryPassword.value = await userStore.resetUserPassword(userToReset.value.id)
+  } catch (error) {
+    toast.error(error.response?.data?.message || 'تعذرت إعادة تعيين كلمة المرور.')
+  }
+}
+
+const copyTemporaryPassword = async () => {
+  try {
+    await navigator.clipboard.writeText(temporaryPassword.value)
+    toast.success('تم نسخ كلمة المرور المؤقتة.')
+  } catch {
+    // النسخ الآلي غير متاح عند فتح النظام عبر HTTP
+    toast.info('تعذر النسخ التلقائي. حدد الرقم وانسخه يدوياً.')
   }
 }
 </script>

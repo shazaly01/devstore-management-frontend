@@ -157,11 +157,15 @@
         </label>
       </section>
 
-      <!-- 3. كلمة المرور -->
-      <section class="rounded-xl border border-surface-border/70 bg-surface-ground/35 p-4 space-y-3.5">
-        <h4 class="text-xs font-bold text-primary tracking-wide">
-          {{ form.id ? 'تغيير كلمة المرور (اختياري)' : 'كلمة المرور' }}
-        </h4>
+      <!-- 3. كلمة المرور الأولى (للمستخدم الجديد فقط؛ وبعدها «إعادة تعيين كلمة المرور» من القائمة) -->
+      <section
+        v-if="!form.id"
+        class="rounded-xl border border-surface-border/70 bg-surface-ground/35 p-4 space-y-3.5"
+      >
+        <h4 class="text-xs font-bold text-primary tracking-wide">كلمة المرور الأولى</h4>
+        <p class="text-[11px] text-text-muted leading-relaxed -mt-2">
+          سيختار المستخدم كلمته الخاصة عند أول دخول.
+        </p>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <AppInput
@@ -170,7 +174,7 @@
             type="password"
             v-model="form.password"
             placeholder="••••••••"
-            :required="!form.id"
+            required
             autocomplete="new-password"
           />
           <AppInput
@@ -179,7 +183,7 @@
             type="password"
             v-model="form.password_confirmation"
             placeholder="••••••••"
-            :required="!form.id || !!form.password"
+            required
             autocomplete="new-password"
           />
         </div>

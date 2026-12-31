@@ -11,4 +11,8 @@ export default {
   getUser() {
     return apiClient.get('/user')
   },
+  // تغيير المستخدم الحالي لكلمة مروره
+  changePassword(payload) {
+    return apiClient.put('/account/password', payload)
+  },
 }
