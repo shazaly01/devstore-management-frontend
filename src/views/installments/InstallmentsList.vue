@@ -15,20 +15,20 @@
 
       <div class="flex items-center gap-2 flex-wrap no-print">
         <button
-          v-if="activeTab === 'weekly_report'"
           type="button"
-          @click="printWeeklyReport"
+          @click="isReportShareModalOpen = true"
           class="px-3 py-2 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs font-black flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+          title="حفظ التقرير الأسبوعي أو إرساله عبر واتساب"
         >
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path
               stroke-linecap="round"
               stroke-linejoin="round"
               stroke-width="2"
-              d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"
+              d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
             />
           </svg>
-          <span>طباعة تقرير المديونيات</span>
+          <span>تقرير PDF</span>
         </button>
 
         <button
@@ -982,6 +982,9 @@
       @updated="handlePaymentUpdated"
       @reversed="handlePaymentReversed"
     />
+
+    <!-- 7. نافذة حفظ التقرير الأسبوعي PDF أو إرساله عبر واتساب -->
+    <WeeklyReportShareModal v-model="isReportShareModalOpen" :report-date="summary.date" />
   </div>
 </template>
 
@@ -994,6 +997,7 @@ import { formatCurrency } from '@/utils/formatters'
 import { useToast } from 'vue-toastification'
 import CollectInstallmentModal from './components/CollectInstallmentModal.vue'
 import EditInstallmentPaymentModal from './components/EditInstallmentPaymentModal.vue'
+import WeeklyReportShareModal from './components/WeeklyReportShareModal.vue'
 
 const toast = useToast()
 const authStore = useAuthStore()
@@ -1009,6 +1013,7 @@ const activeTab = ref('today')
 const expandedCustomers = ref([])
 const isCollectModalOpen = ref(false)
 const selectedInstallment = ref(null)
+const isReportShareModalOpen = ref(false)
 
 // حالات التعديل والتراجع الفوري على سندات التحصيل
 const lastCollectedAction = ref(null)
@@ -1180,10 +1185,6 @@ const handlePaymentReversed = async ({ voucherId }) => {
 const openVoucherPrint = (voucherId) => {
   if (!voucherId) return
   window.open(`/print/vouchers/${voucherId}`, '_blank')
-}
-
-const printWeeklyReport = () => {
-  window.print()
 }
 
 const parseSudanPhoneForWhatsApp = (rawPhone) => {

@@ -34,6 +34,15 @@ export default {
   },
 
   /**
+   * تقرير المديونيات الأسبوعي كملف PDF جاهز للحفظ أو الإرسال
+   */
+  getWeeklyDebtReportPdf() {
+    return apiClient.get(`${resource}/weekly-debt-report/pdf`, {
+      responseType: 'blob',
+    })
+  },
+
+  /**
    * جلب الأقساط المفتوحة المستحقة على عميل محدد مرتبة حسب الأقدمية (FIFO)
    */
   getByCustomer(customerId) {
