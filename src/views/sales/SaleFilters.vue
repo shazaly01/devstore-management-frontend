@@ -273,6 +273,12 @@
         </div>
       </div>
     </div>
+
+    <div v-if="hasActiveFilters" class="flex justify-end">
+      <AppButton type="button" variant="outline" size="sm" @click="$emit('clear')">
+        مسح الفلاتر
+      </AppButton>
+    </div>
   </div>
 </template>
 
@@ -280,9 +286,16 @@
 import { computed, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/authStore'
 import { useLookupStore } from '@/stores/lookupStore'
+import AppButton from '@/components/ui/AppButton.vue'
 import StoresDropdown from '@/components/forms/StoresDropdown.vue'
 import CustomersDropdown from '@/components/forms/CustomersDropdown.vue'
 import CostCentersDropdown from '@/components/forms/CostCentersDropdown.vue'
+
+defineProps({
+  hasActiveFilters: { type: Boolean, default: false },
+})
+
+defineEmits(['clear'])
 
 const authStore = useAuthStore()
 const lookupStore = useLookupStore()

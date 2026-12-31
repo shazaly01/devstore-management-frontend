@@ -6,6 +6,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useSettingStore } from '@/stores/settingStore'
 import { useLookupStore } from '@/stores/lookupStore'
 import { useDynamicDetails } from '@/composables/useDynamicDetails'
+import { useReturnToList } from '@/composables/useListQueryState'
 import { useToast } from 'vue-toastification'
 import {
   getAllowedUnitsForStore,
@@ -109,6 +110,11 @@ function compareBatchesFefo(a, b) {
 export function useSaleFormLogic() {
   const router = useRouter()
   const route = useRoute()
+  const returnToList = useReturnToList('/app/sales', [
+    'SalesList',
+    'RepSaleDraftsList',
+    'InstallmentsList',
+  ])
   const toast = useToast()
 
   const saleStore = useSaleStore()
@@ -2621,7 +2627,7 @@ export function useSaleFormLogic() {
               ? 'تم حفظ تعديلات مسودة المبيعات بنجاح.'
               : 'تم تحديث ومزامنة مستند المبيعات بنجاح.',
         )
-        router.push('/app/sales')
+        returnToList()
       } else {
         const response = await saleStore.createSale(finalPayload)
         const savedSaleObj = response?.data || response
@@ -2698,7 +2704,7 @@ export function useSaleFormLogic() {
         if (isPos.value) {
           await resetFormForNextSale()
         } else {
-          router.push('/app/sales')
+          returnToList()
         }
       }
     } catch {
@@ -2715,7 +2721,7 @@ export function useSaleFormLogic() {
     if (isPos.value) {
       exitPosTerminal()
     } else {
-      router.push('/app/sales')
+      returnToList()
     }
   }
 

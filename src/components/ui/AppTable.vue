@@ -24,7 +24,7 @@
             </th>
           </tr>
         </thead>
-        <tbody class="bg-surface-section">
+        <tbody ref="tableBody" class="bg-surface-section">
           <!-- حالة التحميل -->
           <tr v-if="isLoading">
             <td :colspan="headers.length" class="px-6 py-16 text-center">
@@ -63,7 +63,8 @@
             :key="item.id"
             @click="handleRowClick(item)"
             class="hover:bg-black/5 dark:hover:bg-white/5 transition-colors duration-200"
-            :class="{ 'cursor-pointer': rowClickable }"
+            :class="{ 'cursor-pointer': rowClickable, 'bg-primary/10': isHighlighted(item) }"
+            :data-highlighted="isHighlighted(item) || undefined"
           >
             <td
               v-for="header in headers"
@@ -83,6 +84,8 @@
 </template>
 
 <script setup>
+import { ref, watch } from 'vue'
+
 // تعريف الـ props والـ emits بشكل صريح
 const props = defineProps({
   headers: {
@@ -107,9 +110,28 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  // معرّف صف يُمرَّر الجدول إليه ويُميَّز (اختياري)
+  highlightedId: {
+    type: [Number, String],
+    default: null,
+  },
 })
 
 const emit = defineEmits(['row-click'])
+
+const tableBody = ref(null)
+
+const isHighlighted = (item) =>
+  props.highlightedId !== null && String(item.id) === String(props.highlightedId)
+
+watch(
+  () => props.highlightedId,
+  (id) => {
+    if (id === null) return
+    tableBody.value?.querySelector('[data-highlighted]')?.scrollIntoView({ block: 'center' })
+  },
+  { flush: 'post' },
+)
 
 // دالة جديدة لمعالجة النقر على الصف
 function handleRowClick(item) {

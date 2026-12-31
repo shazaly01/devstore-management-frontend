@@ -35,21 +35,33 @@ export const useSaleStore = defineStore('sale', () => {
     }, {})
   }
 
+  // رقم آخر طلب للقائمة، لتجاهل استجابة طلب أقدم تصل متأخرة
+  let latestListRequest = 0
+
   // --- Actions ---
-  async function fetchSales(page = 1, filters = {}) {
-    loading.value = true
+  /**
+   * silent: تحديث في الخلفية يُبقي الصفوف الحالية معروضة بدلاً من مؤشر التحميل
+   * تُرجع true إذا طُبقت بيانات هذا الطلب على القائمة
+   */
+  async function fetchSales(page = 1, filters = {}, { silent = false } = {}) {
+    const requestId = ++latestListRequest
+    if (!silent) loading.value = true
     error.value = null
     const cleaned = cleanFilters(filters)
     try {
       const response = await saleService.get(page, cleaned)
+      if (requestId !== latestListRequest) return false
       sales.value = response.data.data
       pagination.value = response.data.meta
+      return true
     } catch (err) {
-      error.value = 'فشل في جلب فواتير المبيعات.'
       console.error(err)
-      sales.value = []
+      if (requestId !== latestListRequest) return false
+      error.value = 'فشل في جلب فواتير المبيعات.'
+      if (!silent) sales.value = []
+      return false
     } finally {
-      loading.value = false
+      if (requestId === latestListRequest) loading.value = false
     }
   }
 

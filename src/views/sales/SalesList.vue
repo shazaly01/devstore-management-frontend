@@ -33,6 +33,8 @@
       v-model:costCenterFilter="costCenterFilter"
       v-model:fromDateFilter="fromDateFilter"
       v-model:toDateFilter="toDateFilter"
+      :has-active-filters="hasActiveFilters"
+      @clear="clearFilters"
       @update:searchQuery="onSearch"
       @update:statusFilter="handlePageChange(1)"
       @update:sourceFilter="handlePageChange(1)"
@@ -48,6 +50,7 @@
       :sales="sales"
       :pagination="pagination"
       :loading="loading"
+      :highlighted-id="highlightedSaleId"
       @page-change="handlePageChange"
       @edit-sale="goToEditPage"
       @delete-sale="openDeleteDialog"
@@ -77,12 +80,13 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSaleStore } from '@/stores/saleStore'
 import { useLookupStore } from '@/stores/lookupStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useRepDraftsStore } from '@/stores/repDraftsStore'
+import { useListQueryState } from '@/composables/useListQueryState'
 import { storeToRefs } from 'pinia'
 import { useToast } from 'vue-toastification'
 
@@ -126,28 +130,68 @@ const canCreateSale = computed(() => {
   )
 })
 
-const searchQuery = ref('')
-const statusFilter = ref(props.initialStatus)
-const sourceFilter = ref(props.initialSource)
-const invoiceTypeFilter = ref('')
-const storeFilter = ref(authStore.isStoreLocked ? authStore.userStoreId : '')
-const customerFilter = ref('')
-const costCenterFilter = ref(authStore.isBranchLocked ? authStore.userCostCenterId : null)
-const fromDateFilter = ref('')
-const toDateFilter = ref('')
+// الفلاتر ورقم الصفحة محفوظة في رابط الشاشة لتبقى كما هي بعد فتح فاتورة والرجوع منها
+const {
+  filters: {
+    search: searchQuery,
+    status: statusFilter,
+    source: sourceFilter,
+    invoice_type: invoiceTypeFilter,
+    store_id: storeFilter,
+    customer_id: customerFilter,
+    cost_center_id: costCenterFilter,
+    from_date: fromDateFilter,
+    to_date: toDateFilter,
+  },
+  page: currentPage,
+  hasActiveFilters,
+  resetFilters,
+  syncUrl,
+  rememberOpenedRow,
+  takeOpenedRow,
+} = useListQueryState(
+  {
+    search: { default: '' },
+    status: { default: () => props.initialStatus },
+    source: { default: () => props.initialSource },
+    invoice_type: { default: '' },
+    store_id: {
+      type: 'number',
+      default: () => (authStore.isStoreLocked ? authStore.userStoreId : ''),
+      locked: () => authStore.isStoreLocked,
+    },
+    customer_id: { type: 'number', default: '' },
+    cost_center_id: {
+      type: 'number',
+      default: () => (authStore.isBranchLocked ? authStore.userCostCenterId : null),
+      locked: () => authStore.isBranchLocked,
+    },
+    from_date: { default: '' },
+    to_date: { default: '' },
+  },
+  () => {
+    clearTimeout(searchTimeout)
+    loadSales()
+  },
+)
 let searchTimeout = null
+
+// الفاتورة التي عاد منها المستخدم: يُمرَّر الجدول إليها وتُميَّز لحظياً
+const highlightedSaleId = ref(null)
+let highlightTimeout = null
 
 // قناة البث للمزامنة اللحظية مع شاشة الكاشير
 let posChannel = null
 
 const onSearch = () => {
   clearTimeout(searchTimeout)
+  currentPage.value = 1
   searchTimeout = setTimeout(() => {
     handlePageChange(1)
   }, 500)
 }
 
-const handlePageChange = (page = 1) => {
+const loadSales = async ({ silent = false } = {}) => {
   const filters = {
     search: searchQuery.value,
     status: statusFilter.value,
@@ -160,51 +204,69 @@ const handlePageChange = (page = 1) => {
     to_date: toDateFilter.value,
   }
 
-  return saleStore.fetchSales(page, filters).catch(() => {
-    toast.error('فشل النظام في جلب مستندات المبيعات المحدثة من الخادم.')
-  })
+  const isApplied = await saleStore.fetchSales(currentPage.value, filters, { silent })
+
+  // الصفحة المحفوظة لم تعد موجودة (مثلاً اعتُمدت آخر مسودة فيها): الانتقال لآخر صفحة متاحة
+  const lastPage = pagination.value?.last_page || 1
+  if (isApplied && currentPage.value > lastPage) {
+    await handlePageChange(lastPage)
+  }
+}
+
+const handlePageChange = (page = 1) => {
+  clearTimeout(searchTimeout)
+  currentPage.value = page
+  syncUrl()
+  return loadSales()
+}
+
+const clearFilters = () => {
+  resetFilters()
+  handlePageChange(1)
+}
+
+const highlightReturnedSale = (saleId) => {
+  highlightedSaleId.value = saleId
+  highlightTimeout = setTimeout(() => {
+    highlightedSaleId.value = null
+  }, 2500)
 }
 
 // تحديث الجدول عند إعادة تركيز المستخدم على هذه النافذة بعد إغلاق الـ POS
 const onWindowFocus = () => {
-  handlePageChange(pagination.value?.current_page || 1)
+  loadSales({ silent: true })
   repDraftsStore.refreshPendingCounts()
 }
 
-// التنقل بين "فواتير المبيعات" و"طلبات المناديب" يعيد استخدام نفس الشاشة: تُضبط الفلاتر من جديد
-watch(
-  () => [props.initialSource, props.initialStatus],
-  () => {
-    statusFilter.value = props.initialStatus
-    sourceFilter.value = props.initialSource
-    handlePageChange(1)
-  },
-)
-
 onMounted(async () => {
-  handlePageChange(1)
+  const returnedSaleId = takeOpenedRow()
+  loadSales().then(() => {
+    if (returnedSaleId !== null) highlightReturnedSale(returnedSaleId)
+  })
   repDraftsStore.refreshPendingCounts()
-
-  await Promise.all([
-    lookupStore.fetchStores({ is_active: 1 }),
-    lookupStore.fetchCustomers(),
-  ])
 
   // تفعيل الاستماع لقناة البث الحية لمزامنة المبيعات لحظة حفظها
   if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
     posChannel = new BroadcastChannel('panda_pos_sales_channel')
     posChannel.onmessage = (event) => {
       if (event.data?.type === 'SALE_SAVED') {
-        handlePageChange(1)
+        loadSales({ silent: true })
       }
     }
   }
 
   // تفعيل الاستماع لحدث تركيز النافذة
   window.addEventListener('focus', onWindowFocus)
+
+  await Promise.all([
+    lookupStore.fetchStores({ is_active: 1 }),
+    lookupStore.fetchCustomers(),
+  ])
 })
 
 onBeforeUnmount(() => {
+  clearTimeout(searchTimeout)
+  clearTimeout(highlightTimeout)
   if (posChannel) {
     posChannel.close()
   }
@@ -216,13 +278,20 @@ const goToCreatePage = () => {
   window.open('/pos', '_blank')
 }
 
+// تثبيت بحث لم يكتمل تأخيره بعد وحفظ الفاتورة المفتوحة قبل مغادرة القائمة
+const leaveListFor = async (sale, target) => {
+  clearTimeout(searchTimeout)
+  await rememberOpenedRow(sale.id)
+  router.push(target)
+}
+
 const goToEditPage = (sale) => {
-  router.push(`/app/sales/${sale.id}/edit`)
+  leaveListFor(sale, `/app/sales/${sale.id}/edit`)
 }
 
 // التوجيه الذكي للمردود: فتح صفحة الإنشاء مع حقن معرف الفاتورة المرجعية في الـ Query
 const goToReturnPage = (sale) => {
-  router.push(`/app/sales/create?return_from=${sale.id}`)
+  leaveListFor(sale, `/app/sales/create?return_from=${sale.id}`)
 }
 
 const openPrintPage = (sale) => {

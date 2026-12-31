@@ -6,6 +6,7 @@
       :items="sales"
       :is-loading="loading"
       :row-clickable="true"
+      :highlighted-id="highlightedId"
       @row-click="$emit('row-clicked', $event)"
     >
       <template #cell-id="{ item }">
@@ -256,6 +257,7 @@ defineProps({
   sales: { type: Array, required: true },
   pagination: { type: Object, required: true },
   loading: { type: Boolean, default: false },
+  highlightedId: { type: [Number, String], default: null },
 })
 
 defineEmits([
