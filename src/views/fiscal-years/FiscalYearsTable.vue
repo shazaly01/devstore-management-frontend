@@ -76,6 +76,17 @@
           </button>
 
           <button
+            v-if="canViewReport && item.status === 'closed'"
+            type="button"
+            @click="$emit('view-report', item)"
+            class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-info bg-info/10 hover:bg-info/20 border border-info/30 rounded-lg transition-colors cursor-pointer"
+            title="عرض ملخص نتيجة السنة المالية"
+          >
+            <DocumentChartBarIcon class="w-3.5 h-3.5" />
+            <span>ملخص السنة</span>
+          </button>
+
+          <button
             v-if="authStore.can('fiscal_year.update') && item.status === 'closed'"
             type="button"
             :disabled="actionLoadingId === item.id || isReopenBlocked(item)"
@@ -135,7 +146,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useAuthStore } from '@/stores/authStore'
-import { LockClosedIcon, LockOpenIcon } from '@heroicons/vue/24/outline'
+import { DocumentChartBarIcon, LockClosedIcon, LockOpenIcon } from '@heroicons/vue/24/outline'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppTable from '@/components/ui/AppTable.vue'
 import AppBadge from '@/components/ui/AppBadge.vue'
@@ -145,6 +156,7 @@ const props = defineProps({
   loading: { type: Boolean, default: false },
   actionLoadingId: { type: [Number, String], default: null },
   latestClosedStartDate: { type: String, default: null },
+  canViewReport: { type: Boolean, default: false },
 })
 
 const isReopenBlocked = (item) => {
@@ -157,6 +169,7 @@ defineEmits([
   'delete-fiscal-year',
   'close-fiscal-year',
   'reopen-fiscal-year',
+  'view-report',
   'row-clicked',
 ])
 
@@ -171,7 +184,11 @@ const tableHeaders = computed(() => {
     { key: 'entries_count', label: 'القيود المرتبطة' },
   ]
 
-  if (authStore.can('fiscal_year.update') || authStore.can('fiscal_year.delete')) {
+  if (
+    authStore.can('fiscal_year.update') ||
+    authStore.can('fiscal_year.delete') ||
+    props.canViewReport
+  ) {
     headers.push({ key: 'actions', label: 'إجراءات', class: 'text-left min-w-[200px]' })
   }
 

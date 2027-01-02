@@ -302,7 +302,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useReportStore } from '@/stores/reportStore'
 import { storeToRefs } from 'pinia'
 import { formatCurrency } from '@/utils/formatters'
@@ -312,12 +312,14 @@ import AppCard from '@/components/ui/AppCard.vue'
 import AppTable from '@/components/ui/AppTable.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 
+const route = useRoute()
 const router = useRouter()
 const reportStore = useReportStore()
 
 const filters = ref({
   to_date: '',
-  fiscal_year_id: '',
+  // السنة الممررة من ملخص السنة المالية تُختار تلقائياً، وبدونها يبقى السلوك المعتاد
+  fiscal_year_id: Number(route.query.fiscal_year_id) || '',
 })
 
 const { balanceSheetData, balanceSheetSections, balanceSheetSummary, fiscalYearsList, loading } =

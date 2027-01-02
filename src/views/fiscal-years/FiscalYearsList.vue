@@ -100,10 +100,12 @@
       :loading="loading"
       :action-loading-id="actionLoadingId"
       :latest-closed-start-date="latestClosedStartDate"
+      :can-view-report="canViewReport"
       @edit-fiscal-year="openFiscalYearModal"
       @delete-fiscal-year="openDeleteDialog"
       @close-fiscal-year="openCloseDialog"
       @reopen-fiscal-year="openReopenDialog"
+      @view-report="openReport"
       @row-clicked="openFiscalYearModal"
     />
 
@@ -136,6 +138,8 @@
       @create-next-year="handleCreateNextYearFromPreview"
     />
 
+    <FiscalYearReportModal v-model="isReportOpen" :fiscal-year="reportFiscalYear" />
+
     <AppConfirmDialog
       v-model="isReopenDialogOpen"
       title="تأكيد إعادة فتح السنة المالية"
@@ -162,6 +166,7 @@ import FiscalYearsFilter from './FiscalYearsFilter.vue'
 import FiscalYearsTable from './FiscalYearsTable.vue'
 import FiscalYearModal from './FiscalYearModal.vue'
 import FiscalYearClosePreviewModal from './FiscalYearClosePreviewModal.vue'
+import FiscalYearReportModal from './FiscalYearReportModal.vue'
 
 const fiscalYearStore = useFiscalYearStore()
 const authStore = useAuthStore()
@@ -347,6 +352,18 @@ const isCloseDialogOpen = ref(false)
 const isReopenDialogOpen = ref(false)
 const targetFiscalYear = ref(null)
 
+// --- ملخص السنة المغلقة (على مستوى الشركة كلها فلا يُعرض للمستخدم المقيّد بفرع) ---
+const isReportOpen = ref(false)
+const reportFiscalYear = ref(null)
+const canViewReport = computed(
+  () => !authStore.isBranchLocked && authStore.can('report.income_statement'),
+)
+
+const openReport = (fiscalYear) => {
+  reportFiscalYear.value = fiscalYear
+  isReportOpen.value = true
+}
+
 const openDeleteDialog = (fiscalYear) => {
   targetFiscalYear.value = fiscalYear
   isDeleteDialogOpen.value = true
@@ -407,6 +424,7 @@ const confirmCloseFiscalYear = async () => {
     toast.success(result?.message || `تم إغلاق '${closingName}' بنجاح.`)
     isCloseDialogOpen.value = false
     await loadFiscalYears()
+    if (canViewReport.value && result?.data) openReport(result.data)
   } catch (error) {
     toast.error(
       fiscalYearStore.error ||

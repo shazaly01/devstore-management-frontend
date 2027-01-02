@@ -251,6 +251,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useReportStore } from '@/stores/reportStore'
 import { useCostCenterStore } from '@/stores/costCenterStore'
@@ -263,6 +264,7 @@ import AppTable from '@/components/ui/AppTable.vue'
 import AppButton from '@/components/ui/AppButton.vue'
 import AppBadge from '@/components/ui/AppBadge.vue'
 
+const route = useRoute()
 const reportStore = useReportStore()
 const costCenterStore = useCostCenterStore()
 const authStore = useAuthStore()
@@ -283,7 +285,8 @@ const lockedCostCenterName = computed(() => {
 const filters = ref({
   from_date: '',
   to_date: '',
-  fiscal_year_id: '',
+  // السنة الممررة من ملخص السنة المالية تُختار تلقائياً، وبدونها يبقى السلوك المعتاد
+  fiscal_year_id: Number(route.query.fiscal_year_id) || '',
   cost_center_id: authStore.isBranchLocked ? authStore.userCostCenterId : '',
 })
 
