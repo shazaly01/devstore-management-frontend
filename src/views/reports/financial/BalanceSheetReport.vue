@@ -11,6 +11,15 @@
           عرض الموقف المالي للمنشأة وتقييم الأصول مقابل الخصوم وحقوق الملكية
         </p>
       </div>
+      <AppButton
+        variant="secondary"
+        size="sm"
+        :disabled="loading || !balanceSheetSummary || !balanceSheetSections"
+        @click="printSheet?.print()"
+      >
+        <PrinterIcon class="w-4 h-4 ml-1.5" />
+        طباعة
+      </AppButton>
     </div>
 
     <!-- بطاقة الفلاتر -->
@@ -297,12 +306,19 @@
         </div>
       </AppCard>
     </div>
+
+    <BalanceSheetPrint
+      v-if="balanceSheetSummary && balanceSheetSections"
+      ref="printSheet"
+      :summary="balanceSheetSummary"
+      :sections="balanceSheetSections"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useReportStore } from '@/stores/reportStore'
 import { storeToRefs } from 'pinia'
 import { formatCurrency } from '@/utils/formatters'
@@ -311,10 +327,11 @@ import { PrinterIcon, ArrowPathIcon } from '@heroicons/vue/24/outline'
 import AppCard from '@/components/ui/AppCard.vue'
 import AppTable from '@/components/ui/AppTable.vue'
 import AppButton from '@/components/ui/AppButton.vue'
+import BalanceSheetPrint from './BalanceSheetPrint.vue'
 
 const route = useRoute()
-const router = useRouter()
 const reportStore = useReportStore()
+const printSheet = ref(null)
 
 const filters = ref({
   to_date: '',
@@ -336,72 +353,6 @@ const handleFetch = () => {
   if (filters.value.to_date) cleanFilters.to_date = filters.value.to_date
   if (filters.value.fiscal_year_id) cleanFilters.fiscal_year_id = filters.value.fiscal_year_id
   reportStore.fetchBalanceSheet(cleanFilters)
-}
-
-const handlePrint = () => {
-  if (!balanceSheetSummary.value) return
-
-  const printItems = []
-
-  if (Array.isArray(balanceSheetData.value?.assets)) {
-    balanceSheetData.value.assets.forEach((asset) => {
-      printItems.push({
-        id: asset.code,
-        name: asset.name,
-        license_number: 'أصول وموجودات تداولية/ثابتة',
-        projects_count: 'جانب (1)',
-        total_contract_value: asset.balance,
-        total_due_value: 0,
-        total_paid: asset.balance,
-        total_remaining: 0,
-      })
-    })
-  }
-
-  if (Array.isArray(balanceSheetData.value?.liabilities_and_equity)) {
-    balanceSheetData.value.liabilities_and_equity.forEach((liab) => {
-      printItems.push({
-        id: liab.code,
-        name: liab.name,
-        license_number: 'التزامات وحقوق ملكية دائنة',
-        projects_count: 'جانب (2)',
-        total_contract_value: 0,
-        total_due_value: liab.balance,
-        total_paid: 0,
-        total_remaining: liab.balance,
-      })
-    })
-  }
-
-  printItems.push({
-    id: '3999',
-    name: 'صافي أرباح النشاط المالية للفترة الجارية',
-    license_number: 'حقوق ملكية محتجزة',
-    projects_count: 'جانب (2)',
-    total_contract_value: 0,
-    total_due_value: balanceSheetSummary.value.current_period_net_profit || 0,
-    total_paid: 0,
-    total_remaining: balanceSheetSummary.value.current_period_net_profit || 0,
-  })
-
-  sessionStorage.setItem(
-    'printData',
-    JSON.stringify({
-      grandSummary: {
-        grand_total_contract_value: balanceSheetSummary.value.total_assets || 0,
-        grand_total_due_value: balanceSheetSummary.value.total_liabilities_and_equity || 0,
-        grand_total_paid: balanceSheetSummary.value.is_perfectly_balanced ? 1 : 0,
-        grand_total_remaining: balanceSheetSummary.value.current_period_net_profit || 0,
-        total_companies: printItems.length,
-        total_projects: 0,
-        title_override: `تقرير الميزانية العمومية والمركز المالي موقوفاً حتى تاريخ: (${balanceSheetSummary.value.as_of_date || 'اللحظة الحالية'})`,
-      },
-      companiesSummary: printItems,
-    }),
-  )
-
-  const routeData = router.resolve({ name: 'PrintSummary' })
-  window.open(routeData.href, '_blank')
 }
 
 onMounted(() => {
